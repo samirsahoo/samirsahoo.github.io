@@ -1,0 +1,887 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Designing a Harmful Content Detection System · Machine Learning System Design Knowledge Hub</title>
+<meta name="description" content="Moderating a billion posts a day: multi-modal fusion over text, image, video and audio, why this is multi-label rather than binary, the cascade that makes it affordable, calibrated thresholds per policy and per severity, human review as part of the system, and the two error costs that pull in opposite directions.">
+<link rel="canonical" href="https://samirsahoo.github.io/ml-system-design/case-studies/harmful-content-detection/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="Machine Learning System Design Knowledge Hub">
+<meta property="og:title" content="Designing a Harmful Content Detection System">
+<meta property="og:description" content="Moderating a billion posts a day: multi-modal fusion over text, image, video and audio, why this is multi-label rather than binary, the cascade that makes it affordable, calibrated thresholds per policy and per severity, human review as part of the system, and the two error costs that pull in opposite directions.">
+<meta property="og:url" content="https://samirsahoo.github.io/ml-system-design/case-studies/harmful-content-detection/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Designing a Harmful Content Detection System">
+<meta name="twitter:description" content="Moderating a billion posts a day: multi-modal fusion over text, image, video and audio, why this is multi-label rather than binary, the cascade that makes it affordable, calibrated thresholds per policy and per severity, human review as part of the system, and the two error costs that pull in opposite directions.">
+<meta name="keywords" content="ml-system-design, case-study, classification, multi-modal, trust-and-safety, human-in-the-loop">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"Moderating a billion posts a day: multi-modal fusion over text, image, video and audio, why this is multi-label rather than binary, the cascade that makes it affordable, calibrated thresholds per policy and per severity, human review as part of the system, and the two error costs that pull in opposite directions.","headline":"Designing a Harmful Content Detection System","inLanguage":"en","isAccessibleForFree":true,"keywords":"ml-system-design, case-study, classification, multi-modal, trust-and-safety, human-in-the-loop","proficiencyLevel":"Advanced","publisher":{"@type":"Organization","name":"Machine Learning System Design Knowledge Hub"},"url":"https://samirsahoo.github.io/ml-system-design/case-studies/harmful-content-detection/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/ml-system-design/","name":"Machine Learning System Design Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/ml-system-design/case-studies/","name":"Case Studies","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/ml-system-design/case-studies/harmful-content-detection/","name":"Harmful content detection","position":3}]}
+</script>
+
+<link rel="icon" href="/ml-system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/ml-system-design/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-case-studies">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/ml-system-design/" aria-label="Machine Learning System Design Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/ml-system-design/search/" method="get" data-index="/ml-system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/ml-system-design/learning-paths/">Learning paths</a>
+      <a href="">Glossary</a>
+      <a href="/ml-system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <a class="nav-tree__leaf" href="/ml-system-design/learning-paths/">Learning Paths</a>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/ml-system-design/foundations/">Foundations</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/data-and-labels/">Data and labels</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/feature-engineering/">Feature engineering</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/evaluation/">Evaluation</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/retrieval-and-ranking/">Retrieval and ranking</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/monitoring-and-drift/">Monitoring and drift</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/ml-system-design/case-studies/">Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/visual-search/">Visual search</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/street-view-blurring/">Street View blurring</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/video-search/">Video search</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/harmful-content-detection/" aria-current="page">Harmful content detection</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/video-recommendation/">Video recommendation</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/ad-click-prediction/">Ad click prediction</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/event-recommendation/">Event recommendation</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/similar-listings/">Similar listings</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/personalized-news-feed/">Personalized news feed</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/people-you-may-know/">People you may know</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/ml-system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/ml-system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/ml-system-design/">Home</a></li>
+    <li><a href="/ml-system-design/case-studies/">Case Studies</a></li>
+    <li><span aria-current="page">Harmful content detection</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Designing a Harmful Content Detection System</h1><p class="article__lede" itemprop="description">Moderating a billion posts a day: multi-modal fusion over text, image, video and audio, why this is multi-label rather than binary, the cascade that makes it affordable, calibrated thresholds per policy and per severity, human review as part of the system, and the two error costs that pull in opposite directions.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--advanced">Advanced</span></li>
+  <li>16 min read</li>
+  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/ml-system-design/tags/ml-system-design/">#Ml-System-Design</a><a class="tag" href="/ml-system-design/tags/case-study/">#Case-Study</a><a class="tag" href="/ml-system-design/tags/classification/">#Classification</a><a class="tag" href="/ml-system-design/tags/multi-modal/">#Multi-Modal</a><a class="tag" href="/ml-system-design/tags/trust-and-safety/">#Trust-and-Safety</a><a class="tag" href="/ml-system-design/tags/human-in-the-loop/">#Human-in-the-Loop</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/ml-system-design/introduction/">Introduction</a>, <a href="/ml-system-design/foundations/evaluation/">Evaluation</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#clarify-the-problem">Clarify the problem</a></li>
+    <li><a href="#frame-as-an-ml-problem">Frame as an ML problem</a></li>
+    <li><a href="#data-and-labels">Data and labels</a></li>
+    <li><a href="#multi-modal-modelling">Multi-modal modelling</a>
+      <ul>
+        <li><a href="#early-late-or-hybrid-fusion">Early, late or hybrid fusion</a></li>
+        <li><a href="#architecture">Architecture</a></li>
+      </ul>
+    </li>
+    <li><a href="#the-cascade-makes-it-affordable">The cascade makes it affordable</a></li>
+    <li><a href="#human-review-is-part-of-the-system">Human review is part of the system</a></li>
+    <li><a href="#adversarial-content">Adversarial content</a></li>
+    <li><a href="#evaluation">Evaluation</a>
+      <ul>
+        <li><a href="#offline">Offline</a></li>
+        <li><a href="#online">Online</a></li>
+      </ul>
+    </li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#security-privacy-and-fairness">Security, privacy and fairness</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="overview">Overview<a class="heading-anchor" href="#overview" aria-label="Link to this section">#</a></h2>
+<p>A platform receives a billion posts a day — text, images, video, audio, and combinations — and must decide which violate policy. Violations are rare, policy is nuanced, the content is adversarial, and both kinds of error are expensive in different directions.</p>
+<p>Two things make this harder than it looks.</p>
+<p><strong>It is not one problem.</strong> &ldquo;Harmful&rdquo; covers violence, hate speech, nudity, self-harm, spam, scams, misinformation and more. Each has its own policy, its own base rate, its own appropriate severity of action and its own appropriate threshold. A single binary classifier is the wrong shape.</p>
+<p><strong>The errors are asymmetric in both directions at once.</strong> Missing a genuine threat of violence is a safety failure. Removing a legitimate political post is a censorship failure. Unlike <a href="/ml-system-design/case-studies/street-view-blurring/">Street View blurring</a>, where recall simply dominates, here neither error can be freely traded, so the design resolves it with <em>graduated actions</em> rather than a single threshold.</p>
+<p>Follows the <a href="/ml-system-design/introduction/">ML system design framework</a>.</p>
+<h2 id="clarify-the-problem">Clarify the problem<a class="heading-anchor" href="#clarify-the-problem" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Question</th>
+      <th>Assumption</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Which modalities?</td>
+      <td><strong>Text, image, video, audio</strong>, and posts combining them</td>
+    </tr>
+    <tr>
+      <td>How many policy categories?</td>
+      <td>~15 top-level, each with sub-policies</td>
+    </tr>
+    <tr>
+      <td>Action on detection</td>
+      <td><strong>Graduated</strong>: allow, demote, age-gate, label, remove, remove plus account action</td>
+    </tr>
+    <tr>
+      <td>Must it be real time?</td>
+      <td><strong>Yes at upload</strong> for the worst categories; asynchronous within minutes for the rest</td>
+    </tr>
+    <tr>
+      <td>Volume</td>
+      <td>1 billion posts/day; ~0.1–1% violating depending on category</td>
+    </tr>
+    <tr>
+      <td>Human review capacity</td>
+      <td>Fixed; a hard budget the design must respect</td>
+    </tr>
+    <tr>
+      <td>Appeals</td>
+      <td>Required, and appeal outcomes are training data</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Out of scope: the policy itself (an input, not an output), legal takedown workflows, advertiser-safety classification, and account-level abuse detection.</p>
+<h2 id="frame-as-an-ml-problem">Frame as an ML problem<a class="heading-anchor" href="#frame-as-an-ml-problem" aria-label="Link to this section">#</a></h2>
+<p><strong>Multi-label classification, not binary.</strong> One post can be several things at once — a violent image with a hateful caption is both. So the model emits an independent probability per policy category, trained with per-label binary cross-entropy rather than a softmax over categories.</p>
+<p><strong>Not one threshold.</strong> Each (category, action) pair gets its own operating point:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Category</th>
+      <th>Base rate</th>
+      <th>Miss cost</th>
+      <th>False-positive cost</th>
+      <th>Operating point</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Child safety</td>
+      <td>Very low</td>
+      <td><strong>Catastrophic</strong></td>
+      <td>High</td>
+      <td>Very high recall; everything reviewed</td>
+    </tr>
+    <tr>
+      <td>Credible violence threat</td>
+      <td>Very low</td>
+      <td>Very high</td>
+      <td>High</td>
+      <td>High recall; human review before removal</td>
+    </tr>
+    <tr>
+      <td>Nudity</td>
+      <td>Moderate</td>
+      <td>Moderate</td>
+      <td>Moderate</td>
+      <td>Auto-action at high confidence</td>
+    </tr>
+    <tr>
+      <td>Spam / scams</td>
+      <td>High</td>
+      <td>Low per item</td>
+      <td>Low</td>
+      <td>Fully automated, tuned for precision at volume</td>
+    </tr>
+    <tr>
+      <td>Misinformation</td>
+      <td>Moderate</td>
+      <td>Contested</td>
+      <td><strong>Very high</strong></td>
+      <td>Label or demote, rarely remove; human-led</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">Graduated actions resolve the asymmetry</span></p>
+  <div class="callout__body"><p>Because both errors are costly, the system does not choose one threshold. It uses several per category: below <em>t₁</em> allow; between <em>t₁</em> and <em>t₂</em> demote or reduce distribution; between <em>t₂</em> and <em>t₃</em> send to human review; above <em>t₃</em> act automatically. Demotion is the key move — it reduces harm without removing speech, and it is reversible, so a false positive costs reach rather than expression.</p></div>
+</aside><h2 id="data-and-labels">Data and labels<a class="heading-anchor" href="#data-and-labels" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Source</th>
+      <th>Label</th>
+      <th>Note</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Human review decisions</strong></td>
+      <td>Per-category verdict</td>
+      <td>The primary training signal. Policy-aligned by construction</td>
+    </tr>
+    <tr>
+      <td><strong>Appeal outcomes</strong></td>
+      <td>Corrections</td>
+      <td><strong>The most valuable labels in the system</strong> — they are precisely the model&rsquo;s errors</td>
+    </tr>
+    <tr>
+      <td>User reports</td>
+      <td>Weak positive</td>
+      <td>Very noisy; heavily abused for brigading</td>
+    </tr>
+    <tr>
+      <td>Known-bad hashes (PhotoDNA-style)</td>
+      <td>Exact positive</td>
+      <td>For re-uploads of previously actioned content</td>
+    </tr>
+    <tr>
+      <td>Proactive sampling</td>
+      <td>Unbiased estimate</td>
+      <td>Random posts sent to review to measure true prevalence</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Three label problems dominate.</p>
+<p><strong>Policy ambiguity, not annotator error.</strong> Low inter-annotator agreement on hate speech or misinformation reflects genuine policy under-specification. Below about 0.6 kappa, the fix is the written guideline and the adjudication process, not the model. Measuring agreement per category is how you find out which policies are unimplementable as written.</p>
+<p><strong>Review decisions are a biased sample.</strong> Humans only review what the model or users flagged, so training only on review decisions teaches the model about content it already suspected. <strong>Proactive random sampling</strong> — sending a random slice of all posts to review — is what provides unbiased prevalence estimates and the negatives the model needs. It costs review capacity and is not optional.</p>
+<p><strong>Appeals are the error signal.</strong> An overturned removal is a confirmed false positive with a human explanation attached. Routing appeal outcomes back into training, weighted up, is the highest-leverage data loop available.</p>
+<h2 id="multi-modal-modelling">Multi-modal modelling<a class="heading-anchor" href="#multi-modal-modelling" aria-label="Link to this section">#</a></h2>
+<h3 id="early-late-or-hybrid-fusion">Early, late or hybrid fusion<a class="heading-anchor" href="#early-late-or-hybrid-fusion" aria-label="Link to this section">#</a></h3>
+<figure class="diagram" aria-label="Fusion strategies"><figcaption class="diagram__title">Fusion strategies</figcaption>
+  <pre class="mermaid">flowchart TB
+    subgraph L[&#34;Late fusion&#34;]
+        LT[&#34;Text model&#34;] --&gt; LTS[&#34;score&#34;]
+        LI[&#34;Image model&#34;] --&gt; LIS[&#34;score&#34;]
+        LA[&#34;Audio model&#34;] --&gt; LAS[&#34;score&#34;]
+        LTS --&gt; LC[&#34;Combine scores&#34;]
+        LIS --&gt; LC
+        LAS --&gt; LC
+        LC --&gt; LO[&#34;Decision&#34;]
+    end
+    subgraph E[&#34;Early / intermediate fusion&#34;]
+        ET[&#34;Text encoder&#34;] --&gt; EE[&#34;embedding&#34;]
+        EI[&#34;Image encoder&#34;] --&gt; EE2[&#34;embedding&#34;]
+        EA[&#34;Audio encoder&#34;] --&gt; EE3[&#34;embedding&#34;]
+        EE --&gt; EF[&#34;Fusion network&lt;br/&gt;cross-attention over modalities&#34;]
+        EE2 --&gt; EF
+        EE3 --&gt; EF
+        EF --&gt; EO[&#34;Per-category scores&#34;]
+    end</pre>
+</figure>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      <th>Late fusion</th>
+      <th>Early / intermediate fusion</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Combines</td>
+      <td>Independent per-modality decisions</td>
+      <td>Representations, before deciding</td>
+    </tr>
+    <tr>
+      <td>Catches cross-modal harm</td>
+      <td><strong>No</strong></td>
+      <td><strong>Yes</strong></td>
+    </tr>
+    <tr>
+      <td>Per-modality models reusable</td>
+      <td>Yes</td>
+      <td>No</td>
+    </tr>
+    <tr>
+      <td>Training data needed</td>
+      <td>Per modality, independently</td>
+      <td>Multi-modal examples</td>
+    </tr>
+    <tr>
+      <td>Debuggability</td>
+      <td>High — you see which modality fired</td>
+      <td>Low</td>
+    </tr>
+    <tr>
+      <td>Compute</td>
+      <td>Can skip modalities</td>
+      <td>Full pass</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Early fusion is required</strong>, and the reason is decisive: much harmful content is harmful only in combination. A photograph of a person is benign. A caption is benign. Together they are targeted harassment. Late fusion evaluates each in isolation and sees nothing — it is structurally incapable of catching the most damaging category of content on a modern platform.</p>
+<p>So the design uses a <strong>hybrid</strong>: cheap per-modality models in the cascade&rsquo;s early stages for the obvious cases, and an early-fusion multi-modal model for the stage that matters.</p>
+<h3 id="architecture">Architecture<a class="heading-anchor" href="#architecture" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Component</th>
+      <th>Choice</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Text encoder</td>
+      <td>Multilingual transformer, fine-tuned per policy family</td>
+    </tr>
+    <tr>
+      <td>Image encoder</td>
+      <td>Pretrained vision transformer, fine-tuned</td>
+    </tr>
+    <tr>
+      <td>Video</td>
+      <td>Sampled frames through the image encoder, pooled, plus the audio track</td>
+    </tr>
+    <tr>
+      <td>Audio</td>
+      <td>ASR to text, plus a direct audio encoder for non-speech</td>
+    </tr>
+    <tr>
+      <td>Fusion</td>
+      <td>Cross-attention over the modality embeddings</td>
+    </tr>
+    <tr>
+      <td>Head</td>
+      <td>One sigmoid output per policy category, per-label BCE loss</td>
+    </tr>
+    <tr>
+      <td>Calibration</td>
+      <td>Per-category temperature or isotonic fit, because thresholds are policy decisions</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Calibration is not optional here: the thresholds <em>t₁…t₃</em> are stated as probabilities in policy documents and reviewed by non-engineers. An uncalibrated score cannot carry that meaning.</p>
+<h2 id="the-cascade-makes-it-affordable">The cascade makes it affordable<a class="heading-anchor" href="#the-cascade-makes-it-affordable" aria-label="Link to this section">#</a></h2>
+<p class="interactive-diagram">
+  <a class="button" href="/ml-system-design/diagrams/harmful-content-detection.html">Open the interactive diagram: Harmful content detection cascade</a>
+  <span class="interactive-diagram__note">Standalone page with zoom, light/dark themes and SVG/PNG export, generated with Archify.</span>
+</p>
+
+<p>Running a full multi-modal transformer on a billion posts a day is not affordable. The arithmetic forces a cascade.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">posts/day                        1 000 000 000
+</span></span><span class="line"><span class="cl">full multi-modal inference        ~50 ms GPU each
+</span></span><span class="line"><span class="cl">GPU-seconds if all posts          50 000 000 s/day
+</span></span><span class="line"><span class="cl">GPU-days                                  ~579
+</span></span><span class="line"><span class="cl">=&gt; ~600 GPUs continuously, for the model alone
+</span></span></code></pre></div><p>With a cascade that passes 2% of traffic to the expensive stage:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">stage 1  hash match + rules        1 000 M   ~0 cost     removes known bad, clears obvious benign
+</span></span><span class="line"><span class="cl">stage 2  small text/image models     400 M   ~2 ms       clears the clear
+</span></span><span class="line"><span class="cl">stage 3  full multi-modal model       20 M   ~50 ms      the real decision
+</span></span><span class="line"><span class="cl">stage 4  human review                 0.2 M  minutes     the ambiguous residual
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">stage 3 GPU-days = 20 M x 0.05 s = 1 000 000 s = ~12 GPU-days  -&gt; ~12 GPUs
+</span></span></code></pre></div><p>A factor of fifty, from one architectural decision.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Stage</th>
+      <th>Tuned for</th>
+      <th>Must not</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>1 — hashes and rules</td>
+      <td>Exactness</td>
+      <td>Have false positives; these auto-action</td>
+    </tr>
+    <tr>
+      <td>2 — cheap models</td>
+      <td><strong>High recall</strong></td>
+      <td>Discard anything the expensive model would have caught</td>
+    </tr>
+    <tr>
+      <td>3 — multi-modal model</td>
+      <td>Precision and calibration</td>
+      <td>—</td>
+    </tr>
+    <tr>
+      <td>4 — human review</td>
+      <td>Correctness</td>
+      <td>Exceed its capacity budget</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--warning" role="note">
+  <p class="callout__title"><span class="callout__label">Warning</span><span class="callout__heading">A cascade&rsquo;s early stages must be high-recall, never high-precision</span></p>
+  <div class="callout__body"><p>Anything stage 2 clears is never seen again. A cheap model tuned for precision looks good in isolation and silently caps the whole system&rsquo;s recall. Stage 2&rsquo;s operating point is chosen so its false-negative rate on the categories that matter is near zero, accepting that it passes far more than necessary to stage 3.</p></div>
+</aside><h2 id="human-review-is-part-of-the-system">Human review is part of the system<a class="heading-anchor" href="#human-review-is-part-of-the-system" aria-label="Link to this section">#</a></h2>
+<p>Not a fallback — a designed component with a capacity budget, a triage policy and a feedback loop.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Design decision</th>
+      <th>Choice</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Queue priority</strong></td>
+      <td>By expected harm: severity × confidence × predicted reach, not by arrival order</td>
+    </tr>
+    <tr>
+      <td>Routing</td>
+      <td>Specialist queues per policy family; reviewers need different training for child safety and for spam</td>
+    </tr>
+    <tr>
+      <td><strong>Reviewer wellbeing</strong></td>
+      <td>Rotation limits, blurring by default with click-to-reveal, mandatory breaks. A real design requirement</td>
+    </tr>
+    <tr>
+      <td>Capacity respected</td>
+      <td>The queue has a fixed throughput; thresholds <em>t₂</em> are tuned so the queue clears</td>
+    </tr>
+    <tr>
+      <td>Double review</td>
+      <td>For high-severity and low-agreement categories</td>
+    </tr>
+    <tr>
+      <td>Output</td>
+      <td>A verdict per category, which is training data</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Priority by expected harm</strong> is the most consequential choice. A borderline post with 10 views and a borderline post about to reach 10 million are not equally urgent, and FIFO treats them identically. Weighting by predicted reach means review capacity goes where harm is actually accruing.</p>
+<h2 id="adversarial-content">Adversarial content<a class="heading-anchor" href="#adversarial-content" aria-label="Link to this section">#</a></h2>
+<p>This is the only system in this hub whose inputs actively fight it. Evasion techniques, and the responses:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Evasion</th>
+      <th>Response</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Character substitution (<code>h4te</code>), zero-width spaces, homoglyphs</td>
+      <td>Unicode normalisation, confusable folding, character-level model components</td>
+    </tr>
+    <tr>
+      <td>Text rendered inside images</td>
+      <td><strong>OCR in the pipeline</strong>, feeding the text encoder</td>
+    </tr>
+    <tr>
+      <td>Harmful audio over benign video</td>
+      <td>Audio track processed independently</td>
+    </tr>
+    <tr>
+      <td>Slight image perturbation to defeat hashing</td>
+      <td>Perceptual hashing, not cryptographic; plus the model, which is less brittle</td>
+    </tr>
+    <tr>
+      <td>Coded language and dog whistles</td>
+      <td>Continuous retraining on recent review decisions; term-emergence monitoring</td>
+    </tr>
+    <tr>
+      <td>Splitting harm across a post and its comments</td>
+      <td>Context features: the thread, the account&rsquo;s history, the parent post</td>
+    </tr>
+    <tr>
+      <td>Benign content, harmful target</td>
+      <td>Account-level and campaign-level signals, outside this model</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Two structural consequences:</p>
+<ul>
+<li><strong>Concept drift is the normal state, not an incident.</strong> Adversaries adapt within days, so the retraining cadence is weekly or faster, and a model that is three months old is materially worse against current evasion.</li>
+<li><strong>Do not publish thresholds or per-feature behaviour.</strong> Normally transparency is good; here it is an evasion manual. This is the one system in this hub where interpretability has a genuine security cost, and the resolution is to publish policy and aggregate enforcement data while keeping operating points internal.</li>
+</ul>
+<h2 id="evaluation">Evaluation<a class="heading-anchor" href="#evaluation" aria-label="Link to this section">#</a></h2>
+<h3 id="offline">Offline<a class="heading-anchor" href="#offline" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Metric</th>
+      <th>Note</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>PR AUC per category</strong></td>
+      <td>Classes are extremely imbalanced; ROC AUC is meaningless here</td>
+    </tr>
+    <tr>
+      <td><strong>Recall at the deployed threshold, per category</strong></td>
+      <td>What safety actually depends on</td>
+    </tr>
+    <tr>
+      <td><strong>Precision at the deployed threshold</strong></td>
+      <td>What free-expression cost depends on</td>
+    </tr>
+    <tr>
+      <td><strong>Calibration error per category</strong></td>
+      <td>Thresholds are policy numbers; they must mean something</td>
+    </tr>
+    <tr>
+      <td>Per-language and per-region recall</td>
+      <td>Non-English moderation is systematically weaker; aggregate hides it</td>
+    </tr>
+    <tr>
+      <td><strong>Prevalence</strong> from proactive random sampling</td>
+      <td>The unbiased estimate of how much violating content is actually live</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Prevalence is the honest top-line metric.</strong> Precision and recall describe the model; prevalence — the share of content, or of <em>views</em>, that violates policy — describes the platform. View-weighted prevalence is better still, because a violating post nobody saw caused little harm.</p>
+<h3 id="online">Online<a class="heading-anchor" href="#online" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Metric</th>
+      <th>Role</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>View-weighted prevalence</strong></td>
+      <td>Primary</td>
+    </tr>
+    <tr>
+      <td>Appeal rate and <strong>appeal overturn rate</strong></td>
+      <td>Primary, inverted: overturns are confirmed false positives</td>
+    </tr>
+    <tr>
+      <td>Time to action for high-severity categories</td>
+      <td>Primary</td>
+    </tr>
+    <tr>
+      <td>Human review queue depth, wait time, cost</td>
+      <td>Capacity guardrail</td>
+    </tr>
+    <tr>
+      <td>User-report rate per impression</td>
+      <td>Guardrail</td>
+    </tr>
+    <tr>
+      <td>Share of actions automated</td>
+      <td>Efficiency, watched for over-automation</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h2 id="failure-handling">Failure handling<a class="heading-anchor" href="#failure-handling" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Failure</th>
+      <th>Consequence</th>
+      <th>Response</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Multi-modal model unavailable</td>
+      <td>Stage 3 cannot decide</td>
+      <td><strong>Fail safe, not open</strong>: route stage-2 positives straight to human review, accept queue growth. For the highest-severity categories, hold content pending review</td>
+    </tr>
+    <tr>
+      <td>Review queue overflows</td>
+      <td>Backlog; harmful content stays up longer</td>
+      <td>Raise <em>t₂</em> temporarily so fewer items are enqueued, prioritise by expected harm, and surface the backlog as an incident metric</td>
+    </tr>
+    <tr>
+      <td>OCR or ASR pipeline down</td>
+      <td>Text-in-image and spoken harm invisible</td>
+      <td>Degraded recall on those vectors; alert, because it is an exploitable gap</td>
+    </tr>
+    <tr>
+      <td>Hash database stale</td>
+      <td>Known content re-uploadable</td>
+      <td>High-severity gap; treat as a page</td>
+    </tr>
+    <tr>
+      <td>False-positive spike after a deploy</td>
+      <td>Mass wrongful removal</td>
+      <td><strong>Automatic rollback on appeal-rate or action-rate anomaly.</strong> Action rate per category is monitored as a deploy gate</td>
+    </tr>
+    <tr>
+      <td>Coordinated reporting campaign</td>
+      <td>Innocent content flagged en masse</td>
+      <td>Reporter reputation weighting; never auto-action on report volume alone</td>
+    </tr>
+    <tr>
+      <td>Label pipeline feeding back its own errors</td>
+      <td>Model entrenches its mistakes</td>
+      <td>Proactive random sampling and appeals provide the unbiased correction</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--warning" role="note">
+  <p class="callout__title"><span class="callout__label">Warning</span><span class="callout__heading">Automate the rollback on action-rate anomalies</span></p>
+  <div class="callout__body"><p>A bad deploy in this system removes legitimate content at scale within minutes, and that damage is reputational and irreversible in a way a recommendation regression is not. Action rate per category, compared against a recent baseline, should gate the deploy automatically rather than waiting for someone to notice the appeals.</p></div>
+</aside><h2 id="security-privacy-and-fairness">Security, privacy and fairness<a class="heading-anchor" href="#security-privacy-and-fairness" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Minimise access to the content itself.</strong> Reviewers see what they must, blurred by default; engineers work from embeddings and aggregates, not raw media.</li>
+<li><strong>Child-safety content is handled under a separate, legally-constrained path</strong> with specialist access, mandatory reporting and no general engineering access. It is not a category in a normal review queue.</li>
+<li><strong>Reviewer wellbeing is a design requirement</strong>: rotation, exposure limits, default blurring, counselling. A system that burns out its reviewers loses the label quality it depends on.</li>
+<li><strong>Fairness per language and dialect.</strong> Moderation quality is systematically worse outside high-resource languages, and in dialects — African-American English is a documented case where generic toxicity models over-flag. Report recall <em>and precision</em> per language and per dialect, and treat a gap as a defect.</li>
+<li><strong>Appeals must be real.</strong> An appeal path that rarely overturns anything is not providing the correction signal the model needs, and is a fairness problem in its own right.</li>
+<li><strong>Do not log raw content in model telemetry.</strong> Prediction logs should carry ids and scores, not the media.</li>
+</ul>
+<h2 id="trade-offs">Trade-offs<a class="heading-anchor" href="#trade-offs" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Multi-label with per-category thresholds</strong> matches the problem and multiplies the evaluation and calibration work by the number of categories.</li>
+<li><strong>Graduated actions</strong> are what make the two-sided error cost tractable; demotion reduces harm reversibly at the price of a less legible policy.</li>
+<li><strong>The cascade</strong> cuts compute ~50× and introduces a hard ceiling at stage 2&rsquo;s recall, which must be measured directly rather than inferred.</li>
+<li><strong>Early fusion</strong> catches cross-modal harm that late fusion cannot see, at the cost of needing multi-modal training data and losing per-modality debuggability.</li>
+<li><strong>Proactive random sampling</strong> spends scarce review capacity on content that is almost all benign, and is the only source of unbiased prevalence and negatives.</li>
+<li><strong>Weekly or faster retraining</strong> keeps pace with adversaries and gives less time to validate each model, so the deploy gates have to be automatic.</li>
+<li><strong>Withholding thresholds and feature behaviour</strong> conflicts with transparency norms and is justified here specifically because publication is an evasion manual.</li>
+</ul>
+<h2 id="interview-follow-up-questions">Interview follow-up questions<a class="heading-anchor" href="#interview-follow-up-questions" aria-label="Link to this section">#</a></h2>
+<p><strong>&ldquo;Why multi-label rather than a binary harmful/not classifier?&rdquo;</strong> Because a post can violate several policies at once, each policy has a different base rate and a different appropriate action, and each needs its own threshold. A single binary output cannot express &ldquo;nudity 0.9, violence 0.1&rdquo; or support different actions for the two.</p>
+<p><strong>&ldquo;Why can&rsquo;t late fusion work?&rdquo;</strong> Because a benign photo plus a benign caption can be harassment. Late fusion scores each modality in isolation and never sees the combination, so it is structurally blind to the most damaging category of content on a modern platform.</p>
+<p><strong>&ldquo;Give the compute argument for a cascade.&rdquo;</strong> A full multi-modal pass at 50 ms over a billion posts a day is ~600 GPUs continuously. A cascade that clears 98% cheaply leaves 20 million posts for the expensive stage — about 12 GPUs. The constraint on stage 2 is that it must be high-recall, because anything it clears is never seen again.</p>
+<p><strong>&ldquo;Both error types are expensive. How do you set the threshold?&rdquo;</strong> You do not set one. Use graduated actions per category: allow, demote, review, auto-action, with separate thresholds. Demotion is the key move — it reduces harm reversibly, so a false positive costs reach rather than expression.</p>
+<p><strong>&ldquo;Where do your best labels come from?&rdquo;</strong> Appeal overturns. They are confirmed false positives with a human explanation attached — exactly the model&rsquo;s errors, labelled by someone who disagreed with it. Weighted up in training, they are the highest-leverage loop in the system.</p>
+<p><strong>&ldquo;Your training data is human review decisions. What is wrong with that?&rdquo;</strong> It is a biased sample: humans only review what was already flagged, so the model learns about content it already suspected. Proactive random sampling of all posts is required for unbiased prevalence estimates and for negatives, and it costs review capacity that produces almost no violations.</p>
+<p><strong>&ldquo;Aggregate recall is 94%. Why is that not enough?&rdquo;</strong> Because it almost certainly hides much weaker performance outside high-resource languages and in dialects — a documented failure where generic toxicity models over-flag African-American English. Report recall and precision per language and dialect; a gap is a defect, not a limitation.</p>
+<p><strong>&ldquo;A deploy starts removing legitimate posts. How fast do you find out?&rdquo;</strong> Automatically, within minutes, from the per-category action rate compared against a recent baseline — which gates the deploy. Waiting for appeals means hours of wrongful removals, and that damage is not recoverable by reverting the model.</p>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>What shape is this problem, and what does that imply?</strong> Multi-label classification with a per-category, per-action threshold. One post can violate several policies; each has a different base rate, a different appropriate action and a different operating point, so the model emits independent calibrated probabilities rather than a single verdict.</p>
+<p><strong>Why does this system need graduated actions rather than one threshold?</strong> Because both errors are expensive — a missed threat is a safety failure, a wrongful removal is a censorship failure — so neither can be freely traded. Allow / demote / review / remove with separate thresholds lets the response scale with confidence, and demotion is reversible.</p>
+<p><strong>What is the constraint on a cascade&rsquo;s cheap stage, and why?</strong> It must be tuned for <strong>recall</strong>, not precision. Anything it clears never reaches the expensive model, so a precision-tuned cheap stage silently caps the entire system&rsquo;s recall while looking good in isolation.</p>
+<p><strong>Why is early fusion necessary?</strong> Because harm often exists only in the combination — a benign image with a benign caption can be targeted harassment. Late fusion scores modalities independently and cannot see it.</p>
+<p><strong>What makes appeals the most valuable labels?</strong> They are confirmed false positives, identified by a human who reviewed the model&rsquo;s decision and disagreed. They are precisely the errors the model cannot find on its own.</p>
+<p><strong>Which metric describes the platform rather than the model, and what is the better version of it?</strong> Prevalence — the share of content violating policy — estimated from proactive random sampling. <strong>View-weighted</strong> prevalence is better, because a violating post nobody saw caused little harm.</p>
+<p><strong>Why is publishing thresholds a bad idea here, uniquely?</strong> Because the inputs are adversarial, so a published operating point is an evasion manual. The resolution is to publish policy and aggregate enforcement data while keeping thresholds and per-feature behaviour internal.</p>
+<h2 id="summary">Summary<a class="heading-anchor" href="#summary" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Multi-label, not binary</strong>: independent calibrated probabilities per policy category, each with its own threshold.</li>
+<li>Both error types are costly, so use <strong>graduated actions</strong> — allow, demote, review, remove — with demotion as the reversible middle ground.</li>
+<li>A <strong>cascade</strong> cuts compute ~50× (≈600 GPUs to ≈12). Its cheap stages must be tuned for recall, because what they clear is never seen again.</li>
+<li><strong>Early fusion</strong> is required: much harmful content is harmful only in combination.</li>
+<li><strong>Human review is a designed component</strong> with a capacity budget, prioritised by severity × confidence × predicted reach, with reviewer wellbeing as a requirement.</li>
+<li><strong>Appeals are the best labels</strong>; <strong>proactive random sampling</strong> is the only unbiased source of prevalence and negatives.</li>
+<li>The inputs are <strong>adversarial</strong>, so concept drift is the normal state: retrain weekly or faster, and keep thresholds unpublished.</li>
+<li>Report <strong>PR AUC, recall and precision per category and per language</strong>. Aggregate numbers hide systematic failure in lower-resource languages and dialects.</li>
+<li><strong>Gate deploys on per-category action rate</strong>, so a false-positive spike rolls back in minutes rather than after the appeals arrive.</li>
+</ul>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/ml-system-design/case-studies/street-view-blurring/">Designing a Street View Blurring System</a> — high-recall detection with human review</li>
+<li><a href="/ml-system-design/case-studies/personalized-news-feed/">Designing a Personalized News Feed</a> — where demotion is applied</li>
+<li><a href="/ml-system-design/foundations/evaluation/">Offline and Online Evaluation</a></li>
+<li><a href="/ml-system-design/foundations/monitoring-and-drift/">Monitoring and Drift</a></li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Ali Aminian and Alex Xu. <em>Machine Learning System Design Interview</em>. 2023, chapter on harmful content detection.</li>
+<li>Tarleton Gillespie. <em>Custodians of the Internet</em>. Yale, 2018 — the policy and labour dimensions.</li>
+<li>Meta. <em>Community Standards Enforcement Report</em> — the public prevalence and appeals metrics this design mirrors.</li>
+<li>Maarten Sap et al. <em>The Risk of Racial Bias in Hate Speech Detection</em> (ACL 2019) — the dialect fairness failure.</li>
+<li>Thomas Davidson et al. <em>Automated Hate Speech Detection and the Problem of Offensive Language</em> (ICWSM 2017).</li>
+<li>Douwe Kiela et al. <em>The Hateful Memes Challenge</em> (NeurIPS 2020) — the canonical demonstration that late fusion fails on cross-modal harm.</li>
+<li>Paul Viola and Michael Jones. <em>Rapid Object Detection using a Boosted Cascade of Simple Features</em> (CVPR 2001) — the cascade idea.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/case-studies/street-view-blurring/">
+        <span class="card__eyebrow">Case Studies</span>
+        <span class="card__title">Street View blurring</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/case-studies/personalized-news-feed/">
+        <span class="card__eyebrow">Case Studies</span>
+        <span class="card__title">Personalized news feed</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/foundations/monitoring-and-drift/">
+        <span class="card__eyebrow">Foundations</span>
+        <span class="card__title">Monitoring and drift</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/case-studies/video-search/">
+        <span class="card__eyebrow">Case Studies</span>
+        <span class="card__title">Video search</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/case-studies/ad-click-prediction/">
+        <span class="card__eyebrow">Case Studies</span>
+        <span class="card__title">Ad click prediction</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/ml-system-design/case-studies/video-search/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Video search</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/ml-system-design/case-studies/video-recommendation/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Video recommendation</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#clarify-the-problem">Clarify the problem</a></li>
+    <li><a href="#frame-as-an-ml-problem">Frame as an ML problem</a></li>
+    <li><a href="#data-and-labels">Data and labels</a></li>
+    <li><a href="#multi-modal-modelling">Multi-modal modelling</a>
+      <ul>
+        <li><a href="#early-late-or-hybrid-fusion">Early, late or hybrid fusion</a></li>
+        <li><a href="#architecture">Architecture</a></li>
+      </ul>
+    </li>
+    <li><a href="#the-cascade-makes-it-affordable">The cascade makes it affordable</a></li>
+    <li><a href="#human-review-is-part-of-the-system">Human review is part of the system</a></li>
+    <li><a href="#adversarial-content">Adversarial content</a></li>
+    <li><a href="#evaluation">Evaluation</a>
+      <ul>
+        <li><a href="#offline">Offline</a></li>
+        <li><a href="#online">Online</a></li>
+      </ul>
+    </li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#security-privacy-and-fairness">Security, privacy and fairness</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">Machine Learning System Design Knowledge Hub</p>
+      <p>Frame the problem. Build the pipeline. Measure what matters.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/ml-system-design/about/">About &amp; conventions</a></li><li><a href="/ml-system-design/tags/">All tags</a></li>
+      <li><a href="/ml-system-design/index.xml">RSS feed</a></li>
+      <li><a href="/ml-system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/ml-system-design/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+<script src="/ml-system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/ml-system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

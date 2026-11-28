@@ -1,0 +1,780 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Designing a Personalized News Feed · Machine Learning System Design Knowledge Hub</title>
+<meta name="description" content="Ranking a social feed over a friend graph: why the candidate set is bounded by the graph rather than the catalogue, multi-objective ranking with explicit negative signals, the integrity penalty that stops outrage winning, dwell time as a weak satisfaction proxy, and the diversity and filter-bubble guardrails.">
+<link rel="canonical" href="https://samirsahoo.github.io/ml-system-design/case-studies/personalized-news-feed/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="Machine Learning System Design Knowledge Hub">
+<meta property="og:title" content="Designing a Personalized News Feed">
+<meta property="og:description" content="Ranking a social feed over a friend graph: why the candidate set is bounded by the graph rather than the catalogue, multi-objective ranking with explicit negative signals, the integrity penalty that stops outrage winning, dwell time as a weak satisfaction proxy, and the diversity and filter-bubble guardrails.">
+<meta property="og:url" content="https://samirsahoo.github.io/ml-system-design/case-studies/personalized-news-feed/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Designing a Personalized News Feed">
+<meta name="twitter:description" content="Ranking a social feed over a friend graph: why the candidate set is bounded by the graph rather than the catalogue, multi-objective ranking with explicit negative signals, the integrity penalty that stops outrage winning, dwell time as a weak satisfaction proxy, and the diversity and filter-bubble guardrails.">
+<meta name="keywords" content="ml-system-design, case-study, ranking, multi-task, social-graph, integrity">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"Ranking a social feed over a friend graph: why the candidate set is bounded by the graph rather than the catalogue, multi-objective ranking with explicit negative signals, the integrity penalty that stops outrage winning, dwell time as a weak satisfaction proxy, and the diversity and filter-bubble guardrails.","headline":"Designing a Personalized News Feed","inLanguage":"en","isAccessibleForFree":true,"keywords":"ml-system-design, case-study, ranking, multi-task, social-graph, integrity","proficiencyLevel":"Advanced","publisher":{"@type":"Organization","name":"Machine Learning System Design Knowledge Hub"},"url":"https://samirsahoo.github.io/ml-system-design/case-studies/personalized-news-feed/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/ml-system-design/","name":"Machine Learning System Design Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/ml-system-design/case-studies/","name":"Case Studies","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/ml-system-design/case-studies/personalized-news-feed/","name":"Personalized news feed","position":3}]}
+</script>
+
+<link rel="icon" href="/ml-system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/ml-system-design/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-case-studies">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/ml-system-design/" aria-label="Machine Learning System Design Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/ml-system-design/search/" method="get" data-index="/ml-system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/ml-system-design/learning-paths/">Learning paths</a>
+      <a href="">Glossary</a>
+      <a href="/ml-system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <a class="nav-tree__leaf" href="/ml-system-design/learning-paths/">Learning Paths</a>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/ml-system-design/foundations/">Foundations</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/data-and-labels/">Data and labels</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/feature-engineering/">Feature engineering</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/evaluation/">Evaluation</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/retrieval-and-ranking/">Retrieval and ranking</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/monitoring-and-drift/">Monitoring and drift</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/ml-system-design/case-studies/">Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/visual-search/">Visual search</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/street-view-blurring/">Street View blurring</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/video-search/">Video search</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/harmful-content-detection/">Harmful content detection</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/video-recommendation/">Video recommendation</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/ad-click-prediction/">Ad click prediction</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/event-recommendation/">Event recommendation</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/similar-listings/">Similar listings</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/personalized-news-feed/" aria-current="page">Personalized news feed</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/people-you-may-know/">People you may know</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/ml-system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/ml-system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/ml-system-design/">Home</a></li>
+    <li><a href="/ml-system-design/case-studies/">Case Studies</a></li>
+    <li><span aria-current="page">Personalized news feed</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Designing a Personalized News Feed</h1><p class="article__lede" itemprop="description">Ranking a social feed over a friend graph: why the candidate set is bounded by the graph rather than the catalogue, multi-objective ranking with explicit negative signals, the integrity penalty that stops outrage winning, dwell time as a weak satisfaction proxy, and the diversity and filter-bubble guardrails.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--advanced">Advanced</span></li>
+  <li>16 min read</li>
+  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/ml-system-design/tags/ml-system-design/">#Ml-System-Design</a><a class="tag" href="/ml-system-design/tags/case-study/">#Case-Study</a><a class="tag" href="/ml-system-design/tags/ranking/">#Ranking</a><a class="tag" href="/ml-system-design/tags/multi-task/">#Multi-Task</a><a class="tag" href="/ml-system-design/tags/social-graph/">#Social-Graph</a><a class="tag" href="/ml-system-design/tags/integrity/">#Integrity</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/ml-system-design/introduction/">Introduction</a>, <a href="/ml-system-design/foundations/retrieval-and-ranking/">Retrieval and ranking</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#clarify-the-problem">Clarify the problem</a></li>
+    <li><a href="#frame-as-an-ml-problem">Frame as an ML problem</a>
+      <ul>
+        <li><a href="#why-engagement-alone-is-the-wrong-objective">Why engagement alone is the wrong objective</a></li>
+        <li><a href="#dwell-time-is-a-weak-proxy-and-must-be-handled-carefully">Dwell time is a weak proxy and must be handled carefully</a></li>
+      </ul>
+    </li>
+    <li><a href="#candidate-generation">Candidate generation</a></li>
+    <li><a href="#ranking-features">Ranking features</a></li>
+    <li><a href="#architecture">Architecture</a></li>
+    <li><a href="#re-ranking">Re-ranking</a></li>
+    <li><a href="#evaluation">Evaluation</a>
+      <ul>
+        <li><a href="#offline">Offline</a></li>
+        <li><a href="#online--the-metrics-that-define-the-product">Online — the metrics that define the product</a></li>
+      </ul>
+    </li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#integrity-fairness-and-the-feedback-loop">Integrity, fairness and the feedback loop</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="overview">Overview<a class="heading-anchor" href="#overview" aria-label="Link to this section">#</a></h2>
+<p>A user opens a social app and sees a ranked feed: posts from friends, pages and groups they follow, plus some recommended content.</p>
+<p>The structural difference from <a href="/ml-system-design/case-studies/video-recommendation/">video recommendation</a> is that <strong>the candidate set comes from a graph, not a catalogue.</strong> A user&rsquo;s eligible posts are the recent posts of the few hundred to few thousand accounts they are connected to. That is thousands of items, not hundreds of millions, which removes the need for ANN retrieval and shifts the entire difficulty onto ranking and objective design.</p>
+<p>And the objective problem here is the most acute in this hub. A feed optimised for engagement reliably amplifies outrage, because anger is engaging. That is not a hypothetical failure mode — it is the documented default behaviour of the naive design, and the counter-measures are the substance of the system.</p>
+<p>Follows the <a href="/ml-system-design/introduction/">ML system design framework</a>.</p>
+<h2 id="clarify-the-problem">Clarify the problem<a class="heading-anchor" href="#clarify-the-problem" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Question</th>
+      <th>Assumption</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>What is being optimised?</td>
+      <td><strong>Satisfying, meaningful interaction</strong>, not time spent</td>
+    </tr>
+    <tr>
+      <td>Candidate sources</td>
+      <td>Friends, followed pages and groups, plus a bounded share of recommended content</td>
+    </tr>
+    <tr>
+      <td>Catalogue size per user</td>
+      <td>~2,000–5,000 eligible recent posts</td>
+    </tr>
+    <tr>
+      <td>Users</td>
+      <td>2 billion monthly</td>
+    </tr>
+    <tr>
+      <td>Posts per session</td>
+      <td>~30 visible</td>
+    </tr>
+    <tr>
+      <td>Latency</td>
+      <td>p99 under 300 ms for the first page</td>
+    </tr>
+    <tr>
+      <td>Is chronological an option?</td>
+      <td>Offered as a user choice; ranked is the default</td>
+    </tr>
+    <tr>
+      <td>Is recommended content included?</td>
+      <td>Yes, capped — a stated share of the feed</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Out of scope: the content-creation path, messaging, stories (a separate surface with different dynamics), ads insertion (see <a href="/ml-system-design/case-studies/ad-click-prediction/">ad click prediction</a>), and the harmful-content classifier itself (consumed as a signal).</p>
+<h2 id="frame-as-an-ml-problem">Frame as an ML problem<a class="heading-anchor" href="#frame-as-an-ml-problem" aria-label="Link to this section">#</a></h2>
+<p><strong>Multi-task classification per (user, post) pair</strong>, then a weighted combination into a single score.</p>
+<h3 id="why-engagement-alone-is-the-wrong-objective">Why engagement alone is the wrong objective<a class="heading-anchor" href="#why-engagement-alone-is-the-wrong-objective" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Objective</th>
+      <th>Equilibrium it converges to</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Time spent</td>
+      <td>Autoplay loops, infinite scroll, content that holds attention without satisfying</td>
+    </tr>
+    <tr>
+      <td>P(any reaction)</td>
+      <td><strong>Outrage</strong> — anger produces reactions more reliably than agreement</td>
+    </tr>
+    <tr>
+      <td>P(comment)</td>
+      <td>Arguments, since disagreement generates comments</td>
+    </tr>
+    <tr>
+      <td>P(share)</td>
+      <td>Sensational and false claims, which are shared more than accurate ones</td>
+    </tr>
+    <tr>
+      <td>P(click)</td>
+      <td>Headlines that over-promise</td>
+    </tr>
+    <tr>
+      <td><strong>Weighted positives minus explicit negatives, times an integrity penalty</strong></td>
+      <td><strong>Chosen</strong></td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">raw  = w₁ · P(meaningful comment)       (long, non-trivial)
+</span></span><span class="line"><span class="cl">     + w₂ · P(like or reaction)
+</span></span><span class="line"><span class="cl">     + w₃ · E[dwell time]               (length-normalised, capped)
+</span></span><span class="line"><span class="cl">     + w₄ · P(share with a message)     (weighted above a bare reshare)
+</span></span><span class="line"><span class="cl">     + w₅ · P(click through and return)
+</span></span><span class="line"><span class="cl">     − w₆ · P(hide post / snooze author / &#34;see less&#34;)
+</span></span><span class="line"><span class="cl">     − w₇ · P(report)
+</span></span><span class="line"><span class="cl">     − w₈ · P(negative sentiment in reply)
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">score = raw × integrity_discount(post)
+</span></span></code></pre></div><p>Two features of this are deliberate and worth defending.</p>
+<p><strong>Explicit negative feedback is weighted heavily.</strong> &ldquo;Hide this post&rdquo; is rare and extremely informative — it is a user spending effort to say no. Treating it as a strong negative is the single most effective counterweight to engagement bait.</p>
+<p><strong>Integrity is a multiplicative discount, not an additive term.</strong> A post classified as borderline misinformation, clickbait or engagement bait has its score multiplied down. Multiplicative is the right form because a very high engagement prediction should not be able to out-vote an integrity concern by simple addition — which is exactly what an additive penalty allows.</p>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">The documented failure mode</span></p>
+  <div class="callout__body"><p>A feed ranked on reaction probability amplifies anger, because anger reliably produces reactions. Internal research at large platforms has shown exactly this, and the public response — reweighting toward comments and replies, then downweighting engagement bait specifically — is the history of this system. Any design that proposes &ldquo;optimise engagement&rdquo; and stops has proposed the known-bad version.</p></div>
+</aside><h3 id="dwell-time-is-a-weak-proxy-and-must-be-handled-carefully">Dwell time is a weak proxy and must be handled carefully<a class="heading-anchor" href="#dwell-time-is-a-weak-proxy-and-must-be-handled-carefully" aria-label="Link to this section">#</a></h3>
+<p>Dwell time looks like a satisfaction signal and is contaminated:</p>
+<ul>
+<li>A user who stops scrolling may be reading, or may have put the phone down.</li>
+<li>A long post takes longer to read than a short one, so raw dwell rewards length.</li>
+<li>Video dwell is not comparable to text dwell.</li>
+</ul>
+<p>So dwell is <strong>normalised by content length and type, capped at a plausible maximum, and only counted when the post was in the viewport with the app in the foreground</strong>. Used raw, it rewards padding.</p>
+<h2 id="candidate-generation">Candidate generation<a class="heading-anchor" href="#candidate-generation" aria-label="Link to this section">#</a></h2>
+<p class="interactive-diagram">
+  <a class="button" href="/ml-system-design/diagrams/personalized-news-feed.html">Open the interactive diagram: News feed ranking architecture</a>
+  <span class="interactive-diagram__note">Standalone page with zoom, light/dark themes and SVG/PNG export, generated with Archify.</span>
+</p>
+
+<p>Bounded by the graph, which is the simplifying property of this design.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">connections (friends + followed pages + groups)        ~1 000
+</span></span><span class="line"><span class="cl">posts per connection in the last 3 days                     ~3
+</span></span><span class="line"><span class="cl">eligible posts                                          ~3 000
+</span></span><span class="line"><span class="cl">plus recommended content (capped)                         ~500
+</span></span><span class="line"><span class="cl">plus unseen backlog from previous sessions              ~1 000
+</span></span><span class="line"><span class="cl">candidate set                                           ~4 500
+</span></span></code></pre></div><div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Source</th>
+      <th>Share</th>
+      <th>Note</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Friends&rsquo; recent posts</strong></td>
+      <td>Largest</td>
+      <td>The core of the product</td>
+    </tr>
+    <tr>
+      <td>Followed pages and groups</td>
+      <td>Moderate</td>
+      <td>Often higher volume per source</td>
+    </tr>
+    <tr>
+      <td><strong>Unseen backlog</strong></td>
+      <td>Moderate</td>
+      <td>Posts eligible before but never shown; prevents loss</td>
+    </tr>
+    <tr>
+      <td>Recommended / out-of-network</td>
+      <td><strong>Capped</strong></td>
+      <td>A stated share; too much changes the product</td>
+    </tr>
+    <tr>
+      <td>Reshares by connections</td>
+      <td>Included</td>
+      <td>Inherits the resharer&rsquo;s endorsement</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>No ANN retrieval is needed</strong> for the in-network portion, and saying so is worth as much as describing one: the graph <em>is</em> the retrieval. Out-of-network recommended content does need a retrieval stage, which is where a two-tower model and ANN index appear — scoped to that fraction of the feed.</p>
+<p>The <strong>unseen backlog</strong> matters more than it sounds. Without it, a post from a friend that happened to lose one ranking round is gone forever, which is both a product failure and unfair to creators. Carrying unseen eligible posts forward with a time-decayed penalty is how a feed avoids silently discarding content.</p>
+<h2 id="ranking-features">Ranking features<a class="heading-anchor" href="#ranking-features" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Group</th>
+      <th>Examples</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Author–viewer affinity</strong></td>
+      <td>Historical interaction rate, direction of interaction, messaging frequency, tagged-together count, profile-visit frequency, relationship type</td>
+    </tr>
+    <tr>
+      <td><strong>Post content</strong></td>
+      <td>Type (text, photo, video, link), length, topic embedding, language, has-link, link domain reputation</td>
+    </tr>
+    <tr>
+      <td><strong>Post engagement so far</strong></td>
+      <td>Reactions, comments, shares — <strong>normalised by reach and age</strong>, and shrunk for low counts</td>
+    </tr>
+    <tr>
+      <td><strong>Viewer × content</strong></td>
+      <td>Topic affinity, past engagement with this post type, past engagement with this author&rsquo;s topics</td>
+    </tr>
+    <tr>
+      <td><strong>Context</strong></td>
+      <td>Time since posting, session depth, device, connection quality, time of day</td>
+    </tr>
+    <tr>
+      <td><strong>Integrity signals</strong></td>
+      <td>Misinformation score, clickbait score, engagement-bait score, borderline-policy score</td>
+    </tr>
+    <tr>
+      <td><strong>Negative history</strong></td>
+      <td>Authors snoozed, topics marked &ldquo;see less&rdquo;, posts hidden</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Author–viewer affinity is the dominant feature group</strong>, and direction matters: a user who comments on a friend&rsquo;s posts but never receives comments has a different relationship than a mutual one, and the former predicts engagement better.</p>
+<p><strong>Engagement-so-far must be normalised and shrunk.</strong> Raw counts create a rich-get-richer loop: a post with 500 reactions ranks higher, gets more reach, gets more reactions. Rate-based features relative to the reach the post has already had, shrunk toward a prior for low counts, break that loop.</p>
+<p><strong>Connection quality</strong> is a feature people forget: a user on a slow network should not be shown a 60 MB video as the top item.</p>
+<h2 id="architecture">Architecture<a class="heading-anchor" href="#architecture" aria-label="Link to this section">#</a></h2>
+<figure class="diagram" aria-label="Feed ranking over a graph-bounded candidate set"><figcaption class="diagram__title">Feed ranking over a graph-bounded candidate set</figcaption>
+  <pre class="mermaid">flowchart LR
+    U((&#34;User opens app&#34;)) --&gt; API[&#34;Feed service&#34;]
+    API --&gt; GRAPH[(&#34;Social graph&lt;br/&gt;connections&#34;)]
+    GRAPH --&gt; INV[(&#34;Post index&lt;br/&gt;recent posts by author&#34;)]
+    INV --&gt; CAND[&#34;Candidates ~3 000&#34;]
+    API --&gt; BL[(&#34;Unseen backlog&#34;)]
+    BL --&gt; CAND
+    API --&gt; REC[&#34;Out-of-network retrieval&lt;br/&gt;two-tower + ANN, capped&#34;]
+    REC --&gt; CAND
+    CAND --&gt; FILT[&#34;Hard filters&lt;br/&gt;blocked, snoozed, removed,&lt;br/&gt;already seen, policy&#34;]
+    FILT --&gt; LIGHT[&#34;Light ranker&lt;br/&gt;~3 000 -&gt; ~600&#34;]
+    LIGHT --&gt; FEAT[&#34;Feature fetch&lt;br/&gt;affinity, integrity, engagement&#34;]
+    FEAT --&gt; FULL[&#34;Multi-task ranker&lt;br/&gt;+ integrity discount&#34;]
+    FULL --&gt; RR[&#34;Re-ranking&lt;br/&gt;author diversity, type mix,&lt;br/&gt;fatigue, spacing&#34;]
+    RR --&gt; OUT[&#34;~30 posts&#34;]</pre>
+</figure>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">budget                       300 ms p99
+</span></span><span class="line"><span class="cl">  graph fetch                 25 ms   (cached per user)
+</span></span><span class="line"><span class="cl">  candidate assembly          35 ms
+</span></span><span class="line"><span class="cl">  hard filters                10 ms
+</span></span><span class="line"><span class="cl">  light ranking               20 ms   (3 000 candidates, cheap model)
+</span></span><span class="line"><span class="cl">  feature fetch               90 ms   &lt;- largest
+</span></span><span class="line"><span class="cl">  full ranking                60 ms   (600 candidates, batched)
+</span></span><span class="line"><span class="cl">  re-ranking                  25 ms
+</span></span><span class="line"><span class="cl">  assembly                    20 ms
+</span></span><span class="line"><span class="cl">  slack                       15 ms
+</span></span></code></pre></div><p>A <strong>light ranker</strong> before the full model is worth it here because the candidate set is in the thousands: cutting 3,000 to 600 reduces the expensive feature fetch and inference by 80%, which is where most of the budget goes.</p>
+<h2 id="re-ranking">Re-ranking<a class="heading-anchor" href="#re-ranking" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Concern</th>
+      <th>Mechanism</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Author diversity</strong></td>
+      <td>Cap posts per author in the visible slate — usually 1–2</td>
+    </tr>
+    <tr>
+      <td><strong>Type diversity</strong></td>
+      <td>Mix text, photo, video, link; avoid five videos in a row</td>
+    </tr>
+    <tr>
+      <td><strong>Spacing</strong></td>
+      <td>Separate similar topics; do not cluster</td>
+    </tr>
+    <tr>
+      <td>Fatigue</td>
+      <td>Suppress posts shown and not engaged with</td>
+    </tr>
+    <tr>
+      <td><strong>Already-seen suppression</strong></td>
+      <td>Hard requirement; re-showing a seen post is a visible bug</td>
+    </tr>
+    <tr>
+      <td>Hard filters</td>
+      <td>Blocked authors, snoozed authors, removed content, muted keywords</td>
+    </tr>
+    <tr>
+      <td>Out-of-network cap</td>
+      <td>Enforce the stated share</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Author diversity is the most important and the least negotiable. The ranker, scoring independently, will happily fill a feed with eight posts from one prolific friend, each individually the top-scoring item. Only a slate-aware stage can prevent it.</p>
+<h2 id="evaluation">Evaluation<a class="heading-anchor" href="#evaluation" aria-label="Link to this section">#</a></h2>
+<h3 id="offline">Offline<a class="heading-anchor" href="#offline" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Metric</th>
+      <th>Role</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>NDCG@30</strong> with graded relevance from engagement types</td>
+      <td>Primary ranking metric</td>
+    </tr>
+    <tr>
+      <td>Per-head AUC and calibration</td>
+      <td>Diagnoses which objective moved</td>
+    </tr>
+    <tr>
+      <td><strong>Hide and report prediction AUC</strong></td>
+      <td>The negative heads matter most; a regression here is dangerous</td>
+    </tr>
+    <tr>
+      <td>Segmented: by connection count, by region, new users</td>
+      <td>A user with 30 friends has a completely different feed problem than one with 3,000</td>
+    </tr>
+    <tr>
+      <td>Integrity-score distribution of the top-30 slate</td>
+      <td>Whether ranking is surfacing borderline content</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h3 id="online--the-metrics-that-define-the-product">Online — the metrics that define the product<a class="heading-anchor" href="#online--the-metrics-that-define-the-product" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Metric</th>
+      <th>Role</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Meaningful interactions per user</strong> — comments, replies, shares with context</td>
+      <td><strong>Primary.</strong> Deliberately not time spent</td>
+    </tr>
+    <tr>
+      <td><strong>7-day and 28-day retention</strong></td>
+      <td>Primary guardrail</td>
+    </tr>
+    <tr>
+      <td><strong>Hide, snooze, &ldquo;see less&rdquo; and report rates per impression</strong></td>
+      <td><strong>The clearest dissatisfaction signal</strong>, and the fastest</td>
+    </tr>
+    <tr>
+      <td>Sessions per user and session length</td>
+      <td>Secondary; watched for over-optimisation</td>
+    </tr>
+    <tr>
+      <td><strong>Share of top-30 impressions on borderline / low-integrity content</strong></td>
+      <td>Integrity guardrail</td>
+    </tr>
+    <tr>
+      <td>Author diversity and friend-coverage in the feed</td>
+      <td>Guardrail against over-concentration</td>
+    </tr>
+    <tr>
+      <td><strong>Share of connections whose posts the user ever sees</strong></td>
+      <td>Filter-bubble guardrail</td>
+    </tr>
+    <tr>
+      <td>Out-of-network share actually delivered</td>
+      <td>Product-shape guardrail</td>
+    </tr>
+    <tr>
+      <td>p99 latency</td>
+      <td>Guardrail</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Two of these deserve emphasis.</p>
+<p><strong>Time spent is deliberately not the primary metric.</strong> It is the metric that produced the known failure mode. Meaningful interactions — a substantive comment, a reply, a share with a message — correlate far better with users saying the product is good for them, and the switch from one to the other is the most consequential metric change this kind of system has undergone.</p>
+<p><strong>Friend-coverage is the filter-bubble measurement.</strong> If a user is connected to 500 accounts and only ever sees posts from 30, the feed has collapsed to a narrow slice regardless of how well those 30 perform. It is directly measurable and is the honest version of the filter-bubble concern.</p>
+<h2 id="failure-handling">Failure handling<a class="heading-anchor" href="#failure-handling" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Failure</th>
+      <th>Behaviour</th>
+      <th>Response</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Social graph unavailable</strong></td>
+      <td>No candidates at all</td>
+      <td>Serve a cached previous feed with a staleness indicator. The graph is the single point of failure for the whole product</td>
+    </tr>
+    <tr>
+      <td>Ranking model unavailable</td>
+      <td>No ordering</td>
+      <td><strong>Fall back to reverse-chronological.</strong> A perfectly acceptable product that predates ranking</td>
+    </tr>
+    <tr>
+      <td>Integrity scores unavailable</td>
+      <td>No discount applied</td>
+      <td><strong>Fail safe</strong>: apply a default conservative discount to content lacking a score, and alert. Never rank with the integrity term silently absent</td>
+    </tr>
+    <tr>
+      <td>Feature store slow</td>
+      <td>Latency breach</td>
+      <td>Per-group timeouts; rank on what arrived; nulls are tolerated</td>
+    </tr>
+    <tr>
+      <td>Unseen backlog store unavailable</td>
+      <td>Posts may be lost</td>
+      <td>Degrade to current-window candidates and accept it for one session</td>
+    </tr>
+    <tr>
+      <td>Out-of-network retrieval down</td>
+      <td>No recommended content</td>
+      <td>In-network feed only. Minor</td>
+    </tr>
+    <tr>
+      <td>A deploy raises the hide rate</td>
+      <td>Users actively rejecting the feed</td>
+      <td><strong>Gate deploys on hide and report rate</strong>; it moves within hours, far faster than retention</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--warning" role="note">
+  <p class="callout__title"><span class="callout__label">Warning</span><span class="callout__heading">Missing integrity scores must fail safe, not fail open</span></p>
+  <div class="callout__body"><p>If the integrity classifier is unavailable and the multiplicative discount silently becomes 1.0, the system reverts to pure engagement ranking — precisely the known-bad configuration — while every health check reports green. Apply a conservative default discount to unscored content and alert loudly.</p></div>
+</aside><h2 id="integrity-fairness-and-the-feedback-loop">Integrity, fairness and the feedback loop<a class="heading-anchor" href="#integrity-fairness-and-the-feedback-loop" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Borderline content is demoted, not removed.</strong> Removal is <a href="/ml-system-design/case-studies/harmful-content-detection/">harmful content detection</a>&rsquo;s decision; this system reduces distribution of content that is close to the line, which is reversible and does not require a removal judgement.</li>
+<li><strong>Engagement bait is specifically classified and downweighted</strong>: &ldquo;comment YES if you agree&rdquo;, vote-baiting, reaction-baiting. It games the objective directly, so it needs a dedicated classifier rather than relying on the general ranker.</li>
+<li><strong>Link-domain reputation</strong> as a feature, so repeat low-quality publishers do not benefit from a single viral post.</li>
+<li><strong>Filter bubbles are measurable</strong>, via friend coverage and topic diversity. Treating them as an unmeasurable philosophical concern is a way of not addressing them.</li>
+<li><strong>Creator-side fairness.</strong> Reach concentration on a few prolific or already-popular accounts starves everyone else and is monitored as impression concentration.</li>
+<li><strong>Minors get a different configuration</strong> — stricter integrity thresholds, no engagement-maximising weighting, reduced out-of-network content.</li>
+<li><strong>The feedback loop is severe here</strong> because the graph itself is shaped by the feed: accounts whose posts you never see are accounts you interact with less, which lowers their affinity further. Exploration within the graph — occasionally surfacing a low-affinity connection — is the counter-measure, and it is cheap.</li>
+</ul>
+<h2 id="trade-offs">Trade-offs<a class="heading-anchor" href="#trade-offs" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Meaningful interactions over time spent</strong> moves the system toward the real goal and loses the simplest, most sensitive metric, which makes experiments slower and noisier.</li>
+<li><strong>A multiplicative integrity discount</strong> cannot be out-voted by a high engagement score, and makes the final score harder to explain than an additive one.</li>
+<li><strong>Heavy weight on hide and report</strong> is the best clickbait defence and relies on a rare signal, so it is noisy per-user and only reliable in aggregate.</li>
+<li><strong>Author diversity caps</strong> fix slates the model cannot see and mean the feed is not the model&rsquo;s top-scoring list, complicating offline/online comparison.</li>
+<li><strong>The unseen backlog</strong> prevents posts from being silently lost and adds a store and a decay policy to maintain.</li>
+<li><strong>A capped out-of-network share</strong> brings discovery and dilutes the social product; the cap is a product decision, not an optimisation.</li>
+<li><strong>Exploration within the graph</strong> costs engagement and keeps the feed from collapsing onto a handful of connections.</li>
+<li><strong>Reverse-chronological as the fallback</strong> is a genuinely usable degradation, which is a luxury most ranking systems do not have.</li>
+</ul>
+<h2 id="interview-follow-up-questions">Interview follow-up questions<a class="heading-anchor" href="#interview-follow-up-questions" aria-label="Link to this section">#</a></h2>
+<p><strong>&ldquo;How is this different from recommending videos?&rdquo;</strong> The candidate set is bounded by the social graph — a few thousand eligible posts, not hundreds of millions — so no ANN retrieval is needed for the in-network feed. The difficulty moves entirely into ranking and, above all, objective design.</p>
+<p><strong>&ldquo;What happens if you optimise reactions?&rdquo;</strong> The feed amplifies outrage, because anger produces reactions more reliably than agreement does. This is the documented default behaviour, not a hypothetical. The counter is a weighted combination of positive signals <strong>minus</strong> explicit negatives, multiplied by an integrity discount.</p>
+<p><strong>&ldquo;Why multiplicative rather than additive integrity penalty?&rdquo;</strong> Because an additive penalty can be out-voted: a post with a very high predicted engagement score simply absorbs a fixed subtraction and still wins. A multiplicative discount scales the whole score down, so integrity cannot be bought with engagement.</p>
+<p><strong>&ldquo;Is dwell time a satisfaction signal?&rdquo;</strong> Only weakly, and only after normalisation. It rewards long content, cannot distinguish reading from a phone left on a table, and is not comparable across content types. Normalise by length and type, cap it, and count it only when the post was in the viewport with the app in the foreground.</p>
+<p><strong>&ldquo;Your ranker is the top scorer for eight posts from the same friend. What stops that feed shipping?&rdquo;</strong> Re-ranking. The model scores items independently and has no concept of the slate, so an author cap of one or two in the visible feed is enforced after ranking. Only a slate-aware stage can see the problem.</p>
+<p><strong>&ldquo;The integrity classifier goes down. What happens?&rdquo;</strong> It must fail safe: apply a conservative default discount to unscored content and alert. If the multiplicative term silently becomes 1.0, the system reverts to pure engagement ranking — the known-bad configuration — while every health check is green.</p>
+<p><strong>&ldquo;How would you measure a filter bubble rather than argue about it?&rdquo;</strong> Friend coverage: the share of a user&rsquo;s connections whose posts they actually see over a period. If someone is connected to 500 accounts and sees 30, the feed has collapsed, measurably. Add topic diversity within the feed and impression concentration across authors.</p>
+<p><strong>&ldquo;You improve meaningful interactions 3% and session length drops 5%. Launch?&rdquo;</strong> Probably yes, and it needs the retention check. Shorter sessions with more substantive interaction is the intended direction of this design; the failure to avoid is longer sessions with more passive consumption. Confirm 28-day retention has not regressed before launching.</p>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>What bounds the candidate set, and what does that remove from the design?</strong> The social graph — a user&rsquo;s connections&rsquo; recent posts, a few thousand items. It removes the need for ANN retrieval over a huge catalogue for the in-network feed, which is why the difficulty concentrates in ranking and objective design.</p>
+<p><strong>State the known failure mode and the three mechanisms against it.</strong> Optimising engagement amplifies outrage. The mechanisms are: weighting explicit negatives (hide, snooze, report) heavily; a multiplicative integrity discount so engagement cannot out-vote it; and a dedicated engagement-bait classifier for content that games the objective directly.</p>
+<p><strong>Why is &ldquo;hide this post&rdquo; so valuable a signal?</strong> Because it is rare and costly — a user spending effort to say no. It is the strongest available counterweight to engagement bait, and it moves within hours, which makes it a practical deploy gate where retention is too slow.</p>
+<p><strong>How must dwell time be processed before use?</strong> Normalised by content length and type, capped at a plausible maximum, and counted only when the post was actually in the viewport with the app in the foreground. Raw dwell rewards padding and cannot tell reading from an abandoned phone.</p>
+<p><strong>What does the unseen backlog prevent?</strong> Permanently losing a post that lost one ranking round. Without it a friend&rsquo;s post that ranked 31st once is never seen again, which is both a product failure and unfair to creators.</p>
+<p><strong>Why is reverse-chronological a good fallback?</strong> Because it is a complete, usable product that predates ranking entirely. Most ranking systems degrade to something bad; this one degrades to something people used for years.</p>
+<h2 id="summary">Summary<a class="heading-anchor" href="#summary" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>The candidate set is <strong>bounded by the graph</strong> (~3,000–5,000 posts), so no ANN retrieval is needed in-network; only out-of-network content needs a retrieval stage.</li>
+<li><strong>Optimising engagement amplifies outrage</strong> — the documented default failure. A design that stops at &ldquo;optimise engagement&rdquo; has proposed the known-bad version.</li>
+<li>Score positives <strong>minus heavily-weighted explicit negatives</strong>, then apply a <strong>multiplicative integrity discount</strong> so engagement cannot out-vote integrity.</li>
+<li><strong>Dwell time needs normalisation, capping and viewport/foreground gating</strong> before it means anything.</li>
+<li><strong>Author–viewer affinity dominates</strong> the features; engagement-so-far must be reach-normalised and shrunk to break the rich-get-richer loop.</li>
+<li>An <strong>unseen backlog</strong> stops posts being silently lost between sessions.</li>
+<li><strong>Re-ranking enforces author and type diversity</strong> — the ranker cannot see the slate.</li>
+<li>Online, the primary metric is <strong>meaningful interactions, deliberately not time spent</strong>, with retention as the main guardrail and <strong>hide/report rate as the fast deploy gate</strong>.</li>
+<li><strong>Measure the filter bubble</strong> as friend coverage, and budget exploration within the graph, because the feed shapes the graph that feeds it.</li>
+<li><strong>Integrity scores must fail safe.</strong> A silently-absent discount reverts the system to pure engagement ranking.</li>
+</ul>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/ml-system-design/case-studies/video-recommendation/">Designing a Video Recommendation System</a> — the catalogue-bounded counterpart</li>
+<li><a href="/ml-system-design/case-studies/harmful-content-detection/">Designing Harmful Content Detection</a> — supplies the integrity signals</li>
+<li><a href="/ml-system-design/case-studies/people-you-may-know/">Designing People You May Know</a> — builds the graph this feed depends on</li>
+<li><a href="/ml-system-design/case-studies/ad-click-prediction/">Designing Ad Click Prediction</a> — the ads inserted into this surface</li>
+<li><a href="https://samirsahoo.github.io/system-design/case-studies/news-feed/" rel="noopener">Designing a News Feed System</a> — the fan-out and storage systems underneath</li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Ali Aminian and Alex Xu. <em>Machine Learning System Design Interview</em>. 2023, chapter on personalized news feed.</li>
+<li>Akos Lada, Meihong Wang and Tak Yan. <em>How does News Feed predict what you want to see?</em> (Meta Engineering, 2021) — the multi-objective value model and integrity discount.</li>
+<li>Meta. <em>Meaningful Social Interactions</em> ranking change announcements (2018 onwards) — the shift away from time spent.</li>
+<li>Zhe Zhao et al. <em>Recommending What Video to Watch Next: A Multitask Ranking System</em> (RecSys 2019) — multi-task heads and position-bias correction.</li>
+<li>Eytan Bakshy, Solomon Messing and Lada Adamic. <em>Exposure to ideologically diverse news and opinion on Facebook</em> (Science, 2015) — the measurable version of the filter-bubble question.</li>
+<li>Jaime Carbonell and Jade Goldstein. <em>The Use of MMR, Diversity-Based Reranking</em> (SIGIR 1998).</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/case-studies/video-recommendation/">
+        <span class="card__eyebrow">Case Studies</span>
+        <span class="card__title">Video recommendation</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/case-studies/harmful-content-detection/">
+        <span class="card__eyebrow">Case Studies</span>
+        <span class="card__title">Harmful content detection</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/case-studies/people-you-may-know/">
+        <span class="card__eyebrow">Case Studies</span>
+        <span class="card__title">People you may know</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/case-studies/event-recommendation/">
+        <span class="card__eyebrow">Case Studies</span>
+        <span class="card__title">Event recommendation</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/case-studies/ad-click-prediction/">
+        <span class="card__eyebrow">Case Studies</span>
+        <span class="card__title">Ad click prediction</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/ml-system-design/case-studies/similar-listings/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Similar listings</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/ml-system-design/case-studies/people-you-may-know/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">People you may know</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#clarify-the-problem">Clarify the problem</a></li>
+    <li><a href="#frame-as-an-ml-problem">Frame as an ML problem</a>
+      <ul>
+        <li><a href="#why-engagement-alone-is-the-wrong-objective">Why engagement alone is the wrong objective</a></li>
+        <li><a href="#dwell-time-is-a-weak-proxy-and-must-be-handled-carefully">Dwell time is a weak proxy and must be handled carefully</a></li>
+      </ul>
+    </li>
+    <li><a href="#candidate-generation">Candidate generation</a></li>
+    <li><a href="#ranking-features">Ranking features</a></li>
+    <li><a href="#architecture">Architecture</a></li>
+    <li><a href="#re-ranking">Re-ranking</a></li>
+    <li><a href="#evaluation">Evaluation</a>
+      <ul>
+        <li><a href="#offline">Offline</a></li>
+        <li><a href="#online--the-metrics-that-define-the-product">Online — the metrics that define the product</a></li>
+      </ul>
+    </li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#integrity-fairness-and-the-feedback-loop">Integrity, fairness and the feedback loop</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">Machine Learning System Design Knowledge Hub</p>
+      <p>Frame the problem. Build the pipeline. Measure what matters.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/ml-system-design/about/">About &amp; conventions</a></li><li><a href="/ml-system-design/tags/">All tags</a></li>
+      <li><a href="/ml-system-design/index.xml">RSS feed</a></li>
+      <li><a href="/ml-system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/ml-system-design/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+<script src="/ml-system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/ml-system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

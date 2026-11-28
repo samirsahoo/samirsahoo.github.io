@@ -1,0 +1,815 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Designing a Street View Blurring System · Machine Learning System Design Knowledge Hub</title>
+<meta name="description" content="Detecting and blurring faces and licence plates in street imagery: why recall matters far more than precision, object detection as the model family, handling tiny and occluded objects, the batch pipeline over billions of images, human review of the residual, and the irreversible-blur decision.">
+<link rel="canonical" href="https://samirsahoo.github.io/ml-system-design/case-studies/street-view-blurring/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="Machine Learning System Design Knowledge Hub">
+<meta property="og:title" content="Designing a Street View Blurring System">
+<meta property="og:description" content="Detecting and blurring faces and licence plates in street imagery: why recall matters far more than precision, object detection as the model family, handling tiny and occluded objects, the batch pipeline over billions of images, human review of the residual, and the irreversible-blur decision.">
+<meta property="og:url" content="https://samirsahoo.github.io/ml-system-design/case-studies/street-view-blurring/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Designing a Street View Blurring System">
+<meta name="twitter:description" content="Detecting and blurring faces and licence plates in street imagery: why recall matters far more than precision, object detection as the model family, handling tiny and occluded objects, the batch pipeline over billions of images, human review of the residual, and the irreversible-blur decision.">
+<meta name="keywords" content="ml-system-design, case-study, object-detection, privacy, batch-pipeline">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"Detecting and blurring faces and licence plates in street imagery: why recall matters far more than precision, object detection as the model family, handling tiny and occluded objects, the batch pipeline over billions of images, human review of the residual, and the irreversible-blur decision.","headline":"Designing a Street View Blurring System","inLanguage":"en","isAccessibleForFree":true,"keywords":"ml-system-design, case-study, object-detection, privacy, batch-pipeline","proficiencyLevel":"Advanced","publisher":{"@type":"Organization","name":"Machine Learning System Design Knowledge Hub"},"url":"https://samirsahoo.github.io/ml-system-design/case-studies/street-view-blurring/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/ml-system-design/","name":"Machine Learning System Design Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/ml-system-design/case-studies/","name":"Case Studies","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/ml-system-design/case-studies/street-view-blurring/","name":"Street View blurring","position":3}]}
+</script>
+
+<link rel="icon" href="/ml-system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/ml-system-design/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-case-studies">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/ml-system-design/" aria-label="Machine Learning System Design Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/ml-system-design/search/" method="get" data-index="/ml-system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/ml-system-design/learning-paths/">Learning paths</a>
+      <a href="">Glossary</a>
+      <a href="/ml-system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <a class="nav-tree__leaf" href="/ml-system-design/learning-paths/">Learning Paths</a>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/ml-system-design/foundations/">Foundations</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/data-and-labels/">Data and labels</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/feature-engineering/">Feature engineering</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/evaluation/">Evaluation</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/retrieval-and-ranking/">Retrieval and ranking</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/monitoring-and-drift/">Monitoring and drift</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/ml-system-design/case-studies/">Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/visual-search/">Visual search</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/street-view-blurring/" aria-current="page">Street View blurring</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/video-search/">Video search</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/harmful-content-detection/">Harmful content detection</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/video-recommendation/">Video recommendation</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/ad-click-prediction/">Ad click prediction</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/event-recommendation/">Event recommendation</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/similar-listings/">Similar listings</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/personalized-news-feed/">Personalized news feed</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/people-you-may-know/">People you may know</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/ml-system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/ml-system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/ml-system-design/">Home</a></li>
+    <li><a href="/ml-system-design/case-studies/">Case Studies</a></li>
+    <li><span aria-current="page">Street View blurring</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Designing a Street View Blurring System</h1><p class="article__lede" itemprop="description">Detecting and blurring faces and licence plates in street imagery: why recall matters far more than precision, object detection as the model family, handling tiny and occluded objects, the batch pipeline over billions of images, human review of the residual, and the irreversible-blur decision.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--advanced">Advanced</span></li>
+  <li>16 min read</li>
+  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/ml-system-design/tags/ml-system-design/">#Ml-System-Design</a><a class="tag" href="/ml-system-design/tags/case-study/">#Case-Study</a><a class="tag" href="/ml-system-design/tags/object-detection/">#Object-Detection</a><a class="tag" href="/ml-system-design/tags/privacy/">#Privacy</a><a class="tag" href="/ml-system-design/tags/batch-pipeline/">#Batch-Pipeline</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/ml-system-design/introduction/">Introduction</a>, <a href="/ml-system-design/foundations/evaluation/">Evaluation</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#clarify-the-problem">Clarify the problem</a></li>
+    <li><a href="#frame-as-an-ml-problem">Frame as an ML problem</a></li>
+    <li><a href="#data-and-labels">Data and labels</a>
+      <ul>
+        <li><a href="#sample-for-the-tail-not-the-average">Sample for the tail, not the average</a></li>
+      </ul>
+    </li>
+    <li><a href="#model">Model</a>
+      <ul>
+        <li><a href="#thresholds-and-nms-tuned-for-recall">Thresholds and NMS, tuned for recall</a></li>
+      </ul>
+    </li>
+    <li><a href="#pipeline-architecture">Pipeline architecture</a>
+      <ul>
+        <li><a href="#the-sampling-audit-is-the-only-real-recall-measurement">The sampling audit is the only real recall measurement</a></li>
+        <li><a href="#throughput-arithmetic">Throughput arithmetic</a></li>
+      </ul>
+    </li>
+    <li><a href="#deep-dive-when-to-re-process-the-archive">Deep dive: when to re-process the archive</a></li>
+    <li><a href="#evaluation">Evaluation</a>
+      <ul>
+        <li><a href="#offline">Offline</a></li>
+        <li><a href="#online">Online</a></li>
+      </ul>
+    </li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#security-and-privacy">Security and privacy</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="overview">Overview<a class="heading-anchor" href="#overview" aria-label="Link to this section">#</a></h2>
+<p>A street-level imagery product photographs public roads, and those photographs contain identifiable people and vehicles. Before publication, every face and every licence plate must be blurred.</p>
+<p>This is an <strong>object detection</strong> problem with an unusual objective function. Almost every ML system in this hub balances precision against recall. Here the balance is deliberately lopsided: <strong>a missed face is a privacy violation and potentially a regulatory one; an over-blurred shop sign is a cosmetic defect.</strong> Stating that asymmetry early is the single most important thing in the design, because every subsequent decision — threshold, model, review process — follows from it.</p>
+<p>It is also a batch problem, not a serving problem. There is no latency budget; there is a throughput budget over billions of images. Follows the <a href="/ml-system-design/introduction/">ML system design framework</a>.</p>
+<h2 id="clarify-the-problem">Clarify the problem<a class="heading-anchor" href="#clarify-the-problem" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Question</th>
+      <th>Assumption</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>What must be blurred?</td>
+      <td><strong>Faces and licence plates.</strong> House numbers and other text are out of scope</td>
+    </tr>
+    <tr>
+      <td>Is the blur reversible?</td>
+      <td><strong>No.</strong> The original is retained separately under restricted access; the published image is irreversibly blurred</td>
+    </tr>
+    <tr>
+      <td>Can users request additional blurring?</td>
+      <td>Yes — a report path that triggers manual blurring, and it must never be the primary mechanism</td>
+    </tr>
+    <tr>
+      <td>Real time or batch?</td>
+      <td><strong>Batch</strong>, before publication. No user-facing latency</td>
+    </tr>
+    <tr>
+      <td>Volume</td>
+      <td>1 billion new images a year; a 100-billion-image existing archive</td>
+    </tr>
+    <tr>
+      <td>Acceptable miss rate</td>
+      <td>Target <strong>99.9% recall</strong> on faces; false positives tolerated</td>
+    </tr>
+    <tr>
+      <td>Who reviews?</td>
+      <td>A human review queue for low-confidence regions, sized to a fixed budget</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Out of scope: the capture fleet, image stitching into panoramas, the imagery serving stack, and the separate blurring of entire properties on request.</p>
+<h2 id="frame-as-an-ml-problem">Frame as an ML problem<a class="heading-anchor" href="#frame-as-an-ml-problem" aria-label="Link to this section">#</a></h2>
+<p><strong>What the model predicts:</strong> for each image, a set of bounding boxes with a class (face or plate) and a confidence score. Standard object detection.</p>
+<p><strong>Not</strong> classification, and the distinction matters: &ldquo;does this image contain a face?&rdquo; is useless because blurring needs the <em>location</em>. Not segmentation either — a bounding box is sufficient to blur, and pixel-accurate masks cost more for no privacy gain.</p>
+<p><strong>The ML objective</strong> is detection loss: a classification term over box class plus a regression term over box coordinates. The business objective is &ldquo;no identifiable person is published&rdquo;, which the ML objective only approximates — hence the operating point and the human review stage.</p>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">The asymmetry is the design</span></p>
+  <div class="callout__body"><p>A missed face is a privacy breach, a legal exposure and a news story. An over-blurred poster is a visual blemish nobody reports. So the system runs at a <strong>very low confidence threshold</strong>, accepts a high false-positive rate, and spends its engineering effort on the long tail of hard positives rather than on precision.</p></div>
+</aside><h2 id="data-and-labels">Data and labels<a class="heading-anchor" href="#data-and-labels" aria-label="Link to this section">#</a></h2>
+<p>Human annotation is unavoidable: there is no implicit signal for &ldquo;this is a face&rdquo;.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Aspect</th>
+      <th>Decision</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Annotation task</td>
+      <td>Draw a tight box around every face and every plate, including partial, blurred, small and reflected instances</td>
+    </tr>
+    <tr>
+      <td>Guidelines</td>
+      <td>The hard part. Must define minimum size, how to treat faces on posters, statues, reflections, mannequins, and faces in vehicles</td>
+    </tr>
+    <tr>
+      <td>Volume</td>
+      <td>Order of 100,000–1,000,000 annotated images, built up over time</td>
+    </tr>
+    <tr>
+      <td>Inter-annotator agreement</td>
+      <td>Measured; disagreement is almost always guideline ambiguity about edge cases</td>
+    </tr>
+    <tr>
+      <td>Sampling</td>
+      <td><strong>Not uniform.</strong> Deliberately over-sample hard conditions</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h3 id="sample-for-the-tail-not-the-average">Sample for the tail, not the average<a class="heading-anchor" href="#sample-for-the-tail-not-the-average" aria-label="Link to this section">#</a></h3>
+<p>A uniform sample of street imagery is mostly empty road and clear daylight. The model will be excellent there and fail exactly where failure matters.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Condition to over-sample</th>
+      <th>Why</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Night, rain, fog, direct sun, lens flare</td>
+      <td>Degraded appearance</td>
+    </tr>
+    <tr>
+      <td>Crowds and dense pedestrian scenes</td>
+      <td>Overlapping, occluded faces</td>
+    </tr>
+    <tr>
+      <td>Distant and tiny faces (10–20 px)</td>
+      <td>The dominant miss category</td>
+    </tr>
+    <tr>
+      <td>Faces through vehicle windows and reflections</td>
+      <td>Easily missed, clearly identifiable</td>
+    </tr>
+    <tr>
+      <td>Non-Latin and unusual plate formats, motorcycle plates</td>
+      <td>Geographic generalisation</td>
+    </tr>
+    <tr>
+      <td>Faces on advertising, posters, statues, mannequins</td>
+      <td><strong>False-positive discipline</strong> — these need a stated policy</td>
+    </tr>
+    <tr>
+      <td>Varied skin tones, ages, head coverings, masks</td>
+      <td><strong>Fairness.</strong> Measured per subgroup, not in aggregate</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The last row is a requirement rather than a nicety. A detector with 99.9% aggregate recall and 98% recall on one demographic subgroup is a system that systematically fails to protect some people&rsquo;s privacy. Recall must be reported <strong>per subgroup</strong>, and the dataset deliberately balanced to make that measurement possible.</p>
+<h2 id="model">Model<a class="heading-anchor" href="#model" aria-label="Link to this section">#</a></h2>
+<p class="interactive-diagram">
+  <a class="button" href="/ml-system-design/diagrams/street-view-blurring.html">Open the interactive diagram: Street View blurring pipeline</a>
+  <span class="interactive-diagram__note">Standalone page with zoom, light/dark themes and SVG/PNG export, generated with Archify.</span>
+</p>
+
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Family</th>
+      <th>Trade-off</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Two-stage (Faster R-CNN family)</strong></td>
+      <td>Region proposals, then classification. Historically most accurate on small objects; slower</td>
+    </tr>
+    <tr>
+      <td><strong>One-stage anchor-based (RetinaNet, YOLO family)</strong></td>
+      <td>Single pass, dense predictions, focal loss for imbalance. <strong>Chosen</strong> — throughput matters and modern one-stage detectors match two-stage accuracy</td>
+    </tr>
+    <tr>
+      <td>Anchor-free (FCOS, CenterNet)</td>
+      <td>Simpler, no anchor tuning, competitive</td>
+    </tr>
+    <tr>
+      <td><strong>DETR / transformer detectors</strong></td>
+      <td>Set prediction, no NMS needed; heavier and slower to converge</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Chosen: a one-stage anchor-based detector with a feature-pyramid backbone</strong>, because the workload is throughput-bound batch inference over billions of images and one-stage detectors deliver far more images per GPU-hour at comparable accuracy.</p>
+<p>Two architectural details matter specifically here:</p>
+<p><strong>A feature pyramid is mandatory.</strong> Faces in street imagery span from 10 pixels to 500. A single-scale feature map cannot detect both. The pyramid predicts small objects from high-resolution early layers and large ones from deeper layers, and it is the main reason modern detectors handle scale at all.</p>
+<p><strong>Tile large images rather than downscaling them.</strong> A panorama downscaled to the network&rsquo;s input size turns a 15-pixel face into 4 pixels and loses it. The pipeline instead runs the detector over overlapping tiles at native resolution and merges the boxes — which multiplies compute per image and is what makes distant faces detectable.</p>
+<figure class="diagram" aria-label="Tiled inference over a panorama"><figcaption class="diagram__title">Tiled inference over a panorama</figcaption>
+  <pre class="mermaid">flowchart LR
+    P[&#34;Panorama&lt;br/&gt;8000 x 4000&#34;] --&gt; T[&#34;Tile into overlapping&lt;br/&gt;1024 x 1024 windows&#34;]
+    T --&gt; D1[&#34;Detector, tile 1&#34;]
+    T --&gt; D2[&#34;Detector, tile 2&#34;]
+    T --&gt; DN[&#34;Detector, tile N&#34;]
+    D1 --&gt; M[&#34;Merge boxes to&lt;br/&gt;panorama coordinates&#34;]
+    D2 --&gt; M
+    DN --&gt; M
+    M --&gt; NMS[&#34;Non-maximum suppression&lt;br/&gt;across tile seams&#34;]
+    NMS --&gt; B[&#34;Final box set&#34;]</pre>
+</figure>
+<p>The overlap exists so a face straddling a tile boundary is fully visible in at least one tile; non-maximum suppression across the seam then collapses the duplicate detections.</p>
+<h3 id="thresholds-and-nms-tuned-for-recall">Thresholds and NMS, tuned for recall<a class="heading-anchor" href="#thresholds-and-nms-tuned-for-recall" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Parameter</th>
+      <th>Usual value</th>
+      <th>Here</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Confidence threshold</td>
+      <td>~0.5</td>
+      <td><strong>~0.05</strong> — accept far more false positives</td>
+    </tr>
+    <tr>
+      <td>NMS IoU threshold</td>
+      <td>0.5</td>
+      <td><strong>Higher (0.7)</strong> — suppress less, keep overlapping boxes</td>
+    </tr>
+    <tr>
+      <td>Box padding before blurring</td>
+      <td>none</td>
+      <td><strong>+10–20%</strong> — a tight box leaves identifiable edges</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>All three are pushed in the same direction, and the padding is the one people forget: a perfectly tight bounding box around a face still leaves hair, jaw and ear outlines that make a person recognisable. Dilating the box before blurring costs nothing and closes that gap.</p>
+<h2 id="pipeline-architecture">Pipeline architecture<a class="heading-anchor" href="#pipeline-architecture" aria-label="Link to this section">#</a></h2>
+<figure class="diagram" aria-label="Batch blurring pipeline"><figcaption class="diagram__title">Batch blurring pipeline</figcaption>
+  <pre class="mermaid">flowchart LR
+    CAP[&#34;Capture fleet&#34;] --&gt; RAW[(&#34;Raw image store&lt;br/&gt;restricted access&#34;)]
+    RAW --&gt; Q[(&#34;Work queue&lt;br/&gt;by image id&#34;)]
+    Q --&gt; W[&#34;Inference workers&lt;br/&gt;GPU, tiled detection&#34;]
+    W --&gt; DET[(&#34;Detections&lt;br/&gt;boxes + scores&#34;)]
+    DET --&gt; ROUTE{&#34;Max score&lt;br/&gt;per region&#34;}
+    ROUTE --&gt;|&#34;high confidence&#34;| BLUR[&#34;Blur service&#34;]
+    ROUTE --&gt;|&#34;low confidence&#34;| HR[(&#34;Human review queue&#34;)]
+    HR --&gt; BLUR
+    BLUR --&gt; PUB[(&#34;Published imagery&#34;)]
+    PUB --&gt; AUDIT[&#34;Sampling audit&lt;br/&gt;human recall measurement&#34;]
+    REPORT[&#34;User reports&#34;] --&gt; HR
+    AUDIT -.-&gt;|&#34;misses become training data&#34;| TRAIN[&#34;Training set&#34;]</pre>
+</figure>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Component</th>
+      <th>Job</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Raw image store</strong></td>
+      <td>The unblurred originals. Separate system, restricted access, audited, retained for re-processing when the model improves</td>
+    </tr>
+    <tr>
+      <td><strong>Work queue</strong></td>
+      <td>Keyed by image id so a retry is idempotent</td>
+    </tr>
+    <tr>
+      <td><strong>Inference workers</strong></td>
+      <td>GPU, tiled detection, batched. The throughput bottleneck</td>
+    </tr>
+    <tr>
+      <td><strong>Router</strong></td>
+      <td>Sends ambiguous regions to humans and confident ones straight to blurring</td>
+    </tr>
+    <tr>
+      <td><strong>Blur service</strong></td>
+      <td>Applies the irreversible blur with padding; writes the published image</td>
+    </tr>
+    <tr>
+      <td><strong>Human review</strong></td>
+      <td>A bounded queue for low-confidence regions and user reports</td>
+    </tr>
+    <tr>
+      <td><strong>Sampling audit</strong></td>
+      <td>Humans inspect a random sample of <em>published</em> images to measure true recall</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h3 id="the-sampling-audit-is-the-only-real-recall-measurement">The sampling audit is the only real recall measurement<a class="heading-anchor" href="#the-sampling-audit-is-the-only-real-recall-measurement" aria-label="Link to this section">#</a></h3>
+<p>Model recall on the held-out test set measures the model. It does not measure the <strong>system</strong>, because the test set is not the production distribution and because the tiling, thresholds, NMS and padding all sit outside the model.</p>
+<p>So a continuous audit samples published images, has humans mark every face and plate they can find, and computes recall on that sample. That number is the one that matters, and every miss it finds goes straight into the training set — which makes the audit both the measurement and the primary source of hard training examples.</p>
+<h3 id="throughput-arithmetic">Throughput arithmetic<a class="heading-anchor" href="#throughput-arithmetic" aria-label="Link to this section">#</a></h3>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">new images per year              1 000 000 000
+</span></span><span class="line"><span class="cl">tiles per image (panorama)                  ~32
+</span></span><span class="line"><span class="cl">tile inferences per year        32 000 000 000
+</span></span><span class="line"><span class="cl">throughput per GPU             ~200 tiles/s
+</span></span><span class="line"><span class="cl">GPU-seconds needed             160 000 000 s
+</span></span><span class="line"><span class="cl">GPU-hours                           ~44 000 h
+</span></span><span class="line"><span class="cl">GPUs for a 1-year steady state           ~5 (at 100% utilisation)
+</span></span><span class="line"><span class="cl">realistic, at 60% utilisation            ~9
+</span></span></code></pre></div><p>So the steady-state fleet is small — single-digit GPUs — and the <strong>archive re-processing</strong> is the real compute problem: 100 billion existing images is 100× the annual rate, or roughly 4.4 million GPU-hours, which is a months-long campaign on a large fleet and the reason model upgrades are rare and carefully planned.</p>
+<h2 id="deep-dive-when-to-re-process-the-archive">Deep dive: when to re-process the archive<a class="heading-anchor" href="#deep-dive-when-to-re-process-the-archive" aria-label="Link to this section">#</a></h2>
+<p>A better model means the archive is now under-blurred by current standards. Re-processing is expensive, so the decision needs a rule rather than a judgement call each time.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Trigger</th>
+      <th>Action</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Audit recall falls below the target</td>
+      <td>Investigate; retrain; re-process <strong>recent</strong> imagery first</td>
+    </tr>
+    <tr>
+      <td>A new model&rsquo;s audit recall materially exceeds the deployed one</td>
+      <td>Deploy forward; schedule archive re-processing by age, newest first</td>
+    </tr>
+    <tr>
+      <td>A new object class becomes in scope (house numbers, say)</td>
+      <td>Full archive campaign; plan as a project</td>
+    </tr>
+    <tr>
+      <td>A regulatory change</td>
+      <td>Full campaign, with a deadline</td>
+    </tr>
+    <tr>
+      <td>A specific complaint</td>
+      <td>Re-process that image immediately, and sample its neighbourhood</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Two engineering requirements make this possible at all:</p>
+<ul>
+<li><strong>Keep the raw originals.</strong> Blurring is irreversible, so without the originals the archive can never be improved. This is the reason the raw store exists despite being the system&rsquo;s largest privacy liability, and why its access controls and audit logging are a first-class concern rather than an afterthought.</li>
+<li><strong>Record the model version and threshold on every published image.</strong> Otherwise you cannot tell which images were processed by which model, and &ldquo;re-process everything older than model v7&rdquo; is unanswerable.</li>
+</ul>
+<h2 id="evaluation">Evaluation<a class="heading-anchor" href="#evaluation" aria-label="Link to this section">#</a></h2>
+<h3 id="offline">Offline<a class="heading-anchor" href="#offline" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Metric</th>
+      <th>Note</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Recall at the operating threshold</strong>, per class</td>
+      <td>The primary metric. Not mAP</td>
+    </tr>
+    <tr>
+      <td><strong>Recall per subgroup</strong> — skin tone, age bracket, head covering, plate region</td>
+      <td>A fairness requirement, reported separately</td>
+    </tr>
+    <tr>
+      <td><strong>Recall by object size</strong> — &lt;20 px, 20–50 px, &gt;50 px</td>
+      <td>Small objects are the dominant failure mode</td>
+    </tr>
+    <tr>
+      <td>Recall by condition — night, rain, crowd, reflection</td>
+      <td>Shows where to sample next</td>
+    </tr>
+    <tr>
+      <td>Precision / false positives per image</td>
+      <td>Tracked as a cost, not optimised</td>
+    </tr>
+    <tr>
+      <td>mAP</td>
+      <td>Useful for comparing models, <strong>not</strong> the launch criterion</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>mAP averages over thresholds the system will never use. A model with better mAP and worse recall at 0.05 confidence is a worse model here, and reporting mAP as the headline is the classic mistake in this problem.</p>
+<h3 id="online">Online<a class="heading-anchor" href="#online" aria-label="Link to this section">#</a></h3>
+<p>There is no click-through rate. The online metrics are operational and human:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Metric</th>
+      <th>Role</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Audit recall</strong> on sampled published images</td>
+      <td>The real system metric</td>
+    </tr>
+    <tr>
+      <td>User report rate for unblurred faces</td>
+      <td>A lagging but unambiguous signal</td>
+    </tr>
+    <tr>
+      <td>Human review queue depth and cost per image</td>
+      <td>Budget constraint</td>
+    </tr>
+    <tr>
+      <td>Share of images requiring review</td>
+      <td>Efficiency; falls as the model improves</td>
+    </tr>
+    <tr>
+      <td>Over-blur complaints</td>
+      <td>The precision cost, measured where it is felt</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h2 id="failure-handling">Failure handling<a class="heading-anchor" href="#failure-handling" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Failure</th>
+      <th>Consequence</th>
+      <th>Response</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Detector misses a face</td>
+      <td><strong>Privacy violation on a published image</strong></td>
+      <td>Audit sampling catches it statistically; user reports catch individuals; both feed training. Padding and a low threshold reduce the rate</td>
+    </tr>
+    <tr>
+      <td>Inference worker crashes mid-image</td>
+      <td>Partial detection set</td>
+      <td>The queue is keyed by image id and detection is idempotent; the image is reprocessed. <strong>Never publish on a partial detection set</strong></td>
+    </tr>
+    <tr>
+      <td>Blur applied to the wrong coordinates</td>
+      <td>Visible corruption, and an unblurred face</td>
+      <td>Assert box coordinates lie within image bounds, and validate that the published image differs from the original wherever a box was reported</td>
+    </tr>
+    <tr>
+      <td>Human review queue overflows</td>
+      <td>Backlog, delayed publication</td>
+      <td>Publish nothing from the backlog; it is a throughput problem, not a correctness one</td>
+    </tr>
+    <tr>
+      <td>Model version mismatch between detection and blur</td>
+      <td>Boxes in the wrong coordinate space</td>
+      <td>Carry image dimensions and model version through the pipeline and assert them</td>
+    </tr>
+    <tr>
+      <td>Raw store unavailable</td>
+      <td>Pipeline stalls</td>
+      <td>Acceptable; nothing publishes</td>
+    </tr>
+    <tr>
+      <td><strong>Published an unblurred image</strong></td>
+      <td>The failure that matters</td>
+      <td>An unpublish path that takes the image down within minutes, independent of the pipeline</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--warning" role="note">
+  <p class="callout__title"><span class="callout__label">Warning</span><span class="callout__heading">Publishing must fail closed</span></p>
+  <div class="callout__body"><p>Every ambiguity in this pipeline resolves toward <em>not publishing</em>. A partial detection set, a failed assertion, an unavailable review queue, an unverifiable blur — all of them stop publication rather than proceeding. The cost of a delayed image is nothing; the cost of a published face is not recoverable by any later fix, because the image has already been seen and copied.</p></div>
+</aside><h2 id="security-and-privacy">Security and privacy<a class="heading-anchor" href="#security-and-privacy" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>The raw store is the system&rsquo;s main liability.</strong> It is a searchable archive of identifiable people. Restricted access, mandatory audit logging of every read, encryption at rest, and a retention policy with an actual expiry.</li>
+<li><strong>Blur, do not pixelate reversibly.</strong> Naive pixelation and some &ldquo;blurs&rdquo; are partially invertible, especially with a known kernel and a face prior. Use a strong irreversible operation — heavy Gaussian blur at low resolution, or replacement — and verify irreversibility rather than assuming it.</li>
+<li><strong>The report path must be easy and must not require an account.</strong> It is the mechanism of last resort for people the model missed, and gating it behind a login defeats its purpose.</li>
+<li><strong>Right-to-erasure requests</strong> cover both the published and raw copies, which means the deletion path must reach the restricted store too.</li>
+<li><strong>Fairness is a security property here.</strong> Unequal recall across demographic groups means unequal privacy protection, which is both an ethical and a regulatory problem. Measure and report it per subgroup.</li>
+<li><strong>Do not log detections with crops</strong> of the regions detected. A log containing cropped faces is a second, less protected copy of the thing you are trying to protect.</li>
+</ul>
+<h2 id="trade-offs">Trade-offs<a class="heading-anchor" href="#trade-offs" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Recall over precision, deliberately.</strong> A 0.05 threshold, loose NMS and padded boxes produce visibly over-blurred imagery and are the correct choice because the two error costs differ by orders of magnitude.</li>
+<li><strong>Tiled native-resolution inference</strong> multiplies compute ~32× per panorama and is what makes 15-pixel faces detectable. Downscaling would cut cost and lose the tail.</li>
+<li><strong>Keeping raw originals</strong> is what allows the archive to improve, and it is the largest privacy exposure in the system. The mitigation is access control and audit, not deletion.</li>
+<li><strong>A human review queue</strong> raises recall beyond what the model alone achieves and introduces a per-image cost and a throughput ceiling. Its size is a budget decision, reviewed as the model improves.</li>
+<li><strong>One-stage detection</strong> trades a little small-object accuracy for the throughput that makes a billion images a year affordable; the feature pyramid and tiling recover most of what it gives up.</li>
+<li><strong>Irreversible blurring</strong> means a model improvement cannot fix already-published images without a re-processing campaign — which is exactly why the raw store and per-image model versioning exist.</li>
+</ul>
+<h2 id="interview-follow-up-questions">Interview follow-up questions<a class="heading-anchor" href="#interview-follow-up-questions" aria-label="Link to this section">#</a></h2>
+<p><strong>&ldquo;Why is this not a classification problem?&rdquo;</strong> Because blurring needs coordinates. Knowing an image contains a face is useless; the system must know where. Equally it is not segmentation — a padded bounding box blurs adequately, and pixel masks cost more for no privacy benefit.</p>
+<p><strong>&ldquo;What threshold would you run at, and why?&rdquo;</strong> Around 0.05 rather than 0.5, because the cost asymmetry is extreme: a missed face is a privacy breach, an over-blurred poster is cosmetic. Loose NMS and 10–20% box padding push in the same direction, since a tight box still leaves identifiable hair and jaw outlines.</p>
+<p><strong>&ldquo;Your mAP improved but you reject the model. Why?&rdquo;</strong> mAP averages over operating points the system never uses. The launch criterion is recall at the deployed threshold, per class, per subgroup and per object size. A model with better mAP and worse recall at 0.05 is worse for this product.</p>
+<p><strong>&ldquo;How do you detect a 15-pixel face in an 8,000-pixel panorama?&rdquo;</strong> Do not downscale. Run the detector over overlapping native-resolution tiles and merge boxes into panorama coordinates, with NMS across the seams. A feature-pyramid backbone then handles the remaining scale range within each tile.</p>
+<p><strong>&ldquo;How do you know your real recall?&rdquo;</strong> Not from the test set. A continuous audit samples <em>published</em> images, humans mark every face and plate they can find, and recall is computed on that sample — which also measures the tiling, thresholds, NMS and padding that sit outside the model. Every miss found becomes a training example.</p>
+<p><strong>&ldquo;A better model exists. What about the 100 billion images already published?&rdquo;</strong> They are under-blurred by the new standard, and blurring is irreversible, so improving them requires re-processing from the retained raw originals — roughly 4.4 million GPU-hours. That is why every published image records the model version and threshold used, and why re-processing proceeds newest-first against a stated trigger.</p>
+<p><strong>&ldquo;Aggregate recall is 99.9%. Why isn&rsquo;t that enough?&rdquo;</strong> Because it can hide 98% recall for one demographic subgroup, which means the system protects some people&rsquo;s privacy less than others — an ethical and regulatory failure that an aggregate number conceals. Recall is reported per subgroup, and the training set is deliberately balanced so that measurement is possible.</p>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>State the cost asymmetry and three design choices that follow from it.</strong> A missed face is a privacy and legal failure; an over-blur is cosmetic. So: a very low confidence threshold (~0.05), a loose NMS IoU so overlapping boxes survive, and 10–20% padding around each box before blurring.</p>
+<p><strong>Why tile instead of downscale?</strong> Downscaling a panorama to the network input turns a 15-pixel face into a few pixels and loses it. Overlapping native-resolution tiles preserve small objects; the overlap ensures a face on a seam is whole in at least one tile, and NMS collapses the duplicates.</p>
+<p><strong>Which metric is the launch criterion, and which is a trap?</strong> Recall at the deployed threshold, broken down by class, subgroup and object size. mAP is the trap: it averages over operating points the system will never run at.</p>
+<p><strong>What does the sampling audit measure that offline evaluation cannot?</strong> The whole system, including tiling, thresholds, NMS, padding and the human review stage — on the real production distribution rather than a curated test set. It is also the main source of hard training examples.</p>
+<p><strong>Why keep the unblurred originals when they are the biggest privacy liability?</strong> Because blurring is irreversible, so without them the archive can never be improved when the model gets better. The liability is managed with restricted access, audit logging and a retention policy, not by deletion.</p>
+<p><strong>What is the default resolution for any ambiguity in this pipeline?</strong> Do not publish. A partial detection set, a failed assertion or an unavailable review queue all stop publication. A delayed image costs nothing; a published face cannot be un-seen.</p>
+<h2 id="summary">Summary<a class="heading-anchor" href="#summary" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Object detection, not classification: blurring needs <strong>coordinates</strong>.</li>
+<li>The <strong>cost asymmetry is extreme</strong>, so the system runs at a very low threshold with loose NMS and padded boxes, and spends its effort on hard positives rather than precision.</li>
+<li>Labels require <strong>human annotation with careful guidelines</strong>, and the sample is deliberately skewed toward night, rain, crowds, tiny faces, reflections and varied demographics.</li>
+<li><strong>Recall per subgroup</strong> is a requirement, not a nicety: aggregate recall hides unequal privacy protection.</li>
+<li>A <strong>feature pyramid plus overlapping native-resolution tiling</strong> is what makes 15-pixel faces detectable; it costs ~32× compute per panorama.</li>
+<li>Steady state is a handful of GPUs; <strong>re-processing the 100-billion-image archive is the real compute problem</strong>, which is why raw originals and per-image model versioning are kept.</li>
+<li>The <strong>sampling audit on published images</strong> is the only true recall measurement, and its misses are the best training data available.</li>
+<li>Everything <strong>fails closed</strong>: any ambiguity stops publication.</li>
+<li>The <strong>raw store</strong> is the largest privacy liability and the reason the archive can ever improve. Restrict, audit, and set a real retention policy.</li>
+</ul>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/ml-system-design/case-studies/harmful-content-detection/">Designing Harmful Content Detection</a> — the same high-recall, human-in-the-loop shape</li>
+<li><a href="/ml-system-design/case-studies/visual-search/">Designing a Visual Search System</a></li>
+<li><a href="/ml-system-design/foundations/evaluation/">Offline and Online Evaluation</a></li>
+<li><a href="/ml-system-design/foundations/monitoring-and-drift/">Monitoring and Drift</a></li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Ali Aminian and Alex Xu. <em>Machine Learning System Design Interview</em>. 2023, chapter on Street View blurring.</li>
+<li>Andrea Frome et al. <em>Large-scale Privacy Protection in Google Street View</em> (ICCV 2009) — the original description of this system, including the recall-first operating point.</li>
+<li>Tsung-Yi Lin et al. <em>Feature Pyramid Networks for Object Detection</em> (CVPR 2017).</li>
+<li>Tsung-Yi Lin et al. <em>Focal Loss for Dense Object Detection</em> (RetinaNet, ICCV 2017).</li>
+<li>Shaoqing Ren et al. <em>Faster R-CNN</em> (NeurIPS 2015).</li>
+<li>Nicolas Carion et al. <em>End-to-End Object Detection with Transformers</em> (DETR, ECCV 2020).</li>
+<li>Joy Buolamwini and Timnit Gebru. <em>Gender Shades</em> (FAT* 2018) — why subgroup-level evaluation is required rather than optional.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/case-studies/harmful-content-detection/">
+        <span class="card__eyebrow">Case Studies</span>
+        <span class="card__title">Harmful content detection</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/case-studies/visual-search/">
+        <span class="card__eyebrow">Case Studies</span>
+        <span class="card__title">Visual search</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/foundations/monitoring-and-drift/">
+        <span class="card__eyebrow">Foundations</span>
+        <span class="card__title">Monitoring and drift</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/case-studies/people-you-may-know/">
+        <span class="card__eyebrow">Case Studies</span>
+        <span class="card__title">People you may know</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/case-studies/ad-click-prediction/">
+        <span class="card__eyebrow">Case Studies</span>
+        <span class="card__title">Ad click prediction</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/ml-system-design/case-studies/visual-search/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Visual search</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/ml-system-design/case-studies/video-search/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Video search</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#clarify-the-problem">Clarify the problem</a></li>
+    <li><a href="#frame-as-an-ml-problem">Frame as an ML problem</a></li>
+    <li><a href="#data-and-labels">Data and labels</a>
+      <ul>
+        <li><a href="#sample-for-the-tail-not-the-average">Sample for the tail, not the average</a></li>
+      </ul>
+    </li>
+    <li><a href="#model">Model</a>
+      <ul>
+        <li><a href="#thresholds-and-nms-tuned-for-recall">Thresholds and NMS, tuned for recall</a></li>
+      </ul>
+    </li>
+    <li><a href="#pipeline-architecture">Pipeline architecture</a>
+      <ul>
+        <li><a href="#the-sampling-audit-is-the-only-real-recall-measurement">The sampling audit is the only real recall measurement</a></li>
+        <li><a href="#throughput-arithmetic">Throughput arithmetic</a></li>
+      </ul>
+    </li>
+    <li><a href="#deep-dive-when-to-re-process-the-archive">Deep dive: when to re-process the archive</a></li>
+    <li><a href="#evaluation">Evaluation</a>
+      <ul>
+        <li><a href="#offline">Offline</a></li>
+        <li><a href="#online">Online</a></li>
+      </ul>
+    </li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#security-and-privacy">Security and privacy</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">Machine Learning System Design Knowledge Hub</p>
+      <p>Frame the problem. Build the pipeline. Measure what matters.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/ml-system-design/about/">About &amp; conventions</a></li><li><a href="/ml-system-design/tags/">All tags</a></li>
+      <li><a href="/ml-system-design/index.xml">RSS feed</a></li>
+      <li><a href="/ml-system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/ml-system-design/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+<script src="/ml-system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/ml-system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,687 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Designing Similar Listings on a Vacation Rental Platform · Machine Learning System Design Knowledge Hub</title>
+<meta name="description" content="Recommending comparable rentals from a session: learning listing embeddings from booking sessions with word2vec-style training, why the booked listing is a global context, cold start from content features, handling the hard constraints of dates and price, and evaluating against bookings rather than clicks.">
+<link rel="canonical" href="https://samirsahoo.github.io/ml-system-design/case-studies/similar-listings/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="Machine Learning System Design Knowledge Hub">
+<meta property="og:title" content="Designing Similar Listings on a Vacation Rental Platform">
+<meta property="og:description" content="Recommending comparable rentals from a session: learning listing embeddings from booking sessions with word2vec-style training, why the booked listing is a global context, cold start from content features, handling the hard constraints of dates and price, and evaluating against bookings rather than clicks.">
+<meta property="og:url" content="https://samirsahoo.github.io/ml-system-design/case-studies/similar-listings/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Designing Similar Listings on a Vacation Rental Platform">
+<meta name="twitter:description" content="Recommending comparable rentals from a session: learning listing embeddings from booking sessions with word2vec-style training, why the booked listing is a global context, cold start from content features, handling the hard constraints of dates and price, and evaluating against bookings rather than clicks.">
+<meta name="keywords" content="ml-system-design, case-study, embeddings, session-based, recommendation, cold-start">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"Recommending comparable rentals from a session: learning listing embeddings from booking sessions with word2vec-style training, why the booked listing is a global context, cold start from content features, handling the hard constraints of dates and price, and evaluating against bookings rather than clicks.","headline":"Designing Similar Listings on a Vacation Rental Platform","inLanguage":"en","isAccessibleForFree":true,"keywords":"ml-system-design, case-study, embeddings, session-based, recommendation, cold-start","proficiencyLevel":"Advanced","publisher":{"@type":"Organization","name":"Machine Learning System Design Knowledge Hub"},"url":"https://samirsahoo.github.io/ml-system-design/case-studies/similar-listings/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/ml-system-design/","name":"Machine Learning System Design Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/ml-system-design/case-studies/","name":"Case Studies","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/ml-system-design/case-studies/similar-listings/","name":"Similar listings","position":3}]}
+</script>
+
+<link rel="icon" href="/ml-system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/ml-system-design/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-case-studies">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/ml-system-design/" aria-label="Machine Learning System Design Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/ml-system-design/search/" method="get" data-index="/ml-system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/ml-system-design/learning-paths/">Learning paths</a>
+      <a href="">Glossary</a>
+      <a href="/ml-system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <a class="nav-tree__leaf" href="/ml-system-design/learning-paths/">Learning Paths</a>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/ml-system-design/foundations/">Foundations</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/data-and-labels/">Data and labels</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/feature-engineering/">Feature engineering</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/evaluation/">Evaluation</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/retrieval-and-ranking/">Retrieval and ranking</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/monitoring-and-drift/">Monitoring and drift</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/ml-system-design/case-studies/">Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/visual-search/">Visual search</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/street-view-blurring/">Street View blurring</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/video-search/">Video search</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/harmful-content-detection/">Harmful content detection</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/video-recommendation/">Video recommendation</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/ad-click-prediction/">Ad click prediction</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/event-recommendation/">Event recommendation</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/similar-listings/" aria-current="page">Similar listings</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/personalized-news-feed/">Personalized news feed</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/people-you-may-know/">People you may know</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/ml-system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/ml-system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/ml-system-design/">Home</a></li>
+    <li><a href="/ml-system-design/case-studies/">Case Studies</a></li>
+    <li><span aria-current="page">Similar listings</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Designing Similar Listings on a Vacation Rental Platform</h1><p class="article__lede" itemprop="description">Recommending comparable rentals from a session: learning listing embeddings from booking sessions with word2vec-style training, why the booked listing is a global context, cold start from content features, handling the hard constraints of dates and price, and evaluating against bookings rather than clicks.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--advanced">Advanced</span></li>
+  <li>15 min read</li>
+  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/ml-system-design/tags/ml-system-design/">#Ml-System-Design</a><a class="tag" href="/ml-system-design/tags/case-study/">#Case-Study</a><a class="tag" href="/ml-system-design/tags/embeddings/">#Embeddings</a><a class="tag" href="/ml-system-design/tags/session-based/">#Session-Based</a><a class="tag" href="/ml-system-design/tags/recommendation/">#Recommendation</a><a class="tag" href="/ml-system-design/tags/cold-start/">#Cold-Start</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/ml-system-design/introduction/">Introduction</a>, <a href="/ml-system-design/foundations/retrieval-and-ranking/">Retrieval and ranking</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#clarify-the-problem">Clarify the problem</a></li>
+    <li><a href="#frame-as-an-ml-problem">Frame as an ML problem</a></li>
+    <li><a href="#learning-listing-embeddings-from-sessions">Learning listing embeddings from sessions</a>
+      <ul>
+        <li><a href="#cold-start-for-new-listings">Cold start for new listings</a></li>
+      </ul>
+    </li>
+    <li><a href="#hard-constraints-change-the-architecture">Hard constraints change the architecture</a></li>
+    <li><a href="#ranking-features">Ranking features</a></li>
+    <li><a href="#evaluation">Evaluation</a>
+      <ul>
+        <li><a href="#offline">Offline</a></li>
+        <li><a href="#online">Online</a></li>
+      </ul>
+    </li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#fairness-and-host-side-effects">Fairness and host-side effects</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="overview">Overview<a class="heading-anchor" href="#overview" aria-label="Link to this section">#</a></h2>
+<p>A user is viewing one rental listing. Below it, the platform shows &ldquo;similar listings&rdquo; — other places they might book instead.</p>
+<p>This is <strong>item-to-item recommendation with a session context</strong>, and it has an unusual combination of properties:</p>
+<ul>
+<li><strong>The query is an item, not a user.</strong> The anchor listing says more about intent than a browsing history does.</li>
+<li><strong>The session is short and intent-rich.</strong> Someone viewing four listings in Lisbon for the same weekend has told you almost everything.</li>
+<li><strong>Hard constraints dominate.</strong> A perfect match that is unavailable for those dates is worthless. Availability, capacity and price range are filters, not features.</li>
+<li><strong>Both sides are sparse.</strong> A typical listing is booked a few dozen times a year, so interaction data per item is thin, and a new listing has none.</li>
+</ul>
+<p>Follows the <a href="/ml-system-design/introduction/">ML system design framework</a>.</p>
+<h2 id="clarify-the-problem">Clarify the problem<a class="heading-anchor" href="#clarify-the-problem" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Question</th>
+      <th>Assumption</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Where does this appear?</td>
+      <td>On a listing page, and in an email after a search</td>
+    </tr>
+    <tr>
+      <td>What is &ldquo;similar&rdquo;?</td>
+      <td><strong>A substitutable alternative</strong> — same trip, comparable experience — not &ldquo;visually alike&rdquo;</td>
+    </tr>
+    <tr>
+      <td>Is the conversion a click or a booking?</td>
+      <td><strong>Booking.</strong> Clicks are a weak intermediate signal</td>
+    </tr>
+    <tr>
+      <td>Catalogue size</td>
+      <td>5 million active listings</td>
+    </tr>
+    <tr>
+      <td>Are dates known?</td>
+      <td>Usually — from the search that led here. Sometimes not</td>
+    </tr>
+    <tr>
+      <td>Latency</td>
+      <td>p99 under 150 ms (it is a module on a page, not the page)</td>
+    </tr>
+    <tr>
+      <td>Booking rate</td>
+      <td>~1 booking per few hundred listing views</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Out of scope: search ranking, pricing suggestions for hosts, the booking and payment flow, and review-text analysis beyond using it as a feature.</p>
+<h2 id="frame-as-an-ml-problem">Frame as an ML problem<a class="heading-anchor" href="#frame-as-an-ml-problem" aria-label="Link to this section">#</a></h2>
+<p>Two components, and separating them is the core of a good answer:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Component</th>
+      <th>Problem</th>
+      <th>Output</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Candidate similarity</strong></td>
+      <td>Representation learning</td>
+      <td>A listing embedding where distance means substitutability</td>
+    </tr>
+    <tr>
+      <td><strong>Ranking</strong></td>
+      <td>Binary classification</td>
+      <td>P(book | user, anchor listing, candidate, context)</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>&ldquo;Similar&rdquo; must be defined by behaviour, not by attributes.</strong> Two listings with identical bedroom counts and prices in different neighbourhoods are not substitutes. Two listings a street apart with different decor are. Attribute similarity is a weak proxy; <strong>co-consideration within a session</strong> is the signal that actually captures substitutability, because it is exactly what users were comparing.</p>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">Define similarity from sessions, not from attributes</span></p>
+  <div class="callout__body"><p>If users who viewed listing A also viewed and booked listing B, A and B are substitutes — whatever their attributes say. This reframes the embedding problem as learning from sequences of listing views, which is a word2vec-shaped problem rather than a content-similarity one.</p></div>
+</aside><h2 id="learning-listing-embeddings-from-sessions">Learning listing embeddings from sessions<a class="heading-anchor" href="#learning-listing-embeddings-from-sessions" aria-label="Link to this section">#</a></h2>
+<p>Treat a user&rsquo;s click session as a &ldquo;sentence&rdquo; and listings as &ldquo;words&rdquo;. Listings that appear in similar session contexts get similar vectors — a direct application of the skip-gram model.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">session: L17  L204  L89  L204  L512  [booked L512]
+</span></span><span class="line"><span class="cl">                     ^ centre, context window = +/- 3
+</span></span><span class="line"><span class="cl">objective: maximise P(context listings | centre listing)
+</span></span><span class="line"><span class="cl">           with negative sampling over listings not in the session
+</span></span></code></pre></div><p>Three domain-specific modifications turn this from a generic embedding into one that works here. Each is worth stating individually, because each fixes a concrete failure.</p>
+<p><strong>1. The booked listing is a global context.</strong> A session that ends in a booking says something stronger than co-viewing: the booked listing is what the user actually chose. So the booked listing is included as context for <strong>every</strong> centre listing in the session, not just those inside the sliding window. This pulls the whole session toward what was ultimately selected, and it is the single most effective modification.</p>
+<p><strong>2. Negatives sampled from the same market.</strong> Generic negative sampling draws listings from anywhere, so the model learns the easy distinction &ldquo;Lisbon versus Tokyo&rdquo; and stops. Adding negatives drawn from the <strong>same city</strong> forces it to learn the distinctions that matter — this neighbourhood versus that one, this quality tier versus another.</p>
+<p><strong>3. Booking sessions and exploratory sessions are weighted differently.</strong> A session ending in a booking is high-intent evidence; a session of twelve views and no booking is weak and often means the user found nothing suitable.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Modification</th>
+      <th>Fixes</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Booked listing as global context</td>
+      <td>Co-viewing alone does not express choice</td>
+    </tr>
+    <tr>
+      <td>Same-market negatives</td>
+      <td>The model otherwise learns geography and nothing else</td>
+    </tr>
+    <tr>
+      <td>Session-type weighting</td>
+      <td>Treating abandoned browsing as equal to a booking</td>
+    </tr>
+    <tr>
+      <td>Dropping sessions shorter than 2 views or longer than ~50</td>
+      <td>Bots and noise at both ends</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h3 id="cold-start-for-new-listings">Cold start for new listings<a class="heading-anchor" href="#cold-start-for-new-listings" aria-label="Link to this section">#</a></h3>
+<p>A listing with no sessions has no learned embedding, and new listings are commercially important — a host who gets no bookings leaves.</p>
+<p>The standard approach: <strong>synthesise an embedding from content features</strong> by averaging the embeddings of the <em>k</em> most similar existing listings, where similarity is computed on attributes the new listing does have — city, neighbourhood, capacity, price bucket, property type, amenities.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">new listing L_new (no sessions):
+</span></span><span class="line"><span class="cl">  find the 3 geographically closest listings in the same city
+</span></span><span class="line"><span class="cl">  with the same property type and a price within +/- 10%
+</span></span><span class="line"><span class="cl">  embedding(L_new) = mean(embedding(L_1), embedding(L_2), embedding(L_3))
+</span></span></code></pre></div><p>Crude, effective, and replaced by the learned embedding as soon as the listing accumulates sessions. It is also a good example of a cold-start solution that costs almost nothing to build.</p>
+<h2 id="hard-constraints-change-the-architecture">Hard constraints change the architecture<a class="heading-anchor" href="#hard-constraints-change-the-architecture" aria-label="Link to this section">#</a></h2>
+<p class="interactive-diagram">
+  <a class="button" href="/ml-system-design/diagrams/similar-listings.html">Open the interactive diagram: Similar listings architecture</a>
+  <span class="interactive-diagram__note">Standalone page with zoom, light/dark themes and SVG/PNG export, generated with Archify.</span>
+</p>
+
+<p>A substitutable listing that is unavailable is not a candidate. The filters are severe:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">active listings globally               5 000 000
+</span></span><span class="line"><span class="cl">same city / market                       ~20 000
+</span></span><span class="line"><span class="cl">available for the requested dates         ~4 000
+</span></span><span class="line"><span class="cl">capacity &gt;= party size                    ~2 500
+</span></span><span class="line"><span class="cl">within the price band                     ~1 200
+</span></span><span class="line"><span class="cl">after policy and quality filters          ~1 000
+</span></span></code></pre></div><p><strong>About 1,000 candidates</strong> — enough that embedding retrieval is useful for ordering but not strictly required for feasibility, and few enough that the full ranking model can score them all. The structure that follows:</p>
+<figure class="diagram" aria-label="Similar listings: filter, retrieve by embedding, rank"><figcaption class="diagram__title">Similar listings: filter, retrieve by embedding, rank</figcaption>
+  <pre class="mermaid">flowchart LR
+    A[&#34;Anchor listing&lt;br/&gt;+ session + dates&#34;] --&gt; FILT[&#34;Hard filters&lt;br/&gt;market, availability, capacity,&lt;br/&gt;price band, policy&#34;]
+    FILT --&gt; C1[&#34;~1 000 eligible&#34;]
+    A --&gt; EMB[&#34;Anchor embedding&lt;br/&gt;+ session embedding&#34;]
+    EMB --&gt; SIM[&#34;Embedding similarity&lt;br/&gt;over the eligible set&#34;]
+    C1 --&gt; SIM
+    SIM --&gt; C2[&#34;~200 by similarity&#34;]
+    C2 --&gt; FEAT[&#34;Feature fetch&#34;]
+    FEAT --&gt; RANK[&#34;Ranking model&lt;br/&gt;P(book)&#34;]
+    RANK --&gt; BIZ[&#34;Business layer&lt;br/&gt;price spread, host diversity,&lt;br/&gt;de-duplication&#34;]
+    BIZ --&gt; OUT[&#34;~12 shown&#34;]
+end</pre>
+</figure>
+<p>Note the ordering: <strong>filter first, then compute similarity over the eligible set</strong>. The alternative — ANN retrieval over all 5 million listings followed by filtering — returns mostly unavailable listings and wastes the candidate budget. When the filters are this selective, filtering before similarity is both cheaper and better.</p>
+<aside class="callout callout--warning" role="note">
+  <p class="callout__title"><span class="callout__label">Warning</span><span class="callout__heading">Availability must be checked against the authoritative store for the final slate</span></p>
+  <div class="callout__body"><p>Availability changes by the minute, and a cached availability index will recommend listings that were booked thirty seconds ago. Filter broadly with the index, then re-verify the final ~12 against the booking system before responding. Twelve lookups is a trivial cost to avoid the most visible failure this module has.</p></div>
+</aside><h2 id="ranking-features">Ranking features<a class="heading-anchor" href="#ranking-features" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Group</th>
+      <th>Examples</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Anchor × candidate</strong></td>
+      <td>Embedding cosine, distance in km, price ratio, capacity difference, property-type match, amenity overlap</td>
+    </tr>
+    <tr>
+      <td><strong>Session</strong></td>
+      <td>Listings viewed so far, embedding of the session (mean of viewed listings), dwell time per listing, filters applied, searches issued</td>
+    </tr>
+    <tr>
+      <td><strong>Candidate quality</strong></td>
+      <td>Review count and score, response rate, cancellation history, photo quality score, instant-book availability</td>
+    </tr>
+    <tr>
+      <td><strong>User</strong></td>
+      <td>Past bookings&rsquo; price band and property types, trip purpose if known, guest count, prior markets visited</td>
+    </tr>
+    <tr>
+      <td><strong>Context</strong></td>
+      <td>Days until check-in, trip length, weekday vs weekend, device, season</td>
+    </tr>
+    <tr>
+      <td><strong>Price</strong></td>
+      <td>Absolute price, price relative to the anchor, price relative to the market median for those dates</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Two notes that matter.</p>
+<p><strong>The session embedding is stronger than the anchor alone.</strong> A user who viewed four listings has given four signals, and the mean of their embeddings localises intent better than the single listing they happen to be on. It is also cheap: the vectors are already loaded.</p>
+<p><strong>Price relative to the anchor is more predictive than absolute price.</strong> A user viewing a €90 listing is unlikely to book a €400 one, regardless of quality. Ratios generalise across markets and seasons where absolutes do not.</p>
+<h2 id="evaluation">Evaluation<a class="heading-anchor" href="#evaluation" aria-label="Link to this section">#</a></h2>
+<h3 id="offline">Offline<a class="heading-anchor" href="#offline" aria-label="Link to this section">#</a></h3>
+<p>The natural offline test exploits the data&rsquo;s own structure: <strong>given a session, does the model rank the listing that was actually booked highly among the candidates the user could have booked?</strong></p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Metric</th>
+      <th>Role</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Booked-listing rank / MRR</strong> on held-out sessions</td>
+      <td>Primary. Uses the booking as the single relevant item</td>
+    </tr>
+    <tr>
+      <td><strong>Recall@k</strong> of the booked listing</td>
+      <td>Does the candidate set contain it at all</td>
+    </tr>
+    <tr>
+      <td>PR AUC on P(book)</td>
+      <td>The ranking head&rsquo;s quality on an imbalanced label</td>
+    </tr>
+    <tr>
+      <td>NDCG with graded relevance (booked &gt; clicked &gt; viewed)</td>
+      <td>Ordering quality with weaker signals included</td>
+    </tr>
+    <tr>
+      <td>Segmented: new listings, new users, sparse markets, by season</td>
+      <td>Where the model is weakest</td>
+    </tr>
+    <tr>
+      <td>Embedding quality probes</td>
+      <td>Nearest neighbours of a sample of listings, inspected by hand</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The last one is unglamorous and valuable: pull the ten nearest neighbours for fifty listings and look at them. Embedding failures — geography dominating, price tiers ignored, a market collapsing into one point — are obvious to a human in minutes and invisible in an aggregate metric.</p>
+<h3 id="online">Online<a class="heading-anchor" href="#online" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Metric</th>
+      <th>Role</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Booking rate from the module</strong></td>
+      <td>Primary</td>
+    </tr>
+    <tr>
+      <td>Click-through rate on the module</td>
+      <td>Secondary — necessary but not sufficient</td>
+    </tr>
+    <tr>
+      <td>Bookings per session (overall, not just from the module)</td>
+      <td>Primary — the module must not merely redistribute bookings</td>
+    </tr>
+    <tr>
+      <td><strong>Cancellation rate of bookings from the module</strong></td>
+      <td>Guardrail: a persuaded booking that is cancelled is a failure</td>
+    </tr>
+    <tr>
+      <td>Price spread and host diversity in the module</td>
+      <td>Guardrail against showing twelve near-identical listings</td>
+    </tr>
+    <tr>
+      <td>Unavailable-listing impressions</td>
+      <td>Guardrail, should be ~0</td>
+    </tr>
+    <tr>
+      <td>p99 latency</td>
+      <td>Guardrail</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Bookings per session overall is the metric that matters</strong>, and it is easy to miss. A module can raise its own booking rate while simply capturing bookings that would have happened anyway on the anchor listing — a redistribution, not a gain. Only a session-level or user-level metric distinguishes the two.</p>
+<h2 id="failure-handling">Failure handling<a class="heading-anchor" href="#failure-handling" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Failure</th>
+      <th>Behaviour</th>
+      <th>Response</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Embedding store unavailable</td>
+      <td>No similarity ordering</td>
+      <td>Fall back to attribute similarity — same market, price band, capacity, sorted by quality. Visibly worse, entirely usable</td>
+    </tr>
+    <tr>
+      <td><strong>Availability service unavailable</strong></td>
+      <td>Cannot verify the slate</td>
+      <td><strong>Fail closed on the module</strong>: show nothing rather than potentially unavailable listings. An empty module is better than a broken one</td>
+    </tr>
+    <tr>
+      <td>Ranking model unavailable</td>
+      <td>No ordering</td>
+      <td>Order by embedding similarity alone</td>
+    </tr>
+    <tr>
+      <td>Anchor listing has no embedding (new)</td>
+      <td>No anchor vector</td>
+      <td>Use the content-synthesised embedding</td>
+    </tr>
+    <tr>
+      <td>Session data unavailable</td>
+      <td>Lose the session signal</td>
+      <td>Fall back to the anchor embedding alone</td>
+    </tr>
+    <tr>
+      <td>Dates unknown</td>
+      <td>Cannot filter availability</td>
+      <td>Widen to &ldquo;available in the next 30 days&rdquo; and label the module as suggestions rather than bookable options</td>
+    </tr>
+    <tr>
+      <td>Embedding and model version mismatch</td>
+      <td>Meaningless similarity</td>
+      <td>Pin versions together; fall back to attribute similarity</td>
+    </tr>
+    <tr>
+      <td>A market collapses in embedding space</td>
+      <td>All listings in a city look identical</td>
+      <td>Caught by the manual neighbour probes and by diversity guardrails</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h2 id="fairness-and-host-side-effects">Fairness and host-side effects<a class="heading-anchor" href="#fairness-and-host-side-effects" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>New-host exposure is a marketplace health issue.</strong> A system that only recommends well-reviewed listings starves new hosts, who then leave, which shrinks supply. An explicit exploration quota for new listings is a supply-side investment, not a quality concession.</li>
+<li><strong>Concentration monitoring.</strong> Track the share of module impressions going to the top 1% of listings. A rising figure means the recommender is consolidating demand onto incumbents.</li>
+<li><strong>Price diversity is a user-facing fairness property too.</strong> Twelve listings at the same price point serve the platform&rsquo;s revenue better than the user&rsquo;s choice.</li>
+<li><strong>Do not use protected or proxy attributes.</strong> Neighbourhood can proxy for demographics, and host name and photo carry demographic signal — documented in the discrimination research on this kind of marketplace. Host identity features should be restricted to behavioural quality signals (response rate, cancellation history), not identity.</li>
+<li><strong>Review counts entrench.</strong> Shrink review-based quality scores toward a prior for low-count listings rather than treating three reviews as evidence.</li>
+</ul>
+<h2 id="trade-offs">Trade-offs<a class="heading-anchor" href="#trade-offs" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Session-based embeddings over attribute similarity</strong> capture substitutability as users actually experience it, and need enough session volume per market — which thin markets do not have, so attribute similarity remains the fallback there.</li>
+<li><strong>The booked listing as global context</strong> is the highest-value modification and biases the embedding toward what converts, which is not identical to what is similar.</li>
+<li><strong>Same-market negatives</strong> force useful distinctions and make training slower to converge.</li>
+<li><strong>Filtering before similarity</strong> is cheaper and better given selective filters, and would not scale if a user&rsquo;s eligible set were hundreds of thousands.</li>
+<li><strong>Content-synthesised embeddings for new listings</strong> cost almost nothing and are crude, so new listings are ranked by a weaker representation until they accumulate sessions.</li>
+<li><strong>Re-verifying availability on the final slate</strong> adds latency on every request to prevent the module&rsquo;s worst failure.</li>
+<li><strong>Exploration for new hosts</strong> costs measurable short-term booking rate and protects the supply the marketplace depends on.</li>
+</ul>
+<h2 id="interview-follow-up-questions">Interview follow-up questions<a class="heading-anchor" href="#interview-follow-up-questions" aria-label="Link to this section">#</a></h2>
+<p><strong>&ldquo;How do you define &lsquo;similar&rsquo;?&rdquo;</strong> By behaviour, not attributes. Two listings are substitutes if users considered and booked them in the same sessions, whatever their bedroom counts say. That reframes it as learning embeddings from session sequences — a skip-gram problem — rather than computing attribute distance.</p>
+<p><strong>&ldquo;Walk me through the embedding training.&rdquo;</strong> Treat each click session as a sentence of listing ids and train skip-gram with negative sampling. Then three domain modifications: include the <strong>booked</strong> listing as context for every centre listing in the session; draw additional negatives from the <strong>same market</strong>; and weight booking sessions above exploratory ones.</p>
+<p><strong>&ldquo;Why add same-market negatives?&rdquo;</strong> Because with globally sampled negatives the model only has to distinguish Lisbon from Tokyo, which it learns immediately and then stops improving. Same-city negatives force it to learn the neighbourhood and quality-tier distinctions that actually determine substitutability.</p>
+<p><strong>&ldquo;A new listing has no sessions. What is its embedding?&rdquo;</strong> The mean of the embeddings of its few most similar existing listings, where similarity is computed on attributes it does have — same city, property type, capacity, price within a band. Crude, free, and replaced by the learned vector as soon as sessions accumulate.</p>
+<p><strong>&ldquo;Would you run ANN retrieval over all 5 million listings?&rdquo;</strong> No. The hard filters — market, dates, capacity, price band — cut it to about 1,000, so filter first and compute similarity over the eligible set. ANN first would return mostly unavailable listings and waste the candidate budget.</p>
+<p><strong>&ldquo;The module&rsquo;s booking rate is up 8%. Would you launch?&rdquo;</strong> Not yet. Check bookings <strong>per session</strong> overall: the module may be capturing bookings that would have happened on the anchor listing anyway, which is redistribution rather than a gain. Also check the cancellation rate of module-sourced bookings.</p>
+<p><strong>&ldquo;How would you sanity-check the embeddings beyond metrics?&rdquo;</strong> Pull the ten nearest neighbours for fifty sampled listings and look at them. Geography dominating everything, price tiers being ignored, or a whole market collapsing to one point are obvious to a human in minutes and invisible in an aggregate number.</p>
+<p><strong>&ldquo;The availability service goes down. What does the module show?&rdquo;</strong> Nothing. It fails closed, because recommending listings that may already be booked is the most visible failure this module has, and an empty module is better than a misleading one.</p>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>Why is attribute similarity a weak definition of &ldquo;similar&rdquo;?</strong> Because substitutability is about what users actually compare. Two listings with identical attributes in different neighbourhoods are not alternatives; two with different decor a street apart are. Session co-consideration captures this and attributes do not.</p>
+<p><strong>Name the three domain modifications to skip-gram training and what each fixes.</strong> The booked listing as global context (co-viewing does not express choice); same-market negative sampling (otherwise the model only learns geography); and weighting booking sessions above exploratory ones (an abandoned session is weak evidence).</p>
+<p><strong>Why filter before computing similarity rather than retrieving then filtering?</strong> Because the filters are highly selective — 5 million listings to about 1,000 — so retrieval-then-filter returns mostly unavailable candidates. With filters this strong, filtering first is both cheaper and higher quality.</p>
+<p><strong>Which online metric distinguishes a real gain from redistribution?</strong> Bookings per session overall, not the module&rsquo;s own booking rate. A module can win on its own metric by capturing bookings that would have happened on the anchor listing regardless.</p>
+<p><strong>Why is price relative to the anchor better than absolute price?</strong> Because it generalises across markets and seasons. A user viewing a €90 listing will not book a €400 one anywhere, while €90 itself means different things in different cities and months.</p>
+<p><strong>What is the cheapest effective cold-start solution for a new listing, and what is its weakness?</strong> Averaging the embeddings of its nearest attribute-similar neighbours in the same market. It costs almost nothing and is crude, so the listing is ranked on a weaker representation until real sessions arrive — which is why a new-listing exploration quota matters.</p>
+<h2 id="summary">Summary<a class="heading-anchor" href="#summary" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Item-to-item recommendation with a <strong>session context</strong>, where the anchor and session express intent better than a user profile.</li>
+<li><strong>Define similarity from sessions, not attributes</strong>: substitutability is what users co-considered.</li>
+<li>Train <strong>skip-gram embeddings over click sessions</strong>, with three modifications: the booked listing as global context, same-market negatives, and session-type weighting.</li>
+<li><strong>Cold start via content-synthesised embeddings</strong> — the mean of nearby attribute-similar listings&rsquo; vectors.</li>
+<li>Hard constraints (dates, capacity, price) cut 5 million listings to ~1,000, so <strong>filter first, then rank</strong> — no ANN stage needed.</li>
+<li><strong>Re-verify availability on the final slate</strong> against the authoritative store; stale availability is the module&rsquo;s worst failure, and the module fails closed.</li>
+<li>Features: embedding similarity, the <strong>session embedding</strong>, price <strong>relative to the anchor</strong>, and shrunk review-based quality.</li>
+<li>Evaluate offline by <strong>the rank of the booked listing</strong> in held-out sessions, and inspect nearest neighbours by hand.</li>
+<li>Online, measure <strong>bookings per session overall</strong> — not just the module&rsquo;s rate — plus the cancellation rate of its bookings.</li>
+<li>Give <strong>new hosts an exploration quota</strong>; a recommender that only shows established listings erodes the supply it depends on.</li>
+</ul>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/ml-system-design/case-studies/event-recommendation/">Designing an Event Recommendation System</a> — another constraint-dominated, cold-start-heavy catalogue</li>
+<li><a href="/ml-system-design/case-studies/visual-search/">Designing a Visual Search System</a> — embeddings learned a different way</li>
+<li><a href="/ml-system-design/foundations/retrieval-and-ranking/">Retrieval and Ranking</a></li>
+<li><a href="/ml-system-design/foundations/data-and-labels/">Data and Labels</a></li>
+<li><a href="https://samirsahoo.github.io/system-design/case-studies/hotel-reservation/" rel="noopener">Designing a Hotel Reservation System</a> — the availability system behind the filter</li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Ali Aminian and Alex Xu. <em>Machine Learning System Design Interview</em>. 2023, chapter on similar listings.</li>
+<li>Mihajlo Grbovic and Haibin Cheng. <em>Real-time Personalization using Embeddings for Search Ranking at Airbnb</em> (KDD 2018) — session-based listing embeddings, the booked listing as global context, and same-market negatives.</li>
+<li>Tomas Mikolov et al. <em>Distributed Representations of Words and Phrases and their Compositionality</em> (NeurIPS 2013) — skip-gram with negative sampling.</li>
+<li>Oren Barkan and Noam Koenigstein. <em>Item2Vec: Neural Item Embedding for Collaborative Filtering</em> (2016).</li>
+<li>Benjamin Edelman, Michael Luca and Dan Svirsky. <em>Racial Discrimination in the Sharing Economy</em> (AEJ: Applied Economics, 2017) — why host identity features are excluded.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/case-studies/event-recommendation/">
+        <span class="card__eyebrow">Case Studies</span>
+        <span class="card__title">Event recommendation</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/case-studies/visual-search/">
+        <span class="card__eyebrow">Case Studies</span>
+        <span class="card__title">Visual search</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/foundations/data-and-labels/">
+        <span class="card__eyebrow">Foundations</span>
+        <span class="card__title">Data and labels</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/case-studies/video-recommendation/">
+        <span class="card__eyebrow">Case Studies</span>
+        <span class="card__title">Video recommendation</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/foundations/retrieval-and-ranking/">
+        <span class="card__eyebrow">Foundations</span>
+        <span class="card__title">Retrieval and ranking</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/ml-system-design/case-studies/event-recommendation/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Event recommendation</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/ml-system-design/case-studies/personalized-news-feed/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Personalized news feed</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#clarify-the-problem">Clarify the problem</a></li>
+    <li><a href="#frame-as-an-ml-problem">Frame as an ML problem</a></li>
+    <li><a href="#learning-listing-embeddings-from-sessions">Learning listing embeddings from sessions</a>
+      <ul>
+        <li><a href="#cold-start-for-new-listings">Cold start for new listings</a></li>
+      </ul>
+    </li>
+    <li><a href="#hard-constraints-change-the-architecture">Hard constraints change the architecture</a></li>
+    <li><a href="#ranking-features">Ranking features</a></li>
+    <li><a href="#evaluation">Evaluation</a>
+      <ul>
+        <li><a href="#offline">Offline</a></li>
+        <li><a href="#online">Online</a></li>
+      </ul>
+    </li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#fairness-and-host-side-effects">Fairness and host-side effects</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">Machine Learning System Design Knowledge Hub</p>
+      <p>Frame the problem. Build the pipeline. Measure what matters.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/ml-system-design/about/">About &amp; conventions</a></li><li><a href="/ml-system-design/tags/">All tags</a></li>
+      <li><a href="/ml-system-design/index.xml">RSS feed</a></li>
+      <li><a href="/ml-system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/ml-system-design/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+<script src="/ml-system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/ml-system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

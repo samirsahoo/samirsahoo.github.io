@@ -1,0 +1,874 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Introduction to Machine Learning System Design · Machine Learning System Design Knowledge Hub</title>
+<meta name="description" content="A repeatable framework for ML system design interviews: turning a product goal into an ML objective, choosing what to predict, data and labels, feature engineering, model selection, the two-stage retrieve-and-rank serving pattern, offline versus online evaluation, and the monitoring that catches a model going wrong.">
+<link rel="canonical" href="https://samirsahoo.github.io/ml-system-design/introduction/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="Machine Learning System Design Knowledge Hub">
+<meta property="og:title" content="Introduction to Machine Learning System Design">
+<meta property="og:description" content="A repeatable framework for ML system design interviews: turning a product goal into an ML objective, choosing what to predict, data and labels, feature engineering, model selection, the two-stage retrieve-and-rank serving pattern, offline versus online evaluation, and the monitoring that catches a model going wrong.">
+<meta property="og:url" content="https://samirsahoo.github.io/ml-system-design/introduction/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Introduction to Machine Learning System Design">
+<meta name="twitter:description" content="A repeatable framework for ML system design interviews: turning a product goal into an ML objective, choosing what to predict, data and labels, feature engineering, model selection, the two-stage retrieve-and-rank serving pattern, offline versus online evaluation, and the monitoring that catches a model going wrong.">
+<meta name="keywords" content="ml-system-design, framework, interview-preparation, evaluation">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"A repeatable framework for ML system design interviews: turning a product goal into an ML objective, choosing what to predict, data and labels, feature engineering, model selection, the two-stage retrieve-and-rank serving pattern, offline versus online evaluation, and the monitoring that catches a model going wrong.","headline":"Introduction to Machine Learning System Design","inLanguage":"en","isAccessibleForFree":true,"keywords":"ml-system-design, framework, interview-preparation, evaluation","proficiencyLevel":"Intermediate","publisher":{"@type":"Organization","name":"Machine Learning System Design Knowledge Hub"},"url":"https://samirsahoo.github.io/ml-system-design/introduction/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/ml-system-design/","name":"Machine Learning System Design Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/ml-system-design/introduction/","name":"Introduction","position":2}]}
+</script>
+
+<link rel="icon" href="/ml-system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/ml-system-design/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/ml-system-design/" aria-label="Machine Learning System Design Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/ml-system-design/search/" method="get" data-index="/ml-system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/ml-system-design/learning-paths/">Learning paths</a>
+      <a href="">Glossary</a>
+      <a href="/ml-system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <a class="nav-tree__leaf" href="/ml-system-design/learning-paths/">Learning Paths</a>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/ml-system-design/foundations/">Foundations</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/data-and-labels/">Data and labels</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/feature-engineering/">Feature engineering</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/evaluation/">Evaluation</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/retrieval-and-ranking/">Retrieval and ranking</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/monitoring-and-drift/">Monitoring and drift</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/ml-system-design/case-studies/">Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/visual-search/">Visual search</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/street-view-blurring/">Street View blurring</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/video-search/">Video search</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/harmful-content-detection/">Harmful content detection</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/video-recommendation/">Video recommendation</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/ad-click-prediction/">Ad click prediction</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/event-recommendation/">Event recommendation</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/similar-listings/">Similar listings</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/personalized-news-feed/">Personalized news feed</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/people-you-may-know/">People you may know</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/ml-system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/ml-system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/ml-system-design/">Home</a></li>
+    <li><span aria-current="page">Introduction</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Introduction to Machine Learning System Design</h1><p class="article__lede" itemprop="description">A repeatable framework for ML system design interviews: turning a product goal into an ML objective, choosing what to predict, data and labels, feature engineering, model selection, the two-stage retrieve-and-rank serving pattern, offline versus online evaluation, and the monitoring that catches a model going wrong.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--intermediate">Intermediate</span></li>
+  <li>15 min read</li>
+  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/ml-system-design/tags/ml-system-design/">#Ml-System-Design</a><a class="tag" href="/ml-system-design/tags/framework/">#Framework</a><a class="tag" href="/ml-system-design/tags/interview-preparation/">#Interview-Preparation</a><a class="tag" href="/ml-system-design/tags/evaluation/">#Evaluation</a>
+  </li>
+</ul>
+
+    </header>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#the-problem">The problem</a></li>
+    <li><a href="#the-framework">The framework</a></li>
+    <li><a href="#steps-13-framing-is-where-the-answer-is-won">Steps 1–3: framing is where the answer is won</a>
+      <ul>
+        <li><a href="#does-this-need-machine-learning-at-all">Does this need machine learning at all?</a></li>
+        <li><a href="#the-business-objective-and-the-ml-objective-are-different">The business objective and the ML objective are different</a></li>
+        <li><a href="#what-exactly-does-the-model-predict">What exactly does the model predict?</a></li>
+      </ul>
+    </li>
+    <li><a href="#steps-45-data-and-features-are-the-real-constraints">Steps 4–5: data and features are the real constraints</a>
+      <ul>
+        <li><a href="#where-do-the-labels-come-from">Where do the labels come from?</a></li>
+        <li><a href="#negative-sampling">Negative sampling</a></li>
+        <li><a href="#features-must-exist-at-serving-time">Features must exist at serving time</a></li>
+      </ul>
+    </li>
+    <li><a href="#steps-68-model-training-and-offline-evaluation">Steps 6–8: model, training and offline evaluation</a>
+      <ul>
+        <li><a href="#start-simple-and-say-why">Start simple and say why</a></li>
+        <li><a href="#offline-metrics-chosen-for-the-task">Offline metrics, chosen for the task</a></li>
+      </ul>
+    </li>
+    <li><a href="#step-9-serving-is-a-funnel-not-a-model-call">Step 9: serving is a funnel, not a model call</a>
+      <ul>
+        <li><a href="#embeddings-and-approximate-nearest-neighbour">Embeddings and approximate nearest neighbour</a></li>
+      </ul>
+    </li>
+    <li><a href="#steps-1011-online-evaluation-and-monitoring">Steps 10–11: online evaluation and monitoring</a>
+      <ul>
+        <li><a href="#offline-metrics-do-not-predict-online-outcomes">Offline metrics do not predict online outcomes</a></li>
+        <li><a href="#monitoring-an-ml-system">Monitoring an ML system</a></li>
+      </ul>
+    </li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="simple-definition">Simple definition<a class="heading-anchor" href="#simple-definition" aria-label="Link to this section">#</a></h2>
+<p><strong>Machine learning system design</strong> is the process of turning a product goal — &ldquo;help people find things to watch&rdquo; — into a system that collects data, trains a model, serves predictions under a latency budget, and measures whether the product goal actually moved.</p>
+<p>It is not model design. In an interview and in practice, the model is perhaps 10% of the answer. The other 90% is what surrounds it: where the labels come from, which features are available <em>at serving time</em>, how the candidate set is narrowed before anything expensive runs, how the system is evaluated before and after launch, and how you find out when it degrades.</p>
+<h2 id="the-problem">The problem<a class="heading-anchor" href="#the-problem" aria-label="Link to this section">#</a></h2>
+<p>ML system design questions look like system design questions and fail differently. The two most common failures are opposite mistakes.</p>
+<p><strong>Jumping to the model.</strong> &ldquo;I&rsquo;d use a two-tower neural network with contrastive loss.&rdquo; It may be correct and it answers a question nobody asked. The interviewer cannot tell whether you understand what the system is <em>for</em>, what data exists, or why a simpler model was rejected.</p>
+<p><strong>Treating it as pure systems design.</strong> Drawing a service, a queue and a database, with &ldquo;ML model&rdquo; as one box. The ML-specific hard parts — label leakage, class imbalance, training-serving skew, feedback loops, the gap between offline AUC and online engagement — are exactly what the question is testing.</p>
+<p>A framework keeps both in view: the system around the model, and the decisions that are specific to learning from data.</p>
+<h2 id="the-framework">The framework<a class="heading-anchor" href="#the-framework" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>#</th>
+      <th>Step</th>
+      <th>Key question</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>1</td>
+      <td>Clarify the problem</td>
+      <td>What product outcome are we moving, for whom, at what scale?</td>
+    </tr>
+    <tr>
+      <td>2</td>
+      <td>Frame as an ML problem</td>
+      <td>What exactly does the model predict, and is ML even needed?</td>
+    </tr>
+    <tr>
+      <td>3</td>
+      <td>Choose the ML objective</td>
+      <td>What loss, and how does it relate to the business metric?</td>
+    </tr>
+    <tr>
+      <td>4</td>
+      <td>Data and labels</td>
+      <td>What data exists, where do labels come from, how much?</td>
+    </tr>
+    <tr>
+      <td>5</td>
+      <td>Feature engineering</td>
+      <td>Which features, and are they available at serving time?</td>
+    </tr>
+    <tr>
+      <td>6</td>
+      <td>Model selection</td>
+      <td>Which model class, and what did you reject?</td>
+    </tr>
+    <tr>
+      <td>7</td>
+      <td>Training</td>
+      <td>Imbalance, sampling, splits, retraining cadence</td>
+    </tr>
+    <tr>
+      <td>8</td>
+      <td>Offline evaluation</td>
+      <td>Which metric, measured how, on what split?</td>
+    </tr>
+    <tr>
+      <td>9</td>
+      <td>Serving architecture</td>
+      <td>Candidate generation, ranking, re-ranking, latency budget</td>
+    </tr>
+    <tr>
+      <td>10</td>
+      <td>Online evaluation</td>
+      <td>A/B test design, guardrail metrics</td>
+    </tr>
+    <tr>
+      <td>11</td>
+      <td>Monitoring</td>
+      <td>Drift, feedback loops, failure modes</td>
+    </tr>
+    <tr>
+      <td>12</td>
+      <td>Trade-offs and iteration</td>
+      <td>What would you change, and what is the next model?</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<figure class="diagram" aria-label="The framework in four phases"><figcaption class="diagram__title">The framework in four phases</figcaption>
+  <pre class="mermaid">flowchart LR
+    A[&#34;Frame&lt;br/&gt;1 Clarify&lt;br/&gt;2 ML problem&lt;br/&gt;3 Objective&#34;] --&gt; B[&#34;Learn&lt;br/&gt;4 Data and labels&lt;br/&gt;5 Features&lt;br/&gt;6 Model&lt;br/&gt;7 Training&#34;]
+    B --&gt; C[&#34;Measure&lt;br/&gt;8 Offline eval&#34;]
+    C --&gt; D[&#34;Serve and watch&lt;br/&gt;9 Serving&lt;br/&gt;10 Online eval&lt;br/&gt;11 Monitoring&lt;br/&gt;12 Trade-offs&#34;]
+    D -. &#34;retrain, re-evaluate&#34; .-&gt; B</pre>
+</figure>
+<h2 id="steps-13-framing-is-where-the-answer-is-won">Steps 1–3: framing is where the answer is won<a class="heading-anchor" href="#steps-13-framing-is-where-the-answer-is-won" aria-label="Link to this section">#</a></h2>
+<h3 id="does-this-need-machine-learning-at-all">Does this need machine learning at all?<a class="heading-anchor" href="#does-this-need-machine-learning-at-all" aria-label="Link to this section">#</a></h3>
+<p>Worth asking out loud, because the honest answer is sometimes no. ML earns its complexity when:</p>
+<ul>
+<li>The rules are too numerous or too fuzzy to write down (&ldquo;is this comment harmful?&rdquo;).</li>
+<li>The pattern changes over time, so a fixed rule decays.</li>
+<li>There is enough labelled data to learn from.</li>
+<li>A wrong answer is tolerable — ML is probabilistic, so a system that must be exactly right needs rules, not a model.</li>
+</ul>
+<p>A heuristic baseline is almost always the right first version, and saying so is a strength rather than a dodge. &ldquo;Most-popular-in-your-country&rdquo; is a recommendation system; it is a weak one, it ships in a week, and it is the baseline every model must beat.</p>
+<h3 id="the-business-objective-and-the-ml-objective-are-different">The business objective and the ML objective are different<a class="heading-anchor" href="#the-business-objective-and-the-ml-objective-are-different" aria-label="Link to this section">#</a></h3>
+<p>This is the single most important distinction in ML system design, and the place most answers go wrong.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>System</th>
+      <th>Business objective</th>
+      <th>Plausible ML objective</th>
+      <th>What goes wrong if you optimise the ML objective alone</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Video recommendation</td>
+      <td>Long-term user satisfaction</td>
+      <td>P(click)</td>
+      <td>Clickbait wins; watch time and retention fall</td>
+    </tr>
+    <tr>
+      <td>News feed</td>
+      <td>Meaningful engagement</td>
+      <td>P(any reaction)</td>
+      <td>Outrage outperforms; users leave</td>
+    </tr>
+    <tr>
+      <td>Ad click prediction</td>
+      <td>Revenue</td>
+      <td>P(click)</td>
+      <td>Ignores bid and conversion value</td>
+    </tr>
+    <tr>
+      <td>Harmful content detection</td>
+      <td>Platform safety</td>
+      <td>P(violates policy)</td>
+      <td>Over-removal harms legitimate speech</td>
+    </tr>
+    <tr>
+      <td>Search</td>
+      <td>Finding the right result</td>
+      <td>Relevance score</td>
+      <td>Popular beats correct for rare queries</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The ML objective is a <strong>proxy</strong>. The job is to pick a proxy that correlates with the real goal, and to add guardrails that catch the cases where it does not. For recommendation that usually means optimising a <em>combination</em> — predicted watch time, completion rate, explicit signals like &ldquo;not interested&rdquo; — rather than clicks alone.</p>
+<p>Naming the proxy gap and how you would mitigate it is often worth more than the model choice itself.</p>
+<h3 id="what-exactly-does-the-model-predict">What exactly does the model predict?<a class="heading-anchor" href="#what-exactly-does-the-model-predict" aria-label="Link to this section">#</a></h3>
+<p>Be concrete. &ldquo;Recommend videos&rdquo; is not an ML problem; &ldquo;given a (user, video) pair, predict the probability the user watches more than 10 seconds&rdquo; is. Specifying it pins down the label, the loss, the evaluation metric and the serving shape all at once.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Framing</th>
+      <th>Output</th>
+      <th>Natural loss</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Binary classification</td>
+      <td>P(event) for one item</td>
+      <td>Binary cross-entropy</td>
+    </tr>
+    <tr>
+      <td>Multi-class</td>
+      <td>One of <em>k</em> categories</td>
+      <td>Categorical cross-entropy</td>
+    </tr>
+    <tr>
+      <td>Multi-label</td>
+      <td>Several categories at once</td>
+      <td>Per-label binary cross-entropy</td>
+    </tr>
+    <tr>
+      <td>Regression</td>
+      <td>A continuous value (watch time)</td>
+      <td>MSE, or Huber for outliers</td>
+    </tr>
+    <tr>
+      <td>Learning to rank</td>
+      <td>An ordering of candidates</td>
+      <td>Pairwise or listwise ranking loss</td>
+    </tr>
+    <tr>
+      <td>Representation learning</td>
+      <td>An embedding</td>
+      <td>Contrastive or triplet loss</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h2 id="steps-45-data-and-features-are-the-real-constraints">Steps 4–5: data and features are the real constraints<a class="heading-anchor" href="#steps-45-data-and-features-are-the-real-constraints" aria-label="Link to this section">#</a></h2>
+<h3 id="where-do-the-labels-come-from">Where do the labels come from?<a class="heading-anchor" href="#where-do-the-labels-come-from" aria-label="Link to this section">#</a></h3>
+<p>Label availability shapes everything, and there are only a few sources:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Source</th>
+      <th>Example</th>
+      <th>Strength</th>
+      <th>Weakness</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Natural (implicit)</strong></td>
+      <td>A click, a watch, a purchase</td>
+      <td>Free, abundant, continuous</td>
+      <td>Biased by what was shown; absence is ambiguous</td>
+    </tr>
+    <tr>
+      <td><strong>Explicit user input</strong></td>
+      <td>A rating, a report, &ldquo;not interested&rdquo;</td>
+      <td>High intent</td>
+      <td>Sparse, and skewed toward extremes</td>
+    </tr>
+    <tr>
+      <td><strong>Human annotation</strong></td>
+      <td>Content moderation labels</td>
+      <td>High quality, policy-aligned</td>
+      <td>Expensive, slow, inconsistent between annotators</td>
+    </tr>
+    <tr>
+      <td><strong>Derived</strong></td>
+      <td>&ldquo;Dwelled over 30 s&rdquo; as a proxy for interest</td>
+      <td>Cheap, tunable</td>
+      <td>A definition you invented and must defend</td>
+    </tr>
+    <tr>
+      <td><strong>Programmatic / weak supervision</strong></td>
+      <td>Heuristics and rules labelling at scale</td>
+      <td>Covers a lot quickly</td>
+      <td>Inherits every error in the heuristic</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">Implicit feedback is biased by the system that produced it</span></p>
+  <div class="callout__body"><p>A model trained on clicks only learns about items the previous model chose to show. Items never shown have no positive labels, so the model concludes they are bad, so they are never shown. This <strong>feedback loop</strong> is the defining hazard of recommendation and ranking systems, and the standard mitigations are random exploration traffic, position-bias correction, and logging the full slate shown rather than only what was clicked.</p></div>
+</aside><h3 id="negative-sampling">Negative sampling<a class="heading-anchor" href="#negative-sampling" aria-label="Link to this section">#</a></h3>
+<p>For most ranking problems, positives are rare and negatives are effectively unlimited — a user watched 5 of 10 million videos. Which negatives you train on changes the model substantially:</p>
+<ul>
+<li><strong>Random negatives</strong> teach the model to separate the plausible from the absurd. Easy, and it learns little about the hard decisions.</li>
+<li><strong>Hard negatives</strong> — items that were shown and not clicked, or that are topically similar — teach the actual decision boundary. Too many and training becomes unstable.</li>
+<li><strong>In-batch negatives</strong> reuse other examples in the minibatch, which is cheap and standard for two-tower retrieval models.</li>
+</ul>
+<p>The practical answer is a mix, with the ratio stated as a tuning decision.</p>
+<h3 id="features-must-exist-at-serving-time">Features must exist at serving time<a class="heading-anchor" href="#features-must-exist-at-serving-time" aria-label="Link to this section">#</a></h3>
+<p>The most common and most expensive bug in ML systems: a feature available in the training data and <em>not</em> at prediction time.</p>
+<p><strong>Label leakage</strong> is the extreme form. Training a video-recommendation model with &ldquo;total watch time of this video&rdquo; as a feature gives excellent offline numbers and is unusable, because at the moment of prediction the user has not watched it yet. Anything computed after the event you are predicting is leakage.</p>
+<p><strong>Training-serving skew</strong> is the subtler form: the feature exists in both places and is computed differently. The training pipeline aggregates in a batch job; the serving path computes it in application code; the two disagree by a rounding rule or a timezone. The model silently degrades.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Defence</th>
+      <th>What it prevents</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>A <strong>feature store</strong> with one definition used by both paths</td>
+      <td>Skew from duplicate implementations</td>
+    </tr>
+    <tr>
+      <td><strong>Point-in-time correct</strong> training joins — features as of the event, not as of now</td>
+      <td>Leakage from future information</td>
+    </tr>
+    <tr>
+      <td>Logging the exact feature vector used at serving</td>
+      <td>Lets you train on what was actually served</td>
+    </tr>
+    <tr>
+      <td>A feature&rsquo;s availability and freshness documented per feature</td>
+      <td>Features that cannot be computed in the latency budget</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The last one matters more than it looks: a feature requiring a 200 ms database aggregation cannot be used in a 50 ms serving budget, however predictive it is.</p>
+<h2 id="steps-68-model-training-and-offline-evaluation">Steps 6–8: model, training and offline evaluation<a class="heading-anchor" href="#steps-68-model-training-and-offline-evaluation" aria-label="Link to this section">#</a></h2>
+<h3 id="start-simple-and-say-why">Start simple and say why<a class="heading-anchor" href="#start-simple-and-say-why" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Model</th>
+      <th>When it is the right answer</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Heuristic / rule</td>
+      <td>The baseline. Always state it</td>
+    </tr>
+    <tr>
+      <td>Logistic regression</td>
+      <td>Strong interpretable baseline; sparse high-dimensional features</td>
+    </tr>
+    <tr>
+      <td>Gradient-boosted trees</td>
+      <td><strong>The default for tabular features.</strong> Strong, fast to train, handles mixed types</td>
+    </tr>
+    <tr>
+      <td>Two-tower neural network</td>
+      <td>Retrieval over millions of items with embeddings</td>
+    </tr>
+    <tr>
+      <td>Deep ranking network</td>
+      <td>Ranking a few hundred candidates with rich features and interactions</td>
+    </tr>
+    <tr>
+      <td>Transformer</td>
+      <td>Sequence of user actions, text, or multi-modal input</td>
+    </tr>
+    <tr>
+      <td>Pretrained vision / language encoder, fine-tuned</td>
+      <td>Images, video frames, text, where labelled data is limited</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>An answer that reaches for a transformer when gradient-boosted trees on 40 tabular features would work has made the system harder to train, serve and debug for no stated gain.</p>
+<h3 id="offline-metrics-chosen-for-the-task">Offline metrics, chosen for the task<a class="heading-anchor" href="#offline-metrics-chosen-for-the-task" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Task</th>
+      <th>Metric</th>
+      <th>Why</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Binary classification, balanced</td>
+      <td>ROC AUC</td>
+      <td>Threshold-free ranking quality</td>
+    </tr>
+    <tr>
+      <td>Binary classification, <strong>imbalanced</strong></td>
+      <td><strong>PR AUC</strong></td>
+      <td>ROC AUC is misleadingly high when negatives dominate</td>
+    </tr>
+    <tr>
+      <td>Ranking</td>
+      <td>NDCG, MAP, Recall@k</td>
+      <td>Position matters; Recall@k is the metric for retrieval</td>
+    </tr>
+    <tr>
+      <td>Calibrated probability needed (ads)</td>
+      <td>Log loss, calibration plots</td>
+      <td>A bid needs the actual probability, not just the order</td>
+    </tr>
+    <tr>
+      <td>Regression</td>
+      <td>MAE, RMSE</td>
+      <td>RMSE punishes outliers more</td>
+    </tr>
+    <tr>
+      <td>Multi-class</td>
+      <td>Per-class precision and recall, confusion matrix</td>
+      <td>A single accuracy number hides the failure</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--mistake" role="note">
+  <p class="callout__title"><span class="callout__label">Common mistake</span><span class="callout__heading">Reporting accuracy on an imbalanced problem</span></p>
+  <div class="callout__body"><p>With 0.1% positives, a model predicting &ldquo;negative&rdquo; always is 99.9% accurate and worthless. Imbalanced problems need precision, recall, PR AUC, and a stated operating point — &ldquo;we accept 20% false positives to catch 95% of violations&rdquo; — not accuracy.</p></div>
+</aside><p><strong>Split by time, not at random.</strong> A random split leaks the future into training: the model sees Tuesday&rsquo;s data while predicting Monday&rsquo;s. Any system whose data has a time dimension — which is nearly all of them — must be evaluated on a later period than it trained on, because that is what production does.</p>
+<h2 id="step-9-serving-is-a-funnel-not-a-model-call">Step 9: serving is a funnel, not a model call<a class="heading-anchor" href="#step-9-serving-is-a-funnel-not-a-model-call" aria-label="Link to this section">#</a></h2>
+<p>Scoring every item for every request is almost never affordable. 10 million videos × a deep network is not a 100 ms response. So production ML serving is staged, with each stage cheaper per item and larger in scope than the next.</p>
+<figure class="diagram" aria-label="The retrieve-and-rank funnel"><figcaption class="diagram__title">The retrieve-and-rank funnel</figcaption>
+  <pre class="mermaid">flowchart LR
+    C[&#34;Catalogue&lt;br/&gt;10 M items&#34;] --&gt; R[&#34;Retrieval / candidate generation&lt;br/&gt;cheap, recall-oriented&lt;br/&gt;ANN over embeddings + heuristics&#34;]
+    R --&gt; N[&#34;~1 000 candidates&#34;]
+    N --&gt; K[&#34;Ranking&lt;br/&gt;expensive model, rich features&lt;br/&gt;precision-oriented&#34;]
+    K --&gt; T[&#34;~100 scored&#34;]
+    T --&gt; P[&#34;Re-ranking&lt;br/&gt;diversity, freshness, business rules,&lt;br/&gt;policy filters&#34;]
+    P --&gt; F[&#34;~10 shown&#34;]</pre>
+</figure>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Stage</th>
+      <th>Items</th>
+      <th>Budget per item</th>
+      <th>Optimises</th>
+      <th>Typical implementation</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Retrieval</td>
+      <td>millions → ~1,000</td>
+      <td>microseconds</td>
+      <td><strong>Recall</strong></td>
+      <td>Approximate nearest neighbour over embeddings, plus simple sources (trending, followed, recent)</td>
+    </tr>
+    <tr>
+      <td>Ranking</td>
+      <td>~1,000 → ~100</td>
+      <td>~100 µs</td>
+      <td><strong>Precision</strong></td>
+      <td>Gradient-boosted trees or a deep network with full features</td>
+    </tr>
+    <tr>
+      <td>Re-ranking</td>
+      <td>~100 → ~10</td>
+      <td>milliseconds total</td>
+      <td>Product goals</td>
+      <td>Diversity, de-duplication, freshness, policy, business rules</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Three consequences worth stating:</p>
+<ul>
+<li><strong>Retrieval errors are unrecoverable.</strong> An item not retrieved cannot be ranked, so retrieval is tuned for recall and measured with Recall@k. A precision-oriented retrieval stage silently caps the whole system&rsquo;s quality.</li>
+<li><strong>Several retrieval sources are normal.</strong> Embedding similarity, plus &ldquo;recently uploaded&rdquo;, plus &ldquo;from accounts you follow&rdquo;, plus &ldquo;trending in your region&rdquo;. Each covers a case embeddings miss, especially cold start.</li>
+<li><strong>Business rules belong in re-ranking</strong>, not in the model. &ldquo;Never show two videos from the same channel in a row&rdquo; is a product constraint, and encoding it as a feature makes the model&rsquo;s behaviour impossible to reason about.</li>
+</ul>
+<h3 id="embeddings-and-approximate-nearest-neighbour">Embeddings and approximate nearest neighbour<a class="heading-anchor" href="#embeddings-and-approximate-nearest-neighbour" aria-label="Link to this section">#</a></h3>
+<p>Retrieval over millions of items is a vector search: embed the user, embed every item offline, find the nearest items. Exact search is O(N) per query, so production uses an ANN index — HNSW for a good recall/latency balance, IVF-PQ when memory is the constraint. The trade is explicit: ANN returns <em>approximately</em> the nearest neighbours, and the recall it loses is a tuning parameter measured against exact search on a sample.</p>
+<p>Item embeddings are computed in batch and refreshed periodically; user embeddings are often computed at request time from recent actions, which is what lets the system react within a session.</p>
+<h2 id="steps-1011-online-evaluation-and-monitoring">Steps 10–11: online evaluation and monitoring<a class="heading-anchor" href="#steps-1011-online-evaluation-and-monitoring" aria-label="Link to this section">#</a></h2>
+<h3 id="offline-metrics-do-not-predict-online-outcomes">Offline metrics do not predict online outcomes<a class="heading-anchor" href="#offline-metrics-do-not-predict-online-outcomes" aria-label="Link to this section">#</a></h3>
+<p>A model with better AUC regularly performs worse in production. The reasons are structural, not bugs:</p>
+<ul>
+<li>The offline data was collected under the <strong>old</strong> model&rsquo;s policy, so it cannot show how users respond to the new one.</li>
+<li>Offline metrics score items in isolation; users see a <strong>slate</strong>, where diversity and ordering matter.</li>
+<li>Latency is a quality metric. A better model that adds 80 ms can lose on engagement.</li>
+<li>Novelty effects: any change produces a temporary lift that decays.</li>
+</ul>
+<p>So the launch decision is an <strong>A/B test</strong>, with:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Metric class</th>
+      <th>Example</th>
+      <th>Role</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Primary</td>
+      <td>Watch time per user, conversion rate</td>
+      <td>What must improve</td>
+    </tr>
+    <tr>
+      <td>Guardrail</td>
+      <td>Session length, retention, report rate, p99 latency, revenue</td>
+      <td>What must <strong>not</strong> get worse</td>
+    </tr>
+    <tr>
+      <td>Diagnostic</td>
+      <td>Prediction distribution, feature coverage, slate diversity</td>
+      <td>Explains the result</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Guardrails are what stop a successful A/B test from being a bad launch. A recommendation change that raises clicks and lowers 28-day retention is a loss, and only a guardrail catches it.</p>
+<h3 id="monitoring-an-ml-system">Monitoring an ML system<a class="heading-anchor" href="#monitoring-an-ml-system" aria-label="Link to this section">#</a></h3>
+<p>Everything a normal service needs, plus four things specific to models:</p>
+<ul>
+<li><strong>Prediction distribution drift.</strong> The distribution of scores shifts even when inputs look normal. Cheap to monitor, and the earliest warning.</li>
+<li><strong>Feature drift and coverage.</strong> A feature that starts arriving null 30% of the time degrades the model silently, because most models accept a missing value without complaint.</li>
+<li><strong>Label delay and quality.</strong> For conversions that take days, today&rsquo;s metrics are computed on incomplete labels. Know the delay.</li>
+<li><strong>Feedback-loop detection.</strong> Falling diversity, rising concentration on a few items, or shrinking coverage of the catalogue all indicate the model is narrowing the world it learns from.</li>
+</ul>
+<aside class="callout callout--tip" role="note">
+  <p class="callout__title"><span class="callout__label">Tip</span><span class="callout__heading">The question that reveals experience</span></p>
+  <div class="callout__body"><p>&ldquo;How would you know this model had gone wrong in production?&rdquo; The weak answer is &ldquo;accuracy would drop&rdquo; — accuracy needs labels, which arrive late or not at all. The strong answer monitors the things available immediately: prediction distribution, feature coverage and null rates, latency, and the business guardrails.</p></div>
+</aside><h2 id="common-mistakes">Common mistakes<a class="heading-anchor" href="#common-mistakes" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Mistake</th>
+      <th>Fix</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Starting with the model</td>
+      <td>Frame the problem; name the baseline</td>
+    </tr>
+    <tr>
+      <td>Optimising clicks as the goal</td>
+      <td>Distinguish business objective from ML proxy; add guardrails</td>
+    </tr>
+    <tr>
+      <td>Random train/test split on time-series data</td>
+      <td>Split by time</td>
+    </tr>
+    <tr>
+      <td>Accuracy on an imbalanced problem</td>
+      <td>PR AUC, precision/recall, a stated operating point</td>
+    </tr>
+    <tr>
+      <td>A feature unavailable at serving</td>
+      <td>Check availability and latency per feature; use a feature store</td>
+    </tr>
+    <tr>
+      <td>Scoring the whole catalogue</td>
+      <td>Retrieve, then rank, then re-rank</td>
+    </tr>
+    <tr>
+      <td>Ignoring cold start</td>
+      <td>Content features and non-personalised sources for new users and items</td>
+    </tr>
+    <tr>
+      <td>No plan for retraining</td>
+      <td>State a cadence and what triggers an off-cycle retrain</td>
+    </tr>
+    <tr>
+      <td>Treating offline wins as launch decisions</td>
+      <td>A/B test with guardrails</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>What is the difference between the business objective and the ML objective, and why does it matter?</strong> The business objective is the outcome you want — long-term satisfaction, revenue, safety. The ML objective is a differentiable proxy the model can optimise, such as P(click). They diverge: optimising clicks produces clickbait that lowers retention. Naming the gap and adding guardrail metrics is the mitigation.</p>
+<p><strong>Why split training data by time rather than at random?</strong> Because a random split lets the model train on data from after the period it is evaluated on, which production never has. Time-based splits measure the thing that actually matters: performance on data the model has not seen yet.</p>
+<p><strong>What is label leakage, and give an example.</strong> A feature computed from information that does not exist at prediction time. Using a video&rsquo;s total watch time to predict whether a user will watch it is leakage — at prediction time the watch has not happened. It produces excellent offline metrics and a useless model.</p>
+<p><strong>Why is serving staged rather than one model call?</strong> Because scoring 10 million items with an expensive model cannot meet a 100 ms budget. Retrieval cuts millions to about a thousand cheaply and is tuned for recall; ranking scores those with rich features and is tuned for precision; re-ranking applies diversity and business rules.</p>
+<p><strong>Which stage&rsquo;s errors cannot be recovered, and what follows from that?</strong> Retrieval&rsquo;s. An item not retrieved can never be ranked or shown, so retrieval is measured with Recall@k and deliberately over-retrieves, and multiple retrieval sources cover what embeddings miss.</p>
+<p><strong>A new model has better offline AUC. Should you launch it?</strong> Not on that basis. Offline data was collected under the old policy, offline metrics score items in isolation rather than as a slate, and the new model may be slower. Run an A/B test with a primary metric and guardrails including retention and latency.</p>
+<h2 id="summary">Summary<a class="heading-anchor" href="#summary" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>ML system design is mostly <strong>everything around the model</strong>: labels, features, serving funnel, evaluation, monitoring.</li>
+<li><strong>Frame first.</strong> Ask whether ML is needed, name the heuristic baseline, and state exactly what the model predicts.</li>
+<li>The <strong>ML objective is a proxy</strong> for the business objective. Name the gap and guard against it.</li>
+<li><strong>Labels and feature availability are the real constraints.</strong> Watch for leakage, training-serving skew, and the feedback loop implicit feedback creates.</li>
+<li><strong>Split by time.</strong> Use PR AUC and a stated operating point on imbalanced problems, not accuracy.</li>
+<li><strong>Serving is a funnel</strong>: retrieve for recall, rank for precision, re-rank for product goals.</li>
+<li><strong>Offline metrics do not decide launches.</strong> A/B test with guardrails.</li>
+<li>Monitor what is available without labels: prediction distribution, feature coverage, latency, guardrail metrics.</li>
+</ul>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/ml-system-design/foundations/data-and-labels/">Data and Labels</a></li>
+<li><a href="/ml-system-design/foundations/feature-engineering/">Feature Engineering</a></li>
+<li><a href="/ml-system-design/foundations/evaluation/">Offline and Online Evaluation</a></li>
+<li><a href="/ml-system-design/foundations/retrieval-and-ranking/">Retrieval and Ranking</a></li>
+<li><a href="/ml-system-design/case-studies/video-recommendation/">Designing a Video Recommendation System</a> — the framework applied end to end</li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Ali Aminian and Alex Xu. <em>Machine Learning System Design Interview</em>. 2023.</li>
+<li>Chip Huyen. <em>Designing Machine Learning Systems</em>. O&rsquo;Reilly, 2022 — particularly the chapters on data, feature engineering and model deployment.</li>
+<li>D. Sculley et al. <em>Hidden Technical Debt in Machine Learning Systems</em> (NeurIPS 2015) — the origin of the &ldquo;ML code is a small box&rdquo; argument.</li>
+<li>Paul Covington, Jay Adams and Emre Sargin. <em>Deep Neural Networks for YouTube Recommendations</em> (RecSys 2016) — the canonical two-stage retrieve-and-rank design.</li>
+<li>Xinyang Yi et al. <em>Sampling-Bias-Corrected Neural Modeling for Large Corpus Item Recommendations</em> (RecSys 2019) — in-batch negatives and bias correction.</li>
+<li>Google. <em>Rules of Machine Learning: Best Practices for ML Engineering</em> — especially the rules on starting with a heuristic and on objective choice.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/foundations/data-and-labels/">
+        <span class="card__eyebrow">Foundations</span>
+        <span class="card__title">Data and labels</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/foundations/evaluation/">
+        <span class="card__eyebrow">Foundations</span>
+        <span class="card__title">Evaluation</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/case-studies/video-recommendation/">
+        <span class="card__eyebrow">Case Studies</span>
+        <span class="card__title">Video recommendation</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/foundations/feature-engineering/">
+        <span class="card__eyebrow">Foundations</span>
+        <span class="card__title">Feature engineering</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/case-studies/ad-click-prediction/">
+        <span class="card__eyebrow">Case Studies</span>
+        <span class="card__title">Ad click prediction</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles"><span></span>
+  <a class="prev-next__link prev-next__link--next" href="/ml-system-design/about/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">About</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#the-problem">The problem</a></li>
+    <li><a href="#the-framework">The framework</a></li>
+    <li><a href="#steps-13-framing-is-where-the-answer-is-won">Steps 1–3: framing is where the answer is won</a>
+      <ul>
+        <li><a href="#does-this-need-machine-learning-at-all">Does this need machine learning at all?</a></li>
+        <li><a href="#the-business-objective-and-the-ml-objective-are-different">The business objective and the ML objective are different</a></li>
+        <li><a href="#what-exactly-does-the-model-predict">What exactly does the model predict?</a></li>
+      </ul>
+    </li>
+    <li><a href="#steps-45-data-and-features-are-the-real-constraints">Steps 4–5: data and features are the real constraints</a>
+      <ul>
+        <li><a href="#where-do-the-labels-come-from">Where do the labels come from?</a></li>
+        <li><a href="#negative-sampling">Negative sampling</a></li>
+        <li><a href="#features-must-exist-at-serving-time">Features must exist at serving time</a></li>
+      </ul>
+    </li>
+    <li><a href="#steps-68-model-training-and-offline-evaluation">Steps 6–8: model, training and offline evaluation</a>
+      <ul>
+        <li><a href="#start-simple-and-say-why">Start simple and say why</a></li>
+        <li><a href="#offline-metrics-chosen-for-the-task">Offline metrics, chosen for the task</a></li>
+      </ul>
+    </li>
+    <li><a href="#step-9-serving-is-a-funnel-not-a-model-call">Step 9: serving is a funnel, not a model call</a>
+      <ul>
+        <li><a href="#embeddings-and-approximate-nearest-neighbour">Embeddings and approximate nearest neighbour</a></li>
+      </ul>
+    </li>
+    <li><a href="#steps-1011-online-evaluation-and-monitoring">Steps 10–11: online evaluation and monitoring</a>
+      <ul>
+        <li><a href="#offline-metrics-do-not-predict-online-outcomes">Offline metrics do not predict online outcomes</a></li>
+        <li><a href="#monitoring-an-ml-system">Monitoring an ML system</a></li>
+      </ul>
+    </li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">Machine Learning System Design Knowledge Hub</p>
+      <p>Frame the problem. Build the pipeline. Measure what matters.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/ml-system-design/about/">About &amp; conventions</a></li><li><a href="/ml-system-design/tags/">All tags</a></li>
+      <li><a href="/ml-system-design/index.xml">RSS feed</a></li>
+      <li><a href="/ml-system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/ml-system-design/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+<script src="/ml-system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/ml-system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

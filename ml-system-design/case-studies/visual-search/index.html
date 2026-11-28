@@ -1,0 +1,841 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Designing a Visual Search System · Machine Learning System Design Knowledge Hub</title>
+<meta name="description" content="Search by image rather than text: framing it as representation learning, contrastive training with hard negatives, why the embedding is the product, ANN retrieval over 200 million images, crop and object-level search, evaluating with Recall@k against human relevance, and the near-duplicate problem.">
+<link rel="canonical" href="https://samirsahoo.github.io/ml-system-design/case-studies/visual-search/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="Machine Learning System Design Knowledge Hub">
+<meta property="og:title" content="Designing a Visual Search System">
+<meta property="og:description" content="Search by image rather than text: framing it as representation learning, contrastive training with hard negatives, why the embedding is the product, ANN retrieval over 200 million images, crop and object-level search, evaluating with Recall@k against human relevance, and the near-duplicate problem.">
+<meta property="og:url" content="https://samirsahoo.github.io/ml-system-design/case-studies/visual-search/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Designing a Visual Search System">
+<meta name="twitter:description" content="Search by image rather than text: framing it as representation learning, contrastive training with hard negatives, why the embedding is the product, ANN retrieval over 200 million images, crop and object-level search, evaluating with Recall@k against human relevance, and the near-duplicate problem.">
+<meta name="keywords" content="ml-system-design, case-study, visual-search, embeddings, contrastive-learning, ann">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"Search by image rather than text: framing it as representation learning, contrastive training with hard negatives, why the embedding is the product, ANN retrieval over 200 million images, crop and object-level search, evaluating with Recall@k against human relevance, and the near-duplicate problem.","headline":"Designing a Visual Search System","inLanguage":"en","isAccessibleForFree":true,"keywords":"ml-system-design, case-study, visual-search, embeddings, contrastive-learning, ann","proficiencyLevel":"Advanced","publisher":{"@type":"Organization","name":"Machine Learning System Design Knowledge Hub"},"url":"https://samirsahoo.github.io/ml-system-design/case-studies/visual-search/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/ml-system-design/","name":"Machine Learning System Design Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/ml-system-design/case-studies/","name":"Case Studies","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/ml-system-design/case-studies/visual-search/","name":"Visual search","position":3}]}
+</script>
+
+<link rel="icon" href="/ml-system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/ml-system-design/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-case-studies">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/ml-system-design/" aria-label="Machine Learning System Design Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/ml-system-design/search/" method="get" data-index="/ml-system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/ml-system-design/learning-paths/">Learning paths</a>
+      <a href="">Glossary</a>
+      <a href="/ml-system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <a class="nav-tree__leaf" href="/ml-system-design/learning-paths/">Learning Paths</a>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/ml-system-design/foundations/">Foundations</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/data-and-labels/">Data and labels</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/feature-engineering/">Feature engineering</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/evaluation/">Evaluation</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/retrieval-and-ranking/">Retrieval and ranking</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/monitoring-and-drift/">Monitoring and drift</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/ml-system-design/case-studies/">Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/visual-search/" aria-current="page">Visual search</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/street-view-blurring/">Street View blurring</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/video-search/">Video search</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/harmful-content-detection/">Harmful content detection</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/video-recommendation/">Video recommendation</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/ad-click-prediction/">Ad click prediction</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/event-recommendation/">Event recommendation</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/similar-listings/">Similar listings</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/personalized-news-feed/">Personalized news feed</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/people-you-may-know/">People you may know</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/ml-system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/ml-system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/ml-system-design/">Home</a></li>
+    <li><a href="/ml-system-design/case-studies/">Case Studies</a></li>
+    <li><span aria-current="page">Visual search</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Designing a Visual Search System</h1><p class="article__lede" itemprop="description">Search by image rather than text: framing it as representation learning, contrastive training with hard negatives, why the embedding is the product, ANN retrieval over 200 million images, crop and object-level search, evaluating with Recall@k against human relevance, and the near-duplicate problem.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--advanced">Advanced</span></li>
+  <li>17 min read</li>
+  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/ml-system-design/tags/ml-system-design/">#Ml-System-Design</a><a class="tag" href="/ml-system-design/tags/case-study/">#Case-Study</a><a class="tag" href="/ml-system-design/tags/visual-search/">#Visual-Search</a><a class="tag" href="/ml-system-design/tags/embeddings/">#Embeddings</a><a class="tag" href="/ml-system-design/tags/contrastive-learning/">#Contrastive-Learning</a><a class="tag" href="/ml-system-design/tags/ann/">#Ann</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/ml-system-design/introduction/">Introduction</a>, <a href="/ml-system-design/foundations/retrieval-and-ranking/">Retrieval and ranking</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#clarify-the-problem">Clarify the problem</a></li>
+    <li><a href="#frame-as-an-ml-problem">Frame as an ML problem</a></li>
+    <li><a href="#data-and-labels">Data and labels</a>
+      <ul>
+        <li><a href="#hard-negatives-are-the-whole-game">Hard negatives are the whole game</a></li>
+      </ul>
+    </li>
+    <li><a href="#model">Model</a>
+      <ul>
+        <li><a href="#embedding-dimension-is-a-capacity-decision">Embedding dimension is a capacity decision</a></li>
+      </ul>
+    </li>
+    <li><a href="#serving-architecture">Serving architecture</a>
+      <ul>
+        <li><a href="#latency-budget">Latency budget</a></li>
+        <li><a href="#crop-and-object-level-search">Crop and object-level search</a></li>
+      </ul>
+    </li>
+    <li><a href="#deep-dive-near-duplicates-ruin-the-first-page">Deep dive: near-duplicates ruin the first page</a></li>
+    <li><a href="#evaluation">Evaluation</a>
+      <ul>
+        <li><a href="#offline">Offline</a></li>
+        <li><a href="#online">Online</a></li>
+      </ul>
+    </li>
+    <li><a href="#scaling">Scaling</a></li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#security-and-policy">Security and policy</a></li>
+    <li><a href="#monitoring">Monitoring</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="overview">Overview<a class="heading-anchor" href="#overview" aria-label="Link to this section">#</a></h2>
+<p>Visual search takes an image as the query and returns visually similar images. A user photographs a chair and gets chairs that look like it; crops a handbag out of a photo and gets that handbag.</p>
+<p>The ML problem is <strong>not</strong> classification. There is no fixed label set — the system must work for objects nobody labelled — and the answer is not a category but a ranked list of other images. So the task is <strong>representation learning</strong>: train an encoder that maps an image to a vector where distance means visual similarity, then make nearest-neighbour search over hundreds of millions of those vectors fast enough to serve.</p>
+<p>Once that framing is stated, most of the design follows. This one serves 200 million indexed images and follows the <a href="/ml-system-design/introduction/">ML system design framework</a>.</p>
+<h2 id="clarify-the-problem">Clarify the problem<a class="heading-anchor" href="#clarify-the-problem" aria-label="Link to this section">#</a></h2>
+<p>Questions whose answers change the design, with the assumptions this design makes:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Question</th>
+      <th>Assumption</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Does &ldquo;similar&rdquo; mean the same object, the same style, or the same category?</td>
+      <td><strong>The same or a visually near-identical object</strong>, with style similarity as a fallback</td>
+    </tr>
+    <tr>
+      <td>Can the user crop or select a region?</td>
+      <td>Yes — crop search is a core interaction</td>
+    </tr>
+    <tr>
+      <td>Images only, or image plus text?</td>
+      <td>Image only. Multi-modal is a stated extension</td>
+    </tr>
+    <tr>
+      <td>Is personalisation required?</td>
+      <td>No. Visual similarity is the ranking signal; personalisation is out of scope</td>
+    </tr>
+    <tr>
+      <td>Index size and growth</td>
+      <td>200 million images, growing 1 million a day</td>
+    </tr>
+    <tr>
+      <td>Latency</td>
+      <td>Under 300 ms end to end at p99</td>
+    </tr>
+    <tr>
+      <td>Do we need to return exact duplicates?</td>
+      <td><strong>No</strong> — they are noise and must be suppressed</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Out of scope: text-to-image search, generating images, object detection as a product feature (used internally only), and the crawling that populates the index.</p>
+<h2 id="frame-as-an-ml-problem">Frame as an ML problem<a class="heading-anchor" href="#frame-as-an-ml-problem" aria-label="Link to this section">#</a></h2>
+<p><strong>What the model predicts:</strong> nothing, directly. It produces an <strong>embedding</strong> — a fixed-length vector, say 256 dimensions — such that two images of the same object are close and two unrelated images are far apart.</p>
+<p><strong>The ML objective</strong> is therefore a distance objective, not a likelihood:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Loss</th>
+      <th>Form</th>
+      <th>Note</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Contrastive (InfoNCE)</strong></td>
+      <td>Pull a positive pair together, push the in-batch negatives apart</td>
+      <td><strong>Chosen.</strong> Scales well; benefits from large batches</td>
+    </tr>
+    <tr>
+      <td>Triplet loss</td>
+      <td><code>max(0, d(a,p) − d(a,n) + margin)</code></td>
+      <td>Intuitive; needs careful triplet mining or it collapses</td>
+    </tr>
+    <tr>
+      <td>Classification as a proxy</td>
+      <td>Train a classifier, take the penultimate layer</td>
+      <td>Easy, and the embedding is only as expressive as the label set</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The classification proxy deserves a sentence because it is the tempting shortcut: training on 1,000 ImageNet classes and using the penultimate activations does work and encodes only what separates those classes. Two chairs of different styles land in the same place because the label said &ldquo;chair&rdquo;. Contrastive training on actual positive <em>pairs</em> learns the finer distinctions the product needs.</p>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">The embedding is the product</span></p>
+  <div class="callout__body"><p>Everything downstream — retrieval, the ANN index, crop search, de-duplication — operates on the vector. Model quality and embedding dimension are therefore the two decisions that constrain every other part of the system, including its memory cost.</p></div>
+</aside><h2 id="data-and-labels">Data and labels<a class="heading-anchor" href="#data-and-labels" aria-label="Link to this section">#</a></h2>
+<p>A positive pair is two images of the same object. Where they come from, cheapest first:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Source</th>
+      <th>Positive pair</th>
+      <th>Quality</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Self-supervised augmentation</strong></td>
+      <td>An image and a crop/colour-jittered/rotated version of itself</td>
+      <td>Free, unlimited; teaches invariance, not semantics</td>
+    </tr>
+    <tr>
+      <td><strong>Co-engagement</strong></td>
+      <td>Two images a user clicked in the same search session</td>
+      <td>Abundant, noisy, biased by what was shown</td>
+    </tr>
+    <tr>
+      <td><strong>Same-product catalogue data</strong></td>
+      <td>Two photographs of the same SKU from a retailer feed</td>
+      <td><strong>Excellent</strong> — true positives, free</td>
+    </tr>
+    <tr>
+      <td><strong>Human annotation</strong></td>
+      <td>Rated &ldquo;same object / similar / unrelated&rdquo;</td>
+      <td>Expensive; reserved for the evaluation set</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The production mix: self-supervised pre-training for invariance, then fine-tuning on catalogue same-product pairs plus co-engagement pairs, with a human-labelled evaluation set that is never trained on.</p>
+<h3 id="hard-negatives-are-the-whole-game">Hard negatives are the whole game<a class="heading-anchor" href="#hard-negatives-are-the-whole-game" aria-label="Link to this section">#</a></h3>
+<p>With random negatives the task is trivial — a chair against a photograph of a beach — and the model learns coarse category separation and stops. The useful signal comes from negatives that are <em>almost</em> right: a different chair, the same chair in a different colour, a similar handbag by another brand.</p>
+<figure class="diagram" aria-label="Hard negative mining"><figcaption class="diagram__title">Hard negative mining</figcaption>
+  <pre class="mermaid">flowchart LR
+    A[&#34;Anchor&lt;br/&gt;query image&#34;] --&gt; E[&#34;Current encoder&#34;]
+    E --&gt; I[(&#34;ANN index&#34;)]
+    I --&gt; N[&#34;Top-k neighbours&#34;]
+    N --&gt; F[&#34;Filter out known positives&#34;]
+    F --&gt; H[&#34;Hard negatives&lt;br/&gt;visually close, different object&#34;]
+    H --&gt; T[&#34;Next training round&#34;]
+    T -.-&gt; E</pre>
+</figure>
+<p>Mining negatives with the <em>current</em> model and retraining is iterative and is what produces a usable embedding. Two cautions:</p>
+<ul>
+<li><strong>Some mined hard negatives are actually positives</strong> that nobody labelled. A margin that is too aggressive teaches the model that two images of the same object are different. Mitigate by excluding the very nearest neighbours and sampling from ranks 10–100 rather than 1–10.</li>
+<li><strong>Too many hard negatives destabilises training.</strong> The standard recipe is in-batch negatives plus a stated fraction — 10–30% — of mined hard ones.</li>
+</ul>
+<h2 id="model">Model<a class="heading-anchor" href="#model" aria-label="Link to this section">#</a></h2>
+<p class="interactive-diagram">
+  <a class="button" href="/ml-system-design/diagrams/visual-search.html">Open the interactive diagram: Visual search serving architecture</a>
+  <span class="interactive-diagram__note">Standalone page with zoom, light/dark themes and SVG/PNG export, generated with Archify.</span>
+</p>
+
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Component</th>
+      <th>Choice</th>
+      <th>Reason</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Backbone</td>
+      <td>A pretrained vision transformer or ConvNet, fine-tuned</td>
+      <td>Pretraining on a large corpus does most of the work; training from scratch needs far more data</td>
+    </tr>
+    <tr>
+      <td>Pooling</td>
+      <td>Attention pooling or GeM over patch/spatial features</td>
+      <td>Average pooling blurs the object into the background</td>
+    </tr>
+    <tr>
+      <td>Projection head</td>
+      <td>Two-layer MLP to 256-d, <strong>discarded after training</strong></td>
+      <td>A standard contrastive trick: the head absorbs the loss&rsquo;s idiosyncrasies and the backbone output generalises better</td>
+    </tr>
+    <tr>
+      <td>Normalisation</td>
+      <td>L2-normalise the output</td>
+      <td>Makes dot product equal cosine similarity, so the ANN index can use inner product</td>
+    </tr>
+    <tr>
+      <td>Dimension</td>
+      <td>256</td>
+      <td>See the memory arithmetic below</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h3 id="embedding-dimension-is-a-capacity-decision">Embedding dimension is a capacity decision<a class="heading-anchor" href="#embedding-dimension-is-a-capacity-decision" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Dimension</th>
+      <th>Index memory (200 M, float32)</th>
+      <th>With int8 quantisation</th>
+      <th>Quality</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>64</td>
+      <td>51 GB</td>
+      <td>13 GB</td>
+      <td>Noticeably worse on fine distinctions</td>
+    </tr>
+    <tr>
+      <td><strong>128</strong></td>
+      <td>102 GB</td>
+      <td><strong>26 GB</strong></td>
+      <td>Good</td>
+    </tr>
+    <tr>
+      <td><strong>256</strong></td>
+      <td>205 GB</td>
+      <td><strong>51 GB</strong></td>
+      <td><strong>Chosen</strong> — marginal gains above this</td>
+    </tr>
+    <tr>
+      <td>512</td>
+      <td>410 GB</td>
+      <td>102 GB</td>
+      <td>Diminishing returns, double the cost</td>
+    </tr>
+    <tr>
+      <td>1024</td>
+      <td>820 GB</td>
+      <td>205 GB</td>
+      <td>Not justified</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">200 M images x 256 dims x 4 bytes  = 205 GB  float32
+</span></span><span class="line"><span class="cl">200 M x 256 x 1 byte               =  51 GB  int8 scalar quantisation
+</span></span><span class="line"><span class="cl">with product quantisation (64 B/vec) =  13 GB
+</span></span></code></pre></div><p>That arithmetic is the reason quantisation is not optional at this scale, and the reason the dimension is chosen with the index in mind rather than purely for accuracy.</p>
+<h2 id="serving-architecture">Serving architecture<a class="heading-anchor" href="#serving-architecture" aria-label="Link to this section">#</a></h2>
+<figure class="diagram" aria-label="Visual search serving path"><figcaption class="diagram__title">Visual search serving path</figcaption>
+  <pre class="mermaid">flowchart LR
+    U((&#34;User&#34;)) --&gt;|&#34;image + optional crop&#34;| API[&#34;Search API&#34;]
+    API --&gt; DET[&#34;Object detector&lt;br/&gt;optional, for crop suggestions&#34;]
+    API --&gt; ENC[&#34;Query encoder&lt;br/&gt;GPU inference&#34;]
+    ENC --&gt; Q[&#34;query vector 256-d&#34;]
+    Q --&gt; ANN[(&#34;ANN index&lt;br/&gt;200 M vectors, sharded&#34;)]
+    ANN --&gt; C[&#34;~1 000 candidates&#34;]
+    C --&gt; DEDUP[&#34;Near-duplicate suppression&#34;]
+    DEDUP --&gt; RANK[&#34;Re-ranking&lt;br/&gt;metadata, quality, freshness, diversity&#34;]
+    RANK --&gt; R[&#34;~20 results&#34;]
+    IDX[&#34;Batch indexer&lt;br/&gt;new images&#34;] --&gt; ENC2[&#34;Item encoder&#34;] --&gt; ANN</pre>
+</figure>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Component</th>
+      <th>Job</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Query encoder</strong></td>
+      <td>One forward pass on the uploaded image. GPU-served, batched across concurrent requests</td>
+    </tr>
+    <tr>
+      <td><strong>Object detector</strong></td>
+      <td>Proposes regions so the user can tap an object rather than the whole photo. Also used at index time to embed objects separately</td>
+    </tr>
+    <tr>
+      <td><strong>ANN index</strong></td>
+      <td>Sharded by image id, every shard searched in parallel, results merged</td>
+    </tr>
+    <tr>
+      <td><strong>Near-duplicate suppression</strong></td>
+      <td>Collapses the exact and near-exact copies that otherwise fill the first page</td>
+    </tr>
+    <tr>
+      <td><strong>Re-ranking</strong></td>
+      <td>Image quality, recency, source diversity, policy filters</td>
+    </tr>
+    <tr>
+      <td><strong>Batch indexer</strong></td>
+      <td>Embeds new images and adds them to the index</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h3 id="latency-budget">Latency budget<a class="heading-anchor" href="#latency-budget" aria-label="Link to this section">#</a></h3>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">budget                      300 ms p99
+</span></span><span class="line"><span class="cl">  upload and decode           60 ms   (dominated by the client&#39;s uplink)
+</span></span><span class="line"><span class="cl">  object detection            30 ms   (skipped when the user supplies a crop)
+</span></span><span class="line"><span class="cl">  query encoding              40 ms   (GPU, batched)
+</span></span><span class="line"><span class="cl">  ANN search across shards    60 ms   (parallel, slowest shard wins)
+</span></span><span class="line"><span class="cl">  dedup + re-ranking          30 ms
+</span></span><span class="line"><span class="cl">  response assembly           20 ms
+</span></span><span class="line"><span class="cl">  slack                       60 ms
+</span></span></code></pre></div><p>Two things follow. <strong>Image upload, not inference, is often the largest term</strong>, which is why clients downscale before sending — a 4,000-pixel photo carries no more retrievable signal than a 384-pixel one for this task. And <strong>ANN latency is set by the slowest shard</strong>, so shard count trades parallelism against tail latency, with ~10–20 shards being the usual balance.</p>
+<h3 id="crop-and-object-level-search">Crop and object-level search<a class="heading-anchor" href="#crop-and-object-level-search" aria-label="Link to this section">#</a></h3>
+<p>A photograph of a living room contains a sofa, a lamp and a rug. A single whole-image embedding averages them into something that matches nothing well.</p>
+<p>Two mechanisms, used together:</p>
+<ul>
+<li><strong>Query side:</strong> run detection, offer the user boxes, embed only the selected crop. This converts an ambiguous query into a specific one and is the single biggest quality improvement available in this system.</li>
+<li><strong>Index side:</strong> detect objects in indexed images too and embed each separately, so the index contains object vectors as well as whole-image vectors. A query for a lamp then matches the lamp <em>inside</em> a room photo. This multiplies index size by the average object count — budget 3–5× — which is a real cost and usually worth it.</li>
+</ul>
+<h2 id="deep-dive-near-duplicates-ruin-the-first-page">Deep dive: near-duplicates ruin the first page<a class="heading-anchor" href="#deep-dive-near-duplicates-ruin-the-first-page" aria-label="Link to this section">#</a></h2>
+<p>The same image exists thousands of times across the web: re-uploads, watermarked copies, slight re-crops, different compression. Without suppression, a query returns twenty copies of one image and the results look broken.</p>
+<p>Detection is the same embedding at a tighter threshold, plus cheaper signals:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Signal</th>
+      <th>Catches</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Embedding cosine above ~0.98</td>
+      <td>Near-duplicates including re-crops and re-compression</td>
+    </tr>
+    <tr>
+      <td>Perceptual hash (pHash) Hamming distance</td>
+      <td>Exact and lightly edited copies, very cheaply</td>
+    </tr>
+    <tr>
+      <td>Exact content hash</td>
+      <td>Byte-identical re-uploads</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The serving rule: cluster the candidate set by near-duplicate relation, keep one representative per cluster — the highest-quality or most authoritative source — and optionally expose &ldquo;more copies&rdquo; behind an interaction.</p>
+<aside class="callout callout--tip" role="note">
+  <p class="callout__title"><span class="callout__label">Tip</span><span class="callout__heading">Deduplicate the training set too, and before the split</span></p>
+  <div class="callout__body"><p>Near-duplicates spanning the train and test splits inflate every offline metric, because the model has effectively seen the test images. Deduplicate by embedding similarity <em>before</em> splitting, not after.</p></div>
+</aside><h2 id="evaluation">Evaluation<a class="heading-anchor" href="#evaluation" aria-label="Link to this section">#</a></h2>
+<h3 id="offline">Offline<a class="heading-anchor" href="#offline" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Metric</th>
+      <th>Measures</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Recall@k</strong> against a human-labelled relevance set</td>
+      <td>The primary metric. An item not retrieved cannot be shown</td>
+    </tr>
+    <tr>
+      <td><strong>Precision@k</strong></td>
+      <td>Share of the top <em>k</em> judged relevant</td>
+    </tr>
+    <tr>
+      <td>mAP</td>
+      <td>Ordering quality over the full relevant set</td>
+    </tr>
+    <tr>
+      <td>Same-object accuracy on catalogue pairs</td>
+      <td>A cheap automatic proxy: does the other photo of the same SKU rank first?</td>
+    </tr>
+    <tr>
+      <td><strong>ANN recall against exact search</strong></td>
+      <td>The index&rsquo;s own quality, separate from the model&rsquo;s</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Those last two are worth separating explicitly. <strong>Model recall</strong> and <strong>index recall</strong> are different losses that compound: a perfect model behind an index tuned to 95% recall caps the system at 95%. Both must be measured, and a regression in either looks identical from the outside.</p>
+<h3 id="online">Online<a class="heading-anchor" href="#online" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Metric</th>
+      <th>Role</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Click-through rate on results</td>
+      <td>Primary</td>
+    </tr>
+    <tr>
+      <td>Save, purchase or long-dwell rate</td>
+      <td>Primary — closer to real satisfaction than a click</td>
+    </tr>
+    <tr>
+      <td>Zero-result and zero-click rate</td>
+      <td>Guardrail: catches a retrieval regression</td>
+    </tr>
+    <tr>
+      <td>Query reformulation rate</td>
+      <td>Guardrail: users re-cropping means the first answer was wrong</td>
+    </tr>
+    <tr>
+      <td>p99 latency</td>
+      <td>Guardrail</td>
+    </tr>
+    <tr>
+      <td>Result-set diversity</td>
+      <td>Guardrail: catches dedup failing</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h2 id="scaling">Scaling<a class="heading-anchor" href="#scaling" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Index memory</strong> is the binding constraint: 51 GB int8 at 256-d for 200 M vectors, before the object-level index multiplies it. Sharded across nodes with the full index held in memory; quantisation is what keeps the node count reasonable.</li>
+<li><strong>Growth</strong> of 1 million images a day is 365 million over a year. The index must support incremental addition, and HNSW is awkward there — the common arrangement is a large immutable base index rebuilt periodically plus a small, frequently rebuilt delta index, with both searched and the results merged.</li>
+<li><strong>Query encoding</strong> is GPU-bound. Batch concurrent requests with a few-millisecond window; this roughly triples throughput per GPU at a small latency cost.</li>
+<li><strong>Re-embedding on model change.</strong> A new encoder invalidates every vector, so a model upgrade means re-embedding 200 million images — tens of GPU-hours — and an atomic index swap. This is the largest operational cost of the system and the reason encoder changes are infrequent and batched.</li>
+</ul>
+<aside class="callout callout--warning" role="note">
+  <p class="callout__title"><span class="callout__label">Warning</span><span class="callout__heading">Query and index embeddings must come from the same model version</span></p>
+  <div class="callout__body"><p>Mixing versions compares vectors from different spaces and returns nonsense while every component reports healthy. Pin the encoder version into the index metadata, have the query path assert it matches, and fail closed on a mismatch.</p></div>
+</aside><h2 id="failure-handling">Failure handling<a class="heading-anchor" href="#failure-handling" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Failure</th>
+      <th>Behaviour</th>
+      <th>Response</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>ANN shard unavailable</td>
+      <td>Partial candidate set, quality drops silently</td>
+      <td>Serve from remaining shards and <strong>report degraded coverage</strong> as a metric; do not fail the request</td>
+    </tr>
+    <tr>
+      <td>GPU encoder unavailable</td>
+      <td>No query vector, no search</td>
+      <td>Fall back to a smaller CPU model at reduced quality, or return an explicit error — never an empty success</td>
+    </tr>
+    <tr>
+      <td>Detector fails</td>
+      <td>No crop suggestions</td>
+      <td>Fall back to whole-image search</td>
+    </tr>
+    <tr>
+      <td>Index and model version mismatch</td>
+      <td>Meaningless results</td>
+      <td>Fail closed on the assertion above</td>
+    </tr>
+    <tr>
+      <td>Delta index behind</td>
+      <td>New images unsearchable</td>
+      <td>Visible as indexing lag; acceptable for hours</td>
+    </tr>
+    <tr>
+      <td>Dedup service down</td>
+      <td>Pages full of copies</td>
+      <td>Fall back to the cheap pHash check in-process</td>
+    </tr>
+    <tr>
+      <td>Hostile upload (huge or malformed image)</td>
+      <td>Decoder resource exhaustion</td>
+      <td>Size and dimension limits at the boundary, decode in a sandboxed process with a timeout</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h2 id="security-and-policy">Security and policy<a class="heading-anchor" href="#security-and-policy" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Treat uploaded images as hostile input.</strong> Image decoders are a classic memory-safety target. Enforce size and dimension caps, decode out of process with a timeout and a memory limit, and never pass the file to a shell.</li>
+<li><strong>Reverse image search of people is a privacy problem.</strong> Face-based retrieval has a materially different risk profile from object retrieval and in several jurisdictions a different legal one. The defensible default is to <strong>detect and exclude faces from the indexed embedding space</strong>, and to say so rather than treating people as just another object class.</li>
+<li><strong>Do not retain uploaded query images</strong> beyond what is needed to serve the request and a short abuse-investigation window. A query image is a photograph from someone&rsquo;s camera roll.</li>
+<li><strong>Policy filtering at re-ranking</strong>, not in the model: adult, violent and illegal content filtered by a classifier applied to indexed images, as a hard filter.</li>
+<li><strong>Rate-limit</strong> by account and IP. Visual search is expensive per request (GPU plus a large index scan) and therefore an attractive denial-of-service target and an attractive thing to scrape.</li>
+<li><strong>Honour takedowns and robots directives</strong> for indexed images, with a deletion path that removes the vector from every index shard and the delta index — a real engineering requirement, not a policy footnote.</li>
+</ul>
+<h2 id="monitoring">Monitoring<a class="heading-anchor" href="#monitoring" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Prediction-side: query embedding norm and the distribution of top-1 similarity scores. A shift means the encoder or its inputs changed.</li>
+<li><strong>ANN recall against exact search</strong>, sampled continuously on a fixed query set. The quietest possible regression lives here.</li>
+<li>Index size, indexing lag, delta-index size and time since the last base rebuild.</li>
+<li>Zero-result rate and result-set diversity.</li>
+<li>Per-shard latency, with the tail as the alert rather than the mean.</li>
+<li>GPU utilisation and encoder batch-size distribution.</li>
+<li>Dedup cluster-size distribution: a sudden drop means dedup stopped working.</li>
+</ul>
+<h2 id="trade-offs">Trade-offs<a class="heading-anchor" href="#trade-offs" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Contrastive training over a classification proxy</strong> buys fine-grained similarity beyond any label set, at the cost of needing positive <em>pairs</em>, which are harder to obtain than class labels.</li>
+<li><strong>256 dimensions</strong> is a deliberate midpoint: 51 GB quantised rather than 102 GB, for a quality loss that human evaluation could not reliably detect against 512.</li>
+<li><strong>Quantisation</strong> cuts index memory 4–16× and loses a little recall. At this scale it is not optional, and the recall it costs must be measured rather than assumed.</li>
+<li><strong>Object-level indexing</strong> multiplies index size 3–5× and is what makes &ldquo;find this lamp in a room photo&rdquo; work at all.</li>
+<li><strong>Hard negative mining</strong> is what makes the embedding useful and risks training on mislabelled positives. Sampling from ranks 10–100 rather than 1–10 is the usual compromise.</li>
+<li><strong>A monolithic HNSW index</strong> gives the best recall/latency and is painful to update; the base-plus-delta arrangement restores incremental indexing at the cost of searching two structures.</li>
+<li><strong>Excluding faces</strong> gives up a feature users would ask for and removes the system&rsquo;s largest privacy and legal exposure.</li>
+</ul>
+<h2 id="interview-follow-up-questions">Interview follow-up questions<a class="heading-anchor" href="#interview-follow-up-questions" aria-label="Link to this section">#</a></h2>
+<p><strong>&ldquo;Why isn&rsquo;t this a classification problem?&rdquo;</strong> Because there is no fixed label set — the system must work for objects nobody enumerated — and the output is a ranked list of images, not a category. It is representation learning: train an encoder whose distances mean visual similarity, then search those vectors.</p>
+<p><strong>&ldquo;Where do positive pairs come from without paying for annotation?&rdquo;</strong> Self-supervised augmentation (an image and its crop or colour-jittered variant) teaches invariance; retailer catalogue feeds give genuine same-product pairs for free; co-engagement within a session gives noisy but abundant pairs. Human labels are reserved for the evaluation set.</p>
+<p><strong>&ldquo;Your offline Recall@k is 0.92 but users complain. Where would you look first?&rdquo;</strong> The gap between model recall and <strong>index</strong> recall. A model evaluated by exact search behind an ANN index tuned to 90% recall delivers ~0.83 end to end. Measure ANN recall against exact search on a fixed query set continuously — it is the quietest regression in the system.</p>
+<p><strong>&ldquo;How do you handle a query photo containing five objects?&rdquo;</strong> Detect objects, let the user select one, and embed only that crop. Also index objects separately so a lamp query matches the lamp inside a room photo. A single whole-image embedding averages the five objects into something that matches none of them.</p>
+<p><strong>&ldquo;You retrain the encoder. What happens?&rdquo;</strong> Every one of the 200 million stored vectors is now in a different space and must be recomputed — tens of GPU-hours — then swapped in atomically. Until the swap, query and index versions must be pinned together and a mismatch must fail closed, because mixing spaces returns nonsense while every health check passes.</p>
+<p><strong>&ldquo;The first page is twenty copies of the same image. Fix it.&rdquo;</strong> Cluster candidates by near-duplicate relation — embedding cosine above ~0.98, plus perceptual hash — keep one representative per cluster chosen by quality or authority, and offer the rest behind an interaction. Also deduplicate the training set before splitting, or your offline metrics were inflated too.</p>
+<p><strong>&ldquo;Would you support text queries as well?&rdquo;</strong> That is a different and larger system: a shared image-text embedding space trained on image-caption pairs, in the CLIP family. It does not replace this design — visually-similar retrieval and text-to-image retrieval have different quality profiles — so the usual arrangement is two indexes over the same images with a fused ranking stage.</p>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>What is the model&rsquo;s output, and why does that framing matter?</strong> An embedding, not a prediction. Once the task is representation learning, the rest of the system — ANN retrieval, crop search, de-duplication — is all vector operations, and embedding dimension becomes a system-wide memory decision rather than only an accuracy one.</p>
+<p><strong>Why are hard negatives essential, and what is the risk?</strong> Random negatives make the task trivial, so the model learns only coarse categories. Hard negatives — a different chair, the same bag in another colour — teach the real boundary. The risk is that mined &ldquo;negatives&rdquo; are unlabelled positives, so sample from ranks 10–100 rather than the very nearest.</p>
+<p><strong>Give the index memory arithmetic for 200 million 256-d vectors.</strong> 200 M × 256 × 4 B = 205 GB in float32; 51 GB with int8 quantisation; around 13 GB with product quantisation. That is why quantisation is mandatory at this scale and why dimension is chosen with the index in mind.</p>
+<p><strong>What two recalls compound in this system?</strong> Model recall, measured against human relevance labels with exact search, and ANN index recall, measured against exact search on the same model. A perfect model behind a 90%-recall index caps the system at 90%, and from the outside the two regressions look identical.</p>
+<p><strong>Why index objects separately as well as whole images?</strong> So a lamp query matches the lamp inside a room photograph. A whole-image embedding averages every object present, matching nothing well. The cost is 3–5× index size.</p>
+<p><strong>What happens if query and index embeddings come from different model versions?</strong> Vectors from different spaces are compared, so results are meaningless while every component reports healthy. Pin the encoder version in the index metadata and fail the request closed on a mismatch.</p>
+<h2 id="summary">Summary<a class="heading-anchor" href="#summary" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Visual search is <strong>representation learning</strong>, not classification: train an encoder whose distances mean visual similarity.</li>
+<li><strong>Contrastive loss with mined hard negatives</strong> is what produces a useful embedding; a classification proxy only encodes its own label set.</li>
+<li>Positive pairs come free from <strong>augmentation, catalogue same-product feeds and co-engagement</strong>; human labels are for evaluation only.</li>
+<li><strong>Embedding dimension is an index-memory decision.</strong> 200 M × 256-d is 205 GB raw, 51 GB int8 — quantisation is mandatory.</li>
+<li>Serving is <strong>encode → ANN → dedup → re-rank</strong>, with image upload often the largest latency term and the slowest shard setting ANN latency.</li>
+<li><strong>Crop and object-level search</strong> is the biggest quality lever: it turns an ambiguous multi-object query into a specific one.</li>
+<li><strong>Near-duplicate suppression</strong> is required for the results to look sensible, and must also be applied before the train/test split.</li>
+<li>Measure <strong>model recall and index recall separately</strong>; they compound and fail identically from outside.</li>
+<li>Re-embedding on every encoder change is the dominant operational cost. <strong>Pin model and index versions and fail closed on a mismatch.</strong></li>
+<li><strong>Exclude faces from the index.</strong> Reverse image search of people is a different risk category.</li>
+</ul>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/ml-system-design/foundations/retrieval-and-ranking/">Retrieval and Ranking</a></li>
+<li><a href="/ml-system-design/case-studies/similar-listings/">Designing Similar Listings</a> — embeddings over a mixed-modality catalogue</li>
+<li><a href="/ml-system-design/case-studies/video-search/">Designing YouTube Video Search</a></li>
+<li><a href="/ml-system-design/case-studies/street-view-blurring/">Designing a Street View Blurring System</a> — object detection at scale</li>
+<li><a href="/ml-system-design/foundations/evaluation/">Offline and Online Evaluation</a></li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Ali Aminian and Alex Xu. <em>Machine Learning System Design Interview</em>. 2023, chapter on visual search.</li>
+<li>Andrew Zhai et al. <em>Visual Discovery at Pinterest</em> (WWW 2017) and <em>Learning a Unified Embedding for Visual Search at Pinterest</em> (KDD 2019).</li>
+<li>Ting Chen et al. <em>A Simple Framework for Contrastive Learning of Visual Representations</em> (SimCLR, ICML 2020) — augmentation-based positives and the discarded projection head.</li>
+<li>Kaiming He et al. <em>Momentum Contrast for Unsupervised Visual Representation Learning</em> (MoCo, CVPR 2020).</li>
+<li>Florian Schroff, Dmitry Kalenichenko and James Philbin. <em>FaceNet: A Unified Embedding for Face Recognition and Clustering</em> (CVPR 2015) — triplet loss and negative mining.</li>
+<li>Jeff Johnson, Matthijs Douze and Hervé Jégou. <em>Billion-scale similarity search with GPUs</em> (2017) — FAISS, IVF-PQ and the quantisation trade-offs.</li>
+<li>Yu A. Malkov and Dmitry Yashunin. <em>HNSW</em> (2018).</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/case-studies/similar-listings/">
+        <span class="card__eyebrow">Case Studies</span>
+        <span class="card__title">Similar listings</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/case-studies/video-search/">
+        <span class="card__eyebrow">Case Studies</span>
+        <span class="card__title">Video search</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/foundations/evaluation/">
+        <span class="card__eyebrow">Foundations</span>
+        <span class="card__title">Evaluation</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/foundations/retrieval-and-ranking/">
+        <span class="card__eyebrow">Foundations</span>
+        <span class="card__title">Retrieval and ranking</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/case-studies/ad-click-prediction/">
+        <span class="card__eyebrow">Case Studies</span>
+        <span class="card__title">Ad click prediction</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles"><span></span>
+  <a class="prev-next__link prev-next__link--next" href="/ml-system-design/case-studies/street-view-blurring/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Street View blurring</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#clarify-the-problem">Clarify the problem</a></li>
+    <li><a href="#frame-as-an-ml-problem">Frame as an ML problem</a></li>
+    <li><a href="#data-and-labels">Data and labels</a>
+      <ul>
+        <li><a href="#hard-negatives-are-the-whole-game">Hard negatives are the whole game</a></li>
+      </ul>
+    </li>
+    <li><a href="#model">Model</a>
+      <ul>
+        <li><a href="#embedding-dimension-is-a-capacity-decision">Embedding dimension is a capacity decision</a></li>
+      </ul>
+    </li>
+    <li><a href="#serving-architecture">Serving architecture</a>
+      <ul>
+        <li><a href="#latency-budget">Latency budget</a></li>
+        <li><a href="#crop-and-object-level-search">Crop and object-level search</a></li>
+      </ul>
+    </li>
+    <li><a href="#deep-dive-near-duplicates-ruin-the-first-page">Deep dive: near-duplicates ruin the first page</a></li>
+    <li><a href="#evaluation">Evaluation</a>
+      <ul>
+        <li><a href="#offline">Offline</a></li>
+        <li><a href="#online">Online</a></li>
+      </ul>
+    </li>
+    <li><a href="#scaling">Scaling</a></li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#security-and-policy">Security and policy</a></li>
+    <li><a href="#monitoring">Monitoring</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">Machine Learning System Design Knowledge Hub</p>
+      <p>Frame the problem. Build the pipeline. Measure what matters.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/ml-system-design/about/">About &amp; conventions</a></li><li><a href="/ml-system-design/tags/">All tags</a></li>
+      <li><a href="/ml-system-design/index.xml">RSS feed</a></li>
+      <li><a href="/ml-system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/ml-system-design/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+<script src="/ml-system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/ml-system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

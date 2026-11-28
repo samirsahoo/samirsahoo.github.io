@@ -1,0 +1,859 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Designing a Video Recommendation System · Machine Learning System Design Knowledge Hub</title>
+<meta name="description" content="The canonical two-stage recommender: candidate generation from several sources, a multi-task ranking model predicting watch time alongside explicit signals, why clicks are the wrong objective, position-bias correction with a shallow tower, cold start, and the guardrails that stop the system optimising into clickbait.">
+<link rel="canonical" href="https://samirsahoo.github.io/ml-system-design/case-studies/video-recommendation/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="Machine Learning System Design Knowledge Hub">
+<meta property="og:title" content="Designing a Video Recommendation System">
+<meta property="og:description" content="The canonical two-stage recommender: candidate generation from several sources, a multi-task ranking model predicting watch time alongside explicit signals, why clicks are the wrong objective, position-bias correction with a shallow tower, cold start, and the guardrails that stop the system optimising into clickbait.">
+<meta property="og:url" content="https://samirsahoo.github.io/ml-system-design/case-studies/video-recommendation/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Designing a Video Recommendation System">
+<meta name="twitter:description" content="The canonical two-stage recommender: candidate generation from several sources, a multi-task ranking model predicting watch time alongside explicit signals, why clicks are the wrong objective, position-bias correction with a shallow tower, cold start, and the guardrails that stop the system optimising into clickbait.">
+<meta name="keywords" content="ml-system-design, case-study, recommendation, multi-task, ranking, two-tower">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"The canonical two-stage recommender: candidate generation from several sources, a multi-task ranking model predicting watch time alongside explicit signals, why clicks are the wrong objective, position-bias correction with a shallow tower, cold start, and the guardrails that stop the system optimising into clickbait.","headline":"Designing a Video Recommendation System","inLanguage":"en","isAccessibleForFree":true,"keywords":"ml-system-design, case-study, recommendation, multi-task, ranking, two-tower","proficiencyLevel":"Advanced","publisher":{"@type":"Organization","name":"Machine Learning System Design Knowledge Hub"},"url":"https://samirsahoo.github.io/ml-system-design/case-studies/video-recommendation/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/ml-system-design/","name":"Machine Learning System Design Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/ml-system-design/case-studies/","name":"Case Studies","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/ml-system-design/case-studies/video-recommendation/","name":"Video recommendation","position":3}]}
+</script>
+
+<link rel="icon" href="/ml-system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/ml-system-design/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-case-studies">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/ml-system-design/" aria-label="Machine Learning System Design Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/ml-system-design/search/" method="get" data-index="/ml-system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/ml-system-design/learning-paths/">Learning paths</a>
+      <a href="">Glossary</a>
+      <a href="/ml-system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <a class="nav-tree__leaf" href="/ml-system-design/learning-paths/">Learning Paths</a>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/ml-system-design/foundations/">Foundations</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/data-and-labels/">Data and labels</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/feature-engineering/">Feature engineering</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/evaluation/">Evaluation</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/retrieval-and-ranking/">Retrieval and ranking</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/monitoring-and-drift/">Monitoring and drift</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/ml-system-design/case-studies/">Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/visual-search/">Visual search</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/street-view-blurring/">Street View blurring</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/video-search/">Video search</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/harmful-content-detection/">Harmful content detection</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/video-recommendation/" aria-current="page">Video recommendation</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/ad-click-prediction/">Ad click prediction</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/event-recommendation/">Event recommendation</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/similar-listings/">Similar listings</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/personalized-news-feed/">Personalized news feed</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/people-you-may-know/">People you may know</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/ml-system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/ml-system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/ml-system-design/">Home</a></li>
+    <li><a href="/ml-system-design/case-studies/">Case Studies</a></li>
+    <li><span aria-current="page">Video recommendation</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Designing a Video Recommendation System</h1><p class="article__lede" itemprop="description">The canonical two-stage recommender: candidate generation from several sources, a multi-task ranking model predicting watch time alongside explicit signals, why clicks are the wrong objective, position-bias correction with a shallow tower, cold start, and the guardrails that stop the system optimising into clickbait.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--advanced">Advanced</span></li>
+  <li>17 min read</li>
+  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/ml-system-design/tags/ml-system-design/">#Ml-System-Design</a><a class="tag" href="/ml-system-design/tags/case-study/">#Case-Study</a><a class="tag" href="/ml-system-design/tags/recommendation/">#Recommendation</a><a class="tag" href="/ml-system-design/tags/multi-task/">#Multi-Task</a><a class="tag" href="/ml-system-design/tags/ranking/">#Ranking</a><a class="tag" href="/ml-system-design/tags/two-tower/">#Two-Tower</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/ml-system-design/introduction/">Introduction</a>, <a href="/ml-system-design/foundations/retrieval-and-ranking/">Retrieval and ranking</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#clarify-the-problem">Clarify the problem</a></li>
+    <li><a href="#frame-as-an-ml-problem">Frame as an ML problem</a>
+      <ul>
+        <li><a href="#not-predict-a-click">Not &ldquo;predict a click&rdquo;</a></li>
+        <li><a href="#two-stages-because-the-arithmetic-demands-it">Two stages, because the arithmetic demands it</a></li>
+      </ul>
+    </li>
+    <li><a href="#candidate-generation">Candidate generation</a>
+      <ul>
+        <li><a href="#the-two-tower-retrieval-model">The two-tower retrieval model</a></li>
+      </ul>
+    </li>
+    <li><a href="#ranking">Ranking</a>
+      <ul>
+        <li><a href="#multi-task-shared-trunk">Multi-task, shared trunk</a></li>
+        <li><a href="#position-bias-correction-with-a-shallow-tower">Position-bias correction with a shallow tower</a></li>
+        <li><a href="#features">Features</a></li>
+      </ul>
+    </li>
+    <li><a href="#re-ranking">Re-ranking</a></li>
+    <li><a href="#cold-start">Cold start</a></li>
+    <li><a href="#evaluation">Evaluation</a>
+      <ul>
+        <li><a href="#offline">Offline</a></li>
+        <li><a href="#online--the-only-thing-that-decides-a-launch">Online — the only thing that decides a launch</a></li>
+      </ul>
+    </li>
+    <li><a href="#serving-and-scale">Serving and scale</a></li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#fairness-policy-and-the-feedback-loop">Fairness, policy and the feedback loop</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="overview">Overview<a class="heading-anchor" href="#overview" aria-label="Link to this section">#</a></h2>
+<p>A user opens the app with no query and expects a page of videos worth watching. There is no stated intent, so the system must infer it from history, context and whatever the user did thirty seconds ago.</p>
+<p>This is the reference problem for ML system design, and the reason is that it contains almost every difficulty in one place: an enormous catalogue, implicit and biased feedback, an objective that is a poor proxy for the real goal, a hard latency budget, cold start on both sides, and a feedback loop that can quietly narrow the product.</p>
+<p>This design serves 2 billion users over a 1-billion-video catalogue, and follows the <a href="/ml-system-design/introduction/">ML system design framework</a>.</p>
+<h2 id="clarify-the-problem">Clarify the problem<a class="heading-anchor" href="#clarify-the-problem" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Question</th>
+      <th>Assumption</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>What is being optimised?</td>
+      <td><strong>Long-term user satisfaction</strong>, approximated by watch time plus explicit signals</td>
+    </tr>
+    <tr>
+      <td>Surface</td>
+      <td>The home feed. &ldquo;Up next&rdquo; is a related but distinct surface</td>
+    </tr>
+    <tr>
+      <td>Catalogue size</td>
+      <td>1 billion videos; ~500 million recommendable after policy and language filters</td>
+    </tr>
+    <tr>
+      <td>Users</td>
+      <td>2 billion monthly, 500 million daily</td>
+    </tr>
+    <tr>
+      <td>How many recommendations per request?</td>
+      <td>~20 visible, ~50 fetched</td>
+    </tr>
+    <tr>
+      <td>Latency</td>
+      <td>p99 under 200 ms</td>
+    </tr>
+    <tr>
+      <td>Must new uploads be recommendable?</td>
+      <td>Within minutes</td>
+    </tr>
+    <tr>
+      <td>Is diversity a requirement?</td>
+      <td>Yes, and it is a product requirement rather than a model objective</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Out of scope: search (see <a href="/ml-system-design/case-studies/video-search/">video search</a>), live streams, the subscriptions feed (a chronological product, not a ranked one), and advertising.</p>
+<h2 id="frame-as-an-ml-problem">Frame as an ML problem<a class="heading-anchor" href="#frame-as-an-ml-problem" aria-label="Link to this section">#</a></h2>
+<h3 id="not-predict-a-click">Not &ldquo;predict a click&rdquo;<a class="heading-anchor" href="#not-predict-a-click" aria-label="Link to this section">#</a></h3>
+<p>The business objective is long-term satisfaction. The available signal is behaviour. The gap between them is the central problem in this design, and the failure mode has a name.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>ML objective</th>
+      <th>What the system learns to surface</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>P(click)</td>
+      <td><strong>Clickbait.</strong> Thumbnails and titles that over-promise</td>
+    </tr>
+    <tr>
+      <td>P(watch &gt; 10 s)</td>
+      <td>Content that survives the first impression</td>
+    </tr>
+    <tr>
+      <td>E[watch time]</td>
+      <td>Long videos, even partially watched</td>
+    </tr>
+    <tr>
+      <td>Completion rate</td>
+      <td>Short videos; penalises a 40-minute documentary watched for 30</td>
+    </tr>
+    <tr>
+      <td><strong>A weighted combination, with negatives subtracted</strong></td>
+      <td><strong>Chosen</strong></td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">score = w₁ · P(watch beyond threshold)
+</span></span><span class="line"><span class="cl">      + w₂ · E[watch time | watched]        (length-normalised)
+</span></span><span class="line"><span class="cl">      + w₃ · P(like)
+</span></span><span class="line"><span class="cl">      + w₄ · P(subscribe or add to playlist)
+</span></span><span class="line"><span class="cl">      − w₅ · P(skip within 5 s)
+</span></span><span class="line"><span class="cl">      − w₆ · P(&#34;not interested&#34; / &#34;don&#39;t recommend channel&#34;)
+</span></span><span class="line"><span class="cl">      − w₇ · P(report)
+</span></span></code></pre></div><aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">The negative terms are the design, not a detail</span></p>
+  <div class="callout__body"><p>Without <code>− P(not interested)</code> and <code>− P(report)</code>, the model has no gradient away from content that is engaging and unwelcome. Subtracting explicit negative signals is the mechanism that stops a watch-time objective converging on outrage and clickbait, and the weights are product strategy set by A/B test rather than learned.</p></div>
+</aside><h3 id="two-stages-because-the-arithmetic-demands-it">Two stages, because the arithmetic demands it<a class="heading-anchor" href="#two-stages-because-the-arithmetic-demands-it" aria-label="Link to this section">#</a></h3>
+<p>500 million recommendable videos, a 200 ms budget, a ranking model at ~100 µs per candidate. Ranking everything is 50,000 seconds. So:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Stage</th>
+      <th>Items</th>
+      <th>Model</th>
+      <th>Metric</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Candidate generation</strong></td>
+      <td>500 M → ~1,000</td>
+      <td>Several cheap sources, embedding ANN among them</td>
+      <td>Recall@1000</td>
+    </tr>
+    <tr>
+      <td><strong>Ranking</strong></td>
+      <td>~1,000 → ~100</td>
+      <td>Multi-task deep network, full features</td>
+      <td>NDCG, and the online metrics</td>
+    </tr>
+    <tr>
+      <td><strong>Re-ranking</strong></td>
+      <td>~100 → ~20</td>
+      <td>Rules and diversity</td>
+      <td>Online metrics</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h2 id="candidate-generation">Candidate generation<a class="heading-anchor" href="#candidate-generation" aria-label="Link to this section">#</a></h2>
+<p class="interactive-diagram">
+  <a class="button" href="/ml-system-design/diagrams/video-recommendation.html">Open the interactive diagram: Video recommendation architecture</a>
+  <span class="interactive-diagram__note">Standalone page with zoom, light/dark themes and SVG/PNG export, generated with Archify.</span>
+</p>
+
+<p>Not one retriever. Several sources, each with a quota, unioned and deduplicated.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Source</th>
+      <th>Quota</th>
+      <th>Covers</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Two-tower embedding ANN</strong></td>
+      <td>400</td>
+      <td>The personalised bulk</td>
+    </tr>
+    <tr>
+      <td><strong>Subscriptions and followed channels</strong></td>
+      <td>150</td>
+      <td>Explicit intent; high satisfaction per impression</td>
+    </tr>
+    <tr>
+      <td><strong>Session co-watch</strong> (&ldquo;users who watched X next watched Y&rdquo;)</td>
+      <td>150</td>
+      <td>In-session intent, which dominates short sessions</td>
+    </tr>
+    <tr>
+      <td><strong>Trending / popular in region and cohort</strong></td>
+      <td>100</td>
+      <td>Cold-start fallback and shared cultural moments</td>
+    </tr>
+    <tr>
+      <td><strong>Topic and category affinity</strong></td>
+      <td>100</td>
+      <td>Breadth; a hedge against embedding collapse</td>
+    </tr>
+    <tr>
+      <td><strong>Fresh uploads from affinity channels</strong></td>
+      <td>100</td>
+      <td>New-item exposure</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The quotas are tuned, not fixed, and they differ by user state: a brand-new user&rsquo;s quota shifts heavily toward trending and topic affinity because the personalised sources have nothing to work with.</p>
+<h3 id="the-two-tower-retrieval-model">The two-tower retrieval model<a class="heading-anchor" href="#the-two-tower-retrieval-model" aria-label="Link to this section">#</a></h3>
+<p>As described in <a href="/ml-system-design/foundations/retrieval-and-ranking/">retrieval and ranking</a>: a user tower consuming the recent watch sequence plus user attributes, an item tower consuming video content features, L2-normalised to 128 dimensions, trained with sampled softmax over in-batch negatives plus mined hard negatives and a logQ popularity correction.</p>
+<p>Two design points specific to this system:</p>
+<p><strong>The user tower consumes a sequence, not a bag.</strong> The last 50 watched videos in order, through a shallow transformer or averaged embeddings with recency weighting. Order matters enormously — someone who watched three bike-repair videos in the last ten minutes wants a fourth, and a bag-of-history representation loses that.</p>
+<p><strong>The item tower must consume content features, not just an id embedding.</strong> Title and description text, category, channel, duration, and a visual embedding of the thumbnail and sampled frames. This is what makes a video uploaded five minutes ago retrievable, and it is a deliberate accuracy sacrifice relative to pure id embeddings.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">index memory: 500 M videos x 128 dims x 1 byte (int8) = 64 GB
+</span></span><span class="line"><span class="cl">              sharded across ~8 nodes, in memory
+</span></span><span class="line"><span class="cl">rebuild:      item embeddings recomputed nightly in batch
+</span></span><span class="line"><span class="cl">              new uploads embedded within minutes into a delta index
+</span></span></code></pre></div><h2 id="ranking">Ranking<a class="heading-anchor" href="#ranking" aria-label="Link to this section">#</a></h2>
+<p>~1,000 candidates, a full feature set, and a model that can afford to be expensive.</p>
+<h3 id="multi-task-shared-trunk">Multi-task, shared trunk<a class="heading-anchor" href="#multi-task-shared-trunk" aria-label="Link to this section">#</a></h3>
+<figure class="diagram" aria-label="Multi-task ranking with a position-bias tower"><figcaption class="diagram__title">Multi-task ranking with a position-bias tower</figcaption>
+  <pre class="mermaid">flowchart LR
+    F[&#34;Features&lt;br/&gt;user, video, interaction, context&#34;] --&gt; T[&#34;Shared trunk&lt;br/&gt;embeddings + MLP&#34;]
+    T --&gt; H1[&#34;Head: P(watch &gt; 10 s)&#34;]
+    T --&gt; H2[&#34;Head: E[watch time]&#34;]
+    T --&gt; H3[&#34;Head: P(like)&#34;]
+    T --&gt; H4[&#34;Head: P(subscribe)&#34;]
+    T --&gt; H5[&#34;Head: P(skip)&#34;]
+    T --&gt; H6[&#34;Head: P(not interested)&#34;]
+    H1 --&gt; C[&#34;Weighted combination&lt;br/&gt;product-set weights&#34;]
+    H2 --&gt; C
+    H3 --&gt; C
+    H4 --&gt; C
+    H5 --&gt; C
+    H6 --&gt; C
+    SB[&#34;Shallow tower&lt;br/&gt;position, device, surface&#34;] -.-&gt;|&#34;added at training,&lt;br/&gt;removed at serving&#34;| C
+    C --&gt; S[&#34;Final score&#34;]</pre>
+</figure>
+<p>A <strong>shared trunk with one head per objective</strong> is the efficient implementation: one forward pass produces every prediction, the tasks regularise each other, and adding an objective costs a head rather than a model. Where tasks conflict — watch time pulls toward long videos, completion pulls toward short — a gating mechanism (Multi-gate Mixture-of-Experts) lets each head weight shared experts differently, which measurably helps when objectives are not aligned.</p>
+<h3 id="position-bias-correction-with-a-shallow-tower">Position-bias correction with a shallow tower<a class="heading-anchor" href="#position-bias-correction-with-a-shallow-tower" aria-label="Link to this section">#</a></h3>
+<p>Training on logged impressions bakes in position bias: items shown at the top were watched more, so the model learns &ldquo;position 1 is good&rdquo;. At serving time there is no position yet, so the model&rsquo;s learned position preference is nonsense applied to every candidate.</p>
+<p>The clean fix is a <strong>shallow side tower</strong> taking position and device as its only inputs, whose output is added to the main tower&rsquo;s logit during training and <strong>discarded at serving</strong>. The side tower absorbs the position effect, so the main tower learns position-independent relevance. It costs almost nothing and is the standard production answer.</p>
+<h3 id="features">Features<a class="heading-anchor" href="#features" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Group</th>
+      <th>Examples</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>User</strong></td>
+      <td>Watch history embedding, declared language, region, device, tenure, session length so far</td>
+    </tr>
+    <tr>
+      <td><strong>Video</strong></td>
+      <td>Topic embedding, channel, duration, age, resolution, length-normalised completion rate, like ratio</td>
+    </tr>
+    <tr>
+      <td><strong>User × video</strong></td>
+      <td>Watched this channel before, topic affinity score, previously shown and skipped, previously shown and ignored</td>
+    </tr>
+    <tr>
+      <td><strong>Context</strong></td>
+      <td>Time of day, day of week, surface, position in session, network quality</td>
+    </tr>
+    <tr>
+      <td><strong>Negative history</strong></td>
+      <td>Channels the user marked &ldquo;don&rsquo;t recommend&rdquo;, topics suppressed</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The user × video group carries the most signal and is the hardest to serve, because the pair is only known at request time. The standard approach is per-user aggregates (affinity by topic, by channel) joined against the candidate&rsquo;s attributes — not a value stored per (user, video) pair, which would be 2 billion × 500 million.</p>
+<p><strong>Negative history is often forgotten and visibly important</strong>: showing a user a channel they explicitly suppressed is the single most trust-destroying thing this system can do, and it must be a hard filter, not a feature.</p>
+<h2 id="re-ranking">Re-ranking<a class="heading-anchor" href="#re-ranking" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Concern</th>
+      <th>Mechanism</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Diversity</strong></td>
+      <td>Cap per channel and per topic in the visible slate; maximal marginal relevance</td>
+    </tr>
+    <tr>
+      <td>De-duplication</td>
+      <td>Near-identical videos (re-uploads, clips of the same event) collapsed</td>
+    </tr>
+    <tr>
+      <td><strong>Fatigue</strong></td>
+      <td>Suppress videos shown recently without engagement</td>
+    </tr>
+    <tr>
+      <td><strong>Freshness</strong></td>
+      <td>A reserved quota for recent uploads</td>
+    </tr>
+    <tr>
+      <td><strong>Hard filters</strong></td>
+      <td>Suppressed channels, age-restricted, region-blocked, already fully watched</td>
+    </tr>
+    <tr>
+      <td>Exploration</td>
+      <td>A small share of slots from an exploration policy</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Diversity is a re-ranking concern rather than a model objective for a reason worth stating: the model scores items independently, so it has no concept of the slate. Three near-identical videos can each be the highest-scoring item individually, and the slate is terrible. Only a stage that sees the whole list can fix that.</p>
+<h2 id="cold-start">Cold start<a class="heading-anchor" href="#cold-start" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Case</th>
+      <th>Approach</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>New user</strong></td>
+      <td>Trending and topic-affinity quotas dominate; signup-time signals (region, language, declared interests); <strong>in-session adaptation</strong> — recompute the user vector after every few actions so the second screen is already personalised</td>
+    </tr>
+    <tr>
+      <td><strong>New video</strong></td>
+      <td>Content-based item tower gives it an embedding immediately; a freshness quota guarantees impressions; confidence-shrunk engagement features so 3 views are not treated as evidence</td>
+    </tr>
+    <tr>
+      <td><strong>New market</strong></td>
+      <td>Trending plus heuristics; transfer the item tower, retrain the user tower as data accumulates</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>In-session adaptation is the highest-value piece: a new user&rsquo;s first three actions tell you more than any demographic prior, and a system that only updates the user representation nightly wastes that.</p>
+<h2 id="evaluation">Evaluation<a class="heading-anchor" href="#evaluation" aria-label="Link to this section">#</a></h2>
+<h3 id="offline">Offline<a class="heading-anchor" href="#offline" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Metric</th>
+      <th>Role</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Recall@1000</strong> for candidate generation</td>
+      <td>Caps everything downstream</td>
+    </tr>
+    <tr>
+      <td><strong>NDCG@20</strong> for ranking, against logged engagement</td>
+      <td>Primary ranking metric</td>
+    </tr>
+    <tr>
+      <td>Per-head AUC / calibration</td>
+      <td>Diagnoses which objective regressed</td>
+    </tr>
+    <tr>
+      <td>Watch-time-weighted NDCG</td>
+      <td>Closer to the real objective than binary relevance</td>
+    </tr>
+    <tr>
+      <td>ANN recall against exact search</td>
+      <td>The index&rsquo;s own contribution</td>
+    </tr>
+    <tr>
+      <td>Segmented: new users, new videos, by region</td>
+      <td>Aggregate hides the cold-start cases</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h3 id="online--the-only-thing-that-decides-a-launch">Online — the only thing that decides a launch<a class="heading-anchor" href="#online--the-only-thing-that-decides-a-launch" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Metric</th>
+      <th>Role</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Watch time per daily active user</td>
+      <td>Primary</td>
+    </tr>
+    <tr>
+      <td><strong>7-day and 28-day retention</strong></td>
+      <td><strong>The guardrail that matters most</strong></td>
+    </tr>
+    <tr>
+      <td>Sessions per user, session length</td>
+      <td>Primary</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Not interested&rdquo; and report rate per impression</td>
+      <td>Guardrail — the clickbait detector</td>
+    </tr>
+    <tr>
+      <td>Like and subscribe rate</td>
+      <td>Guardrail</td>
+    </tr>
+    <tr>
+      <td><strong>Catalogue coverage and channel concentration</strong></td>
+      <td>Guardrail against the feedback loop</td>
+    </tr>
+    <tr>
+      <td>New-video impression share</td>
+      <td>Guardrail against the cold-start trap</td>
+    </tr>
+    <tr>
+      <td>p99 latency</td>
+      <td>Guardrail</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--warning" role="note">
+  <p class="callout__title"><span class="callout__label">Warning</span><span class="callout__heading">A watch-time win with a retention loss is a loss</span></p>
+  <div class="callout__body"><p>This is the specific failure that guardrails exist for. A model that surfaces more compelling but less satisfying content raises watch time for days and lowers 28-day retention. The experiment must run long enough for the novelty effect to decay and for a retention signal to appear, which is usually weeks rather than days — and that duration is itself a design constraint on how fast the system can iterate.</p></div>
+</aside><h2 id="serving-and-scale">Serving and scale<a class="heading-anchor" href="#serving-and-scale" aria-label="Link to this section">#</a></h2>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">daily active users                      500 000 000
+</span></span><span class="line"><span class="cl">home-feed requests per user per day              6
+</span></span><span class="line"><span class="cl">requests/day                          3 000 000 000
+</span></span><span class="line"><span class="cl">requests/s average                           30 000
+</span></span><span class="line"><span class="cl">requests/s peak (3x)                         90 000
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">per request:
+</span></span><span class="line"><span class="cl">  candidates ranked                           1 000
+</span></span><span class="line"><span class="cl">  ranking inferences/s at peak            90 000 000
+</span></span></code></pre></div><p>Ninety million ranking inferences a second is the headline number, and it is why ranking cost per candidate is the most scrutinised figure in the system.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">budget                      200 ms p99
+</span></span><span class="line"><span class="cl">  user feature fetch          20 ms
+</span></span><span class="line"><span class="cl">  user tower inference        10 ms
+</span></span><span class="line"><span class="cl">  candidate generation        35 ms   (6 sources in parallel; slowest wins)
+</span></span><span class="line"><span class="cl">  candidate feature fetch     55 ms   &lt;- largest term
+</span></span><span class="line"><span class="cl">  ranking inference           45 ms   (1 000 candidates, batched on accelerator)
+</span></span><span class="line"><span class="cl">  re-ranking                  15 ms
+</span></span><span class="line"><span class="cl">  assembly                    10 ms
+</span></span><span class="line"><span class="cl">  slack                       10 ms
+</span></span></code></pre></div><ul>
+<li><strong>Feature fetch dominates.</strong> Batch all 1,000 candidates into one multi-get; precompute every per-video feature; fetch user features once and reuse across candidates.</li>
+<li><strong>Rank on an accelerator in one batch.</strong> 1,000 candidates as a single batched forward pass, not 1,000 calls.</li>
+<li><strong>Cache nothing user-specific for long.</strong> A home feed cached for 10 minutes is a worse product; cache the <em>candidates</em> briefly rather than the ranked result.</li>
+<li><strong>Scale ranking horizontally</strong>; it is stateless given the feature store.</li>
+</ul>
+<h2 id="failure-handling">Failure handling<a class="heading-anchor" href="#failure-handling" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Failure</th>
+      <th>Behaviour</th>
+      <th>Response</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>ANN index unavailable</td>
+      <td>Lose the largest candidate source</td>
+      <td>Other five sources still produce a feed — <strong>noticeably worse, not broken</strong>. This is why multiple sources is a resilience property</td>
+    </tr>
+    <tr>
+      <td>Ranking model unavailable</td>
+      <td>No scores</td>
+      <td>Fall back to a simpler model, then to candidate-source order. Never an empty feed</td>
+    </tr>
+    <tr>
+      <td>Feature store slow</td>
+      <td>Blows the latency budget</td>
+      <td>Per-group timeout; rank on what arrived. Missing features are nulls the model tolerates</td>
+    </tr>
+    <tr>
+      <td>User history unavailable</td>
+      <td>Effectively a new user</td>
+      <td>Serve the cold-start quota mix</td>
+    </tr>
+    <tr>
+      <td>Delta index behind</td>
+      <td>New uploads unrecommendable</td>
+      <td>Visible as indexing lag; tolerable for minutes</td>
+    </tr>
+    <tr>
+      <td>Model and embedding version mismatch</td>
+      <td>Meaningless retrieval</td>
+      <td>Pin versions; fail that source closed and fall back</td>
+    </tr>
+    <tr>
+      <td>Feedback loop tightening</td>
+      <td>Diversity and coverage decline over weeks</td>
+      <td>Detected by the coverage guardrails, corrected by exploration budget and freshness quotas</td>
+    </tr>
+    <tr>
+      <td>A deploy regresses &ldquo;not interested&rdquo; rate</td>
+      <td>Users actively rejecting recommendations</td>
+      <td>Gate the deploy on that rate; it moves faster than retention</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h2 id="fairness-policy-and-the-feedback-loop">Fairness, policy and the feedback loop<a class="heading-anchor" href="#fairness-policy-and-the-feedback-loop" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Hard policy filters at re-ranking</strong>: age-restricted, regionally blocked, demoted-by-policy content. Never features the model can trade away.</li>
+<li><strong>Creator-side fairness.</strong> A recommender concentrating impressions on a few large channels starves the long tail that supplies the catalogue. Monitor impression concentration (a Gini coefficient over channels) and allocate an exploration budget to under-exposed creators.</li>
+<li><strong>Suppression must be honoured absolutely.</strong> &ldquo;Don&rsquo;t recommend this channel&rdquo; is a hard filter, permanently.</li>
+<li><strong>Minors get a different configuration</strong>, not the same model with a filter: different candidate sources, stricter policy thresholds and no engagement-maximising objective.</li>
+<li><strong>Borderline content is demoted, not removed</strong> — that decision belongs to <a href="/ml-system-design/case-studies/harmful-content-detection/">harmful content detection</a>, and this system consumes its output as a ranking penalty and a filter.</li>
+<li><strong>The feedback loop is the long-term risk.</strong> Every impression shapes tomorrow&rsquo;s training data, so a system with no exploration converges on a narrow slice of the catalogue. Exploration costs short-term engagement and buys the data that keeps the system improving.</li>
+</ul>
+<h2 id="trade-offs">Trade-offs<a class="heading-anchor" href="#trade-offs" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Multi-objective scoring with negative terms</strong> is what prevents a clickbait equilibrium, at the cost of weights that must be tuned by experiment and re-tuned per surface and market.</li>
+<li><strong>Content features in the item tower</strong> make new videos retrievable immediately and are slightly worse offline than pure id embeddings.</li>
+<li><strong>Six candidate sources</strong> give coverage and resilience, and add six systems to operate and six quotas to tune.</li>
+<li><strong>The shallow position-bias tower</strong> removes a real bias for almost no cost, and only works if position is logged with every impression.</li>
+<li><strong>Diversity in re-ranking</strong> fixes slates the model cannot see, and means the visible result is not the model&rsquo;s top-scoring list — which makes offline/online comparison harder.</li>
+<li><strong>Exploration</strong> sacrifices measurable short-term engagement for the long-term health of the data. It is the clearest case in this hub of a cost paid now for a benefit that only shows up in aggregate.</li>
+<li><strong>Long A/B tests</strong> are needed to see retention, which bounds iteration speed. There is no shortcut, and treating a 3-day watch-time win as a result is the most common way this system gets worse.</li>
+</ul>
+<h2 id="interview-follow-up-questions">Interview follow-up questions<a class="heading-anchor" href="#interview-follow-up-questions" aria-label="Link to this section">#</a></h2>
+<p><strong>&ldquo;Why not optimise clicks?&rdquo;</strong> Because a click measures the thumbnail, not the video, so the system converges on content that over-promises. Clicks rise, watch time and retention fall. Optimise a weighted combination of watch beyond a threshold, length-normalised watch time and positive signals, <strong>minus</strong> skips, &ldquo;not interested&rdquo; and reports.</p>
+<p><strong>&ldquo;Give the arithmetic for why ranking cannot score the catalogue.&rdquo;</strong> 500 million recommendable videos at ~100 µs per candidate is 50,000 seconds per request against a 200 ms budget — a factor of 250,000. Candidate generation cuts it to ~1,000 items, which ranking can score in ~45 ms as one batched pass.</p>
+<p><strong>&ldquo;How do you correct position bias?&rdquo;</strong> A shallow side tower taking only position and device, whose output is added to the main logit during training and discarded at serving. The side tower absorbs the position effect so the main tower learns position-independent relevance. It requires logging the position of every impression.</p>
+<p><strong>&ldquo;A video uploaded five minutes ago — how does it get its first impression?&rdquo;</strong> The item tower consumes content features (title, topic, thumbnail and frame embeddings), so it has a meaningful vector with zero interactions and is retrievable immediately. A freshness quota in re-ranking guarantees it impressions, and confidence shrinkage stops its first three views being treated as strong evidence.</p>
+<p><strong>&ldquo;Your A/B test shows +4% watch time and −1% 28-day retention. What do you do?&rdquo;</strong> Do not launch. That is the clickbait signature: more compelling, less satisfying. Check the &ldquo;not interested&rdquo; and report rates, which usually confirm it and move faster than retention. Then re-tune the objective weights, probably increasing the negative terms.</p>
+<p><strong>&ldquo;Why is diversity handled in re-ranking rather than as a model objective?&rdquo;</strong> Because the model scores items independently and has no concept of the slate. Three near-identical videos can each be the top-scoring item individually while the slate is terrible. Only a stage that sees the whole list can enforce per-channel and per-topic caps.</p>
+<p><strong>&ldquo;The ANN index goes down. What does the user see?&rdquo;</strong> A feed built from the other five candidate sources — subscriptions, session co-watch, trending, topic affinity, fresh uploads. Worse, not broken. Running several sources is a resilience decision as much as a coverage one.</p>
+<p><strong>&ldquo;How would you detect the feedback loop tightening?&rdquo;</strong> Catalogue coverage (share of videos shown to anyone), channel impression concentration as a Gini coefficient, per-user topic diversity, and whether new videos ever accumulate impressions. All four degrade as the loop closes, and all four are measurable without labels.</p>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>State the proxy gap in this system and the mechanism that closes it.</strong> The goal is long-term satisfaction; the signal is behaviour. Optimising any single engagement signal converges on clickbait. The mechanism is multi-objective scoring that <strong>subtracts</strong> predicted skips, &ldquo;not interested&rdquo; and reports, with weights set by experiment.</p>
+<p><strong>Why does the user tower consume an ordered sequence rather than a set of history?</strong> Because order carries intent. Three bike-repair videos in the last ten minutes means the user wants a fourth, and a bag-of-history representation cannot express recency or sequence.</p>
+<p><strong>Why must the item tower use content features even though id embeddings score better offline?</strong> Because an id embedding for a video uploaded five minutes ago carries no information, so the video is unretrievable. Content features give it a usable vector immediately, which is the difference between a working cold-start path and a patched one.</p>
+<p><strong>What does the shallow tower do, and what does it require?</strong> It absorbs position bias during training — taking position and device as its only inputs, added to the main logit and discarded at serving — so the main tower learns position-independent relevance. It requires the position of every impression to be logged.</p>
+<p><strong>Which guardrail matters most, and why is it slow?</strong> 28-day retention, because it is the closest available measure of the real objective and the thing clickbait damages. It is slow by definition, which is why &ldquo;not interested&rdquo; and report rates are watched as fast proxies and used as deploy gates.</p>
+<p><strong>Give the peak ranking-inference rate and what follows from it.</strong> 500 M daily users × 6 requests × 1,000 candidates, at 3× peak, is about 90 million ranking inferences a second. It follows that cost per candidate is the most scrutinised number in the system, and that ranking must be a single batched accelerator pass rather than per-candidate calls.</p>
+<h2 id="summary">Summary<a class="heading-anchor" href="#summary" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>The reference recommender problem: huge catalogue, biased implicit feedback, a bad proxy objective, a hard latency budget, cold start on both sides, and a feedback loop.</li>
+<li><strong>Do not optimise clicks.</strong> Score a weighted combination of watch and positive signals <strong>minus</strong> skips, &ldquo;not interested&rdquo; and reports. The negative terms are the design.</li>
+<li><strong>Two stages, forced by arithmetic</strong>: candidate generation (500 M → 1,000) measured by Recall@1000, then ranking measured by NDCG.</li>
+<li><strong>Six candidate sources with quotas</strong> — embeddings, subscriptions, session co-watch, trending, topic affinity, fresh uploads — for coverage, cold start and resilience.</li>
+<li>Rank with a <strong>multi-task shared trunk</strong>, one head per objective, plus a <strong>shallow position-bias tower discarded at serving</strong>.</li>
+<li><strong>Diversity, fatigue and hard filters live in re-ranking</strong>, because only a stage that sees the slate can manage it.</li>
+<li><strong>Content features in the item tower</strong> are what make new uploads recommendable; <strong>in-session user-vector updates</strong> are what make new users personalisable.</li>
+<li><strong>Online metrics decide</strong>, with 28-day retention as the primary guardrail and &ldquo;not interested&rdquo; rate as the fast proxy.</li>
+<li><strong>Budget exploration.</strong> Without it the feedback loop narrows the catalogue the system can learn from.</li>
+</ul>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/ml-system-design/foundations/retrieval-and-ranking/">Retrieval and Ranking</a></li>
+<li><a href="/ml-system-design/case-studies/personalized-news-feed/">Designing a Personalized News Feed</a> — the same shape with a social graph</li>
+<li><a href="/ml-system-design/case-studies/video-search/">Designing YouTube Video Search</a> — same catalogue, explicit query</li>
+<li><a href="/ml-system-design/case-studies/harmful-content-detection/">Designing Harmful Content Detection</a> — supplies the demotion signal</li>
+<li><a href="/ml-system-design/foundations/data-and-labels/">Data and Labels</a></li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Ali Aminian and Alex Xu. <em>Machine Learning System Design Interview</em>. 2023, chapter on video recommendation.</li>
+<li>Paul Covington, Jay Adams and Emre Sargin. <em>Deep Neural Networks for YouTube Recommendations</em> (RecSys 2016) — the two-stage design.</li>
+<li>Zhe Zhao et al. <em>Recommending What Video to Watch Next: A Multitask Ranking System</em> (RecSys 2019) — multi-task heads, MMoE, and the shallow position-bias tower.</li>
+<li>Jiaqi Ma et al. <em>Modeling Task Relationships in Multi-task Learning with Multi-gate Mixture-of-Experts</em> (KDD 2018).</li>
+<li>Xinyang Yi et al. <em>Sampling-Bias-Corrected Neural Modeling for Large Corpus Item Recommendations</em> (RecSys 2019).</li>
+<li>Minmin Chen et al. <em>Top-K Off-Policy Correction for a REINFORCE Recommender System</em> (WSDM 2019) — correcting for the policy that generated the logs.</li>
+<li>Jaime Carbonell and Jade Goldstein. <em>The Use of MMR, Diversity-Based Reranking</em> (SIGIR 1998).</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/case-studies/personalized-news-feed/">
+        <span class="card__eyebrow">Case Studies</span>
+        <span class="card__title">Personalized news feed</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/case-studies/video-search/">
+        <span class="card__eyebrow">Case Studies</span>
+        <span class="card__title">Video search</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/foundations/data-and-labels/">
+        <span class="card__eyebrow">Foundations</span>
+        <span class="card__title">Data and labels</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/case-studies/event-recommendation/">
+        <span class="card__eyebrow">Case Studies</span>
+        <span class="card__title">Event recommendation</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/case-studies/similar-listings/">
+        <span class="card__eyebrow">Case Studies</span>
+        <span class="card__title">Similar listings</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/ml-system-design/case-studies/harmful-content-detection/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Harmful content detection</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/ml-system-design/case-studies/ad-click-prediction/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Ad click prediction</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#clarify-the-problem">Clarify the problem</a></li>
+    <li><a href="#frame-as-an-ml-problem">Frame as an ML problem</a>
+      <ul>
+        <li><a href="#not-predict-a-click">Not &ldquo;predict a click&rdquo;</a></li>
+        <li><a href="#two-stages-because-the-arithmetic-demands-it">Two stages, because the arithmetic demands it</a></li>
+      </ul>
+    </li>
+    <li><a href="#candidate-generation">Candidate generation</a>
+      <ul>
+        <li><a href="#the-two-tower-retrieval-model">The two-tower retrieval model</a></li>
+      </ul>
+    </li>
+    <li><a href="#ranking">Ranking</a>
+      <ul>
+        <li><a href="#multi-task-shared-trunk">Multi-task, shared trunk</a></li>
+        <li><a href="#position-bias-correction-with-a-shallow-tower">Position-bias correction with a shallow tower</a></li>
+        <li><a href="#features">Features</a></li>
+      </ul>
+    </li>
+    <li><a href="#re-ranking">Re-ranking</a></li>
+    <li><a href="#cold-start">Cold start</a></li>
+    <li><a href="#evaluation">Evaluation</a>
+      <ul>
+        <li><a href="#offline">Offline</a></li>
+        <li><a href="#online--the-only-thing-that-decides-a-launch">Online — the only thing that decides a launch</a></li>
+      </ul>
+    </li>
+    <li><a href="#serving-and-scale">Serving and scale</a></li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#fairness-policy-and-the-feedback-loop">Fairness, policy and the feedback loop</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">Machine Learning System Design Knowledge Hub</p>
+      <p>Frame the problem. Build the pipeline. Measure what matters.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/ml-system-design/about/">About &amp; conventions</a></li><li><a href="/ml-system-design/tags/">All tags</a></li>
+      <li><a href="/ml-system-design/index.xml">RSS feed</a></li>
+      <li><a href="/ml-system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/ml-system-design/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+<script src="/ml-system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/ml-system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

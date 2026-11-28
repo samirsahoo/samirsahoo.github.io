@@ -1,0 +1,787 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Designing an Event Recommendation System · Machine Learning System Design Knowledge Hub</title>
+<meta name="description" content="Recommending events that are perishable, local and almost always cold: why every item is a cold-start item, location and time as first-class features, batch-aware features, the small-catalogue consequence that removes the need for ANN retrieval, and evaluating a system whose conversions are rare and delayed.">
+<link rel="canonical" href="https://samirsahoo.github.io/ml-system-design/case-studies/event-recommendation/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="Machine Learning System Design Knowledge Hub">
+<meta property="og:title" content="Designing an Event Recommendation System">
+<meta property="og:description" content="Recommending events that are perishable, local and almost always cold: why every item is a cold-start item, location and time as first-class features, batch-aware features, the small-catalogue consequence that removes the need for ANN retrieval, and evaluating a system whose conversions are rare and delayed.">
+<meta property="og:url" content="https://samirsahoo.github.io/ml-system-design/case-studies/event-recommendation/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Designing an Event Recommendation System">
+<meta name="twitter:description" content="Recommending events that are perishable, local and almost always cold: why every item is a cold-start item, location and time as first-class features, batch-aware features, the small-catalogue consequence that removes the need for ANN retrieval, and evaluating a system whose conversions are rare and delayed.">
+<meta name="keywords" content="ml-system-design, case-study, recommendation, cold-start, geospatial, ranking">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"Recommending events that are perishable, local and almost always cold: why every item is a cold-start item, location and time as first-class features, batch-aware features, the small-catalogue consequence that removes the need for ANN retrieval, and evaluating a system whose conversions are rare and delayed.","headline":"Designing an Event Recommendation System","inLanguage":"en","isAccessibleForFree":true,"keywords":"ml-system-design, case-study, recommendation, cold-start, geospatial, ranking","proficiencyLevel":"Advanced","publisher":{"@type":"Organization","name":"Machine Learning System Design Knowledge Hub"},"url":"https://samirsahoo.github.io/ml-system-design/case-studies/event-recommendation/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/ml-system-design/","name":"Machine Learning System Design Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/ml-system-design/case-studies/","name":"Case Studies","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/ml-system-design/case-studies/event-recommendation/","name":"Event recommendation","position":3}]}
+</script>
+
+<link rel="icon" href="/ml-system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/ml-system-design/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-case-studies">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/ml-system-design/" aria-label="Machine Learning System Design Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/ml-system-design/search/" method="get" data-index="/ml-system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/ml-system-design/learning-paths/">Learning paths</a>
+      <a href="">Glossary</a>
+      <a href="/ml-system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <a class="nav-tree__leaf" href="/ml-system-design/learning-paths/">Learning Paths</a>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/ml-system-design/foundations/">Foundations</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/data-and-labels/">Data and labels</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/feature-engineering/">Feature engineering</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/evaluation/">Evaluation</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/retrieval-and-ranking/">Retrieval and ranking</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/monitoring-and-drift/">Monitoring and drift</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/ml-system-design/case-studies/">Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/visual-search/">Visual search</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/street-view-blurring/">Street View blurring</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/video-search/">Video search</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/harmful-content-detection/">Harmful content detection</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/video-recommendation/">Video recommendation</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/ad-click-prediction/">Ad click prediction</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/event-recommendation/" aria-current="page">Event recommendation</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/similar-listings/">Similar listings</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/personalized-news-feed/">Personalized news feed</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/people-you-may-know/">People you may know</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/ml-system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/ml-system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/ml-system-design/">Home</a></li>
+    <li><a href="/ml-system-design/case-studies/">Case Studies</a></li>
+    <li><span aria-current="page">Event recommendation</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Designing an Event Recommendation System</h1><p class="article__lede" itemprop="description">Recommending events that are perishable, local and almost always cold: why every item is a cold-start item, location and time as first-class features, batch-aware features, the small-catalogue consequence that removes the need for ANN retrieval, and evaluating a system whose conversions are rare and delayed.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--advanced">Advanced</span></li>
+  <li>14 min read</li>
+  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/ml-system-design/tags/ml-system-design/">#Ml-System-Design</a><a class="tag" href="/ml-system-design/tags/case-study/">#Case-Study</a><a class="tag" href="/ml-system-design/tags/recommendation/">#Recommendation</a><a class="tag" href="/ml-system-design/tags/cold-start/">#Cold-Start</a><a class="tag" href="/ml-system-design/tags/geospatial/">#Geospatial</a><a class="tag" href="/ml-system-design/tags/ranking/">#Ranking</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/ml-system-design/introduction/">Introduction</a>, <a href="/ml-system-design/foundations/retrieval-and-ranking/">Retrieval and ranking</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#clarify-the-problem">Clarify the problem</a></li>
+    <li><a href="#frame-as-an-ml-problem">Frame as an ML problem</a></li>
+    <li><a href="#features">Features</a>
+      <ul>
+        <li><a href="#location">Location</a></li>
+        <li><a href="#time">Time</a></li>
+        <li><a href="#user-event-and-interaction">User, event and interaction</a></li>
+      </ul>
+    </li>
+    <li><a href="#the-small-catalogue-consequence">The small-catalogue consequence</a></li>
+    <li><a href="#batch-aware-features-and-the-recency-problem">Batch-aware features and the recency problem</a></li>
+    <li><a href="#evaluation">Evaluation</a>
+      <ul>
+        <li><a href="#offline">Offline</a></li>
+        <li><a href="#online">Online</a></li>
+      </ul>
+    </li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="overview">Overview<a class="heading-anchor" href="#overview" aria-label="Link to this section">#</a></h2>
+<p>A platform lists events — concerts, meetups, classes, conferences — and recommends which ones a user should attend. It looks like video recommendation and is a materially different problem, because of three properties of the catalogue.</p>
+<p><strong>Events are perishable.</strong> An event has a date, and after it passes the item is worthless. There is no long tail of evergreen content to fall back on.</p>
+<p><strong>Events are local.</strong> A concert in another city is irrelevant regardless of how well it matches a user&rsquo;s taste. Location is a hard constraint, not a feature to weigh.</p>
+<p><strong>Every item is cold.</strong> A typical event is listed, recommended and attended within a few weeks, so it never accumulates the interaction history that collaborative filtering needs. <strong>Collaborative signal is structurally unavailable for the items that matter</strong>, which inverts the usual recommendation design.</p>
+<p>Follows the <a href="/ml-system-design/introduction/">ML system design framework</a>.</p>
+<h2 id="clarify-the-problem">Clarify the problem<a class="heading-anchor" href="#clarify-the-problem" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Question</th>
+      <th>Assumption</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>What is a conversion?</td>
+      <td><strong>Registration or ticket purchase</strong>, not a click</td>
+    </tr>
+    <tr>
+      <td>Catalogue size</td>
+      <td>1 million events live at any time; ~500 relevant to a given user after location and date filters</td>
+    </tr>
+    <tr>
+      <td>Users</td>
+      <td>100 million monthly, 10 million weekly active</td>
+    </tr>
+    <tr>
+      <td>Is location a filter or a feature?</td>
+      <td><strong>A filter first</strong> (within a travel radius), then a ranking feature (distance)</td>
+    </tr>
+    <tr>
+      <td>How far ahead do users plan?</td>
+      <td>From same-day to three months; the distribution is heavily skewed to 1–2 weeks</td>
+    </tr>
+    <tr>
+      <td>Latency</td>
+      <td>p99 under 200 ms</td>
+    </tr>
+    <tr>
+      <td>Conversion rate</td>
+      <td>~1% of impressions; ~0.1% of users convert per session</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Out of scope: ticketing and payment, the organiser tools, event discovery via search, and friend-invitation flows.</p>
+<h2 id="frame-as-an-ml-problem">Frame as an ML problem<a class="heading-anchor" href="#frame-as-an-ml-problem" aria-label="Link to this section">#</a></h2>
+<p><strong>Binary classification: P(register | user, event, context).</strong> Pointwise, so the score is interpretable and combinable with business terms.</p>
+<p>The objective is closer to the business goal than in most recommenders, which is a genuine simplification worth noting: a registration is an actual commitment, not a proxy like a click. The proxy gap that dominates <a href="/ml-system-design/case-studies/video-recommendation/">video recommendation</a> is much smaller here.</p>
+<p>What replaces it as the hard problem is <strong>label sparsity</strong>. At a 1% conversion rate on impressions and 0.1% of users converting per session, positives are rare and the useful signal has to be assembled from weaker intermediate actions.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Signal</th>
+      <th>Strength</th>
+      <th>Volume</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Registration / purchase</strong></td>
+      <td>The label</td>
+      <td>Very rare</td>
+    </tr>
+    <tr>
+      <td>Added to calendar, saved, shared</td>
+      <td>Strong positive</td>
+      <td>Rare</td>
+    </tr>
+    <tr>
+      <td>Clicked through to the event page</td>
+      <td>Weak positive</td>
+      <td>Moderate</td>
+    </tr>
+    <tr>
+      <td>Dwell on the event page &gt; 20 s</td>
+      <td>Weak positive</td>
+      <td>Moderate</td>
+    </tr>
+    <tr>
+      <td>Impression without click</td>
+      <td>Weak negative</td>
+      <td>Abundant</td>
+    </tr>
+    <tr>
+      <td><strong>Registered and did not attend</strong></td>
+      <td>A <em>negative</em> for satisfaction</td>
+      <td>Known late</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The usual approach is a <strong>multi-task model</strong>: predict click, save and register from a shared trunk, so the abundant weak labels regularise the representation that the rare strong label depends on. Trained on registration alone, the model has too few positives per user segment to learn anything useful.</p>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">The cold-start problem is not an edge case here, it is the problem</span></p>
+  <div class="callout__body"><p>In video recommendation, cold start affects the newest sliver of the catalogue. Here, essentially the entire recommendable catalogue is cold — an event listed last week with 40 registrations and an event date three weeks out. So the model must work from <strong>content and context features</strong>, and collaborative features can only ever be a minor contributor.</p></div>
+</aside><h2 id="features">Features<a class="heading-anchor" href="#features" aria-label="Link to this section">#</a></h2>
+<p>Location and time dominate, and both need care.</p>
+<h3 id="location">Location<a class="heading-anchor" href="#location" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Feature</th>
+      <th>Note</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Distance</strong> user ↔ event, in km</td>
+      <td>The strongest single feature</td>
+    </tr>
+    <tr>
+      <td>Travel time by the user&rsquo;s usual mode</td>
+      <td>Better than distance where it is available; 5 km across a city is not 5 km on a motorway</td>
+    </tr>
+    <tr>
+      <td>Same city / metro area flag</td>
+      <td>A step change, not a smooth decay</td>
+    </tr>
+    <tr>
+      <td>Is the event in the user&rsquo;s home city or a city they are visiting</td>
+      <td>Changes the whole preference profile</td>
+    </tr>
+    <tr>
+      <td>Density of events near the user</td>
+      <td>Users in dense areas are choosier</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Distance is <strong>not linearly predictive</strong>. Willingness to travel is step-like and depends on the category: people cross a city for a concert and not for a weekly running club. So the model gets distance bucketed, and distance × category as an interaction, rather than a raw kilometre value.</p>
+<h3 id="time">Time<a class="heading-anchor" href="#time" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Feature</th>
+      <th>Note</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Days until the event</strong></td>
+      <td>Strongly predictive and strongly interacted with category</td>
+    </tr>
+    <tr>
+      <td>Day of week and time of day of the event</td>
+      <td>A Tuesday 09:00 event excludes most working people</td>
+    </tr>
+    <tr>
+      <td>Is it during the user&rsquo;s typical free time</td>
+      <td>Inferred from past attendance</td>
+    </tr>
+    <tr>
+      <td>Time since the event was listed</td>
+      <td>Freshness</td>
+    </tr>
+    <tr>
+      <td><strong>Booking-lead-time distribution for the category</strong></td>
+      <td>Conferences are booked months ahead, comedy nights days ahead</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Days-until-event has a non-monotonic relationship with conversion: too far away and the user defers, too close and they have plans. The peak differs per category, which is exactly the kind of interaction that argues for a model with explicit feature crosses rather than a plain MLP.</p>
+<h3 id="user-event-and-interaction">User, event and interaction<a class="heading-anchor" href="#user-event-and-interaction" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Group</th>
+      <th>Examples</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>User</strong></td>
+      <td>Categories attended before, price sensitivity, typical travel distance, weekday/weekend preference, group vs solo, tenure</td>
+    </tr>
+    <tr>
+      <td><strong>Event</strong></td>
+      <td>Category, price, capacity, tickets remaining, organiser reputation, title and description embedding, image embedding</td>
+    </tr>
+    <tr>
+      <td><strong>User × event</strong></td>
+      <td>Category affinity, organiser affinity, friends attending, distance bucket × category</td>
+    </tr>
+    <tr>
+      <td><strong>Social</strong></td>
+      <td><strong>Friends attending or interested</strong> — a very strong feature where the social graph exists</td>
+    </tr>
+    <tr>
+      <td>Context</td>
+      <td>Session depth, device, whether the user is browsing or has explicit intent</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Friends attending is disproportionately predictive</strong> for social events and introduces a dependency on the social graph with its own privacy rules: showing &ldquo;3 friends are going&rdquo; requires those friends&rsquo; consent to that disclosure, which is a product and legal constraint on using the feature at all, not just on displaying it.</p>
+<h2 id="the-small-catalogue-consequence">The small-catalogue consequence<a class="heading-anchor" href="#the-small-catalogue-consequence" aria-label="Link to this section">#</a></h2>
+<p class="interactive-diagram">
+  <a class="button" href="/ml-system-design/diagrams/event-recommendation.html">Open the interactive diagram: Event recommendation architecture</a>
+  <span class="interactive-diagram__note">Standalone page with zoom, light/dark themes and SVG/PNG export, generated with Archify.</span>
+</p>
+
+<p>This is the most important architectural difference from the other recommenders in this hub, and the arithmetic makes it obvious.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">live events globally                  1 000 000
+</span></span><span class="line"><span class="cl">after location filter (travel radius)     ~2 000
+</span></span><span class="line"><span class="cl">after date filter (next 90 days)          ~1 200
+</span></span><span class="line"><span class="cl">after category and policy filters           ~500
+</span></span></code></pre></div><p><strong>About 500 candidates.</strong> That is few enough to score with the full ranking model directly, which means:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Consequence</th>
+      <th>Detail</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>No ANN retrieval stage needed</strong></td>
+      <td>A filtered database query produces the candidate set</td>
+    </tr>
+    <tr>
+      <td><strong>No embedding index to build or refresh</strong></td>
+      <td>Removes the largest operational burden of a typical recommender</td>
+    </tr>
+    <tr>
+      <td><strong>No retrieval recall ceiling</strong></td>
+      <td>The usual &ldquo;an item not retrieved can never be shown&rdquo; risk disappears</td>
+    </tr>
+    <tr>
+      <td>The expensive model scores everything eligible</td>
+      <td>Better quality per candidate than a two-stage system</td>
+    </tr>
+    <tr>
+      <td><strong>Candidate generation is a filter, not a model</strong></td>
+      <td>Geospatial index plus date range plus policy</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>So the design is a <strong>single-stage ranker over a filtered candidate set</strong>, and recognising that is worth more in an interview than reflexively drawing a two-tower retrieval stage. The system is simpler than a video recommender because its catalogue is three orders of magnitude smaller after the hard filters that the domain imposes anyway.</p>
+<figure class="diagram" aria-label="Single-stage ranking over a geo- and date-filtered candidate set"><figcaption class="diagram__title">Single-stage ranking over a geo- and date-filtered candidate set</figcaption>
+  <pre class="mermaid">flowchart LR
+    U((&#34;User&#34;)) --&gt; API[&#34;Recommendation API&#34;]
+    API --&gt; LOC[&#34;Location resolution&lt;br/&gt;home city, current location,&lt;br/&gt;travel radius&#34;]
+    LOC --&gt; GEO[(&#34;Geospatial + date index&lt;br/&gt;live events&#34;)]
+    GEO --&gt; F[&#34;~500 eligible events&#34;]
+    F --&gt; FEAT[&#34;Feature fetch&lt;br/&gt;user, event, interaction, social&#34;]
+    FEAT --&gt; RANK[&#34;Multi-task ranker&lt;br/&gt;P(click), P(save), P(register)&#34;]
+    RANK --&gt; BIZ[&#34;Business layer&lt;br/&gt;diversity, price spread,&lt;br/&gt;organiser cap, sold-out filter&#34;]
+    BIZ --&gt; OUT[&#34;~20 recommendations&#34;]</pre>
+</figure>
+<h2 id="batch-aware-features-and-the-recency-problem">Batch-aware features and the recency problem<a class="heading-anchor" href="#batch-aware-features-and-the-recency-problem" aria-label="Link to this section">#</a></h2>
+<p>Many of the strongest features change fast: tickets remaining, registrations so far, days until the event. A nightly batch job computing &ldquo;registrations in the last 7 days&rdquo; is already wrong by the time it serves.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Feature</th>
+      <th>Freshness needed</th>
+      <th>Delivery</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Days until event</td>
+      <td><strong>Exact at request time</strong></td>
+      <td>Computed in the request from the event date</td>
+    </tr>
+    <tr>
+      <td>Tickets remaining</td>
+      <td>Minutes</td>
+      <td>Streaming counter, read at request</td>
+    </tr>
+    <tr>
+      <td>Registrations so far</td>
+      <td>Minutes</td>
+      <td>Streaming counter</td>
+    </tr>
+    <tr>
+      <td>Category affinity (user)</td>
+      <td>Hours</td>
+      <td>Batch, refreshed daily</td>
+    </tr>
+    <tr>
+      <td>Title / image embedding</td>
+      <td>On listing</td>
+      <td>Computed once when the event is created</td>
+    </tr>
+    <tr>
+      <td>Friends attending</td>
+      <td>Minutes</td>
+      <td>Graph query, cached per request</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Computing days-until-event <strong>in the request rather than in a batch job</strong> is a small detail with a large effect: a batch-computed value is stale by up to a day, and for a feature whose relationship with conversion peaks sharply, a day of error is material. This is a concrete instance of the training-serving skew discussed in <a href="/ml-system-design/foundations/feature-engineering/">feature engineering</a> — the training pipeline must compute it as of the impression timestamp, not as of the batch run.</p>
+<h2 id="evaluation">Evaluation<a class="heading-anchor" href="#evaluation" aria-label="Link to this section">#</a></h2>
+<h3 id="offline">Offline<a class="heading-anchor" href="#offline" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Metric</th>
+      <th>Role</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>PR AUC on registration</strong></td>
+      <td>Primary. Heavily imbalanced, so not ROC AUC</td>
+    </tr>
+    <tr>
+      <td><strong>NDCG@20</strong> with graded relevance (register &gt; save &gt; click)</td>
+      <td>Primary ranking metric</td>
+    </tr>
+    <tr>
+      <td>Per-head AUC (click, save, register)</td>
+      <td>Diagnoses which task regressed</td>
+    </tr>
+    <tr>
+      <td><strong>Segmented: dense vs sparse geographies</strong></td>
+      <td>Rural users have 20 candidates, urban users 2,000. Aggregate hides the sparse case badly</td>
+    </tr>
+    <tr>
+      <td>Segmented: new users, new organisers, by category</td>
+      <td>The cold-start cases</td>
+    </tr>
+    <tr>
+      <td>Calibration</td>
+      <td>Needed if the score feeds any business decision</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Geographic segmentation is the one most often missed.</strong> A model that performs well on average performs well for users in dense cities, who dominate the data. A user in a small town has a handful of eligible events and a completely different experience, and that is exactly the population most likely to churn.</p>
+<h3 id="online">Online<a class="heading-anchor" href="#online" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Metric</th>
+      <th>Role</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Registration rate per session</strong></td>
+      <td>Primary</td>
+    </tr>
+    <tr>
+      <td>Registrations per user per month</td>
+      <td>Primary</td>
+    </tr>
+    <tr>
+      <td><strong>Attendance rate among registrations</strong></td>
+      <td>Primary — a registration nobody attends is a failed recommendation</td>
+    </tr>
+    <tr>
+      <td>Saves and calendar adds</td>
+      <td>Secondary</td>
+    </tr>
+    <tr>
+      <td>Category and organiser diversity of recommendations</td>
+      <td>Guardrail</td>
+    </tr>
+    <tr>
+      <td>Share of recommendations that are sold out or expired</td>
+      <td>Guardrail — a visible quality failure</td>
+    </tr>
+    <tr>
+      <td>Coverage: share of live events receiving impressions</td>
+      <td>Guardrail for the organiser side</td>
+    </tr>
+    <tr>
+      <td>p99 latency</td>
+      <td>Guardrail</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Attendance rate deserves to be a primary metric.</strong> It is the only signal that distinguishes a good recommendation from a persuasive one, it arrives after the event with a long delay, and ignoring it lets the system optimise for impulse registrations that nobody honours.</p>
+<h2 id="failure-handling">Failure handling<a class="heading-anchor" href="#failure-handling" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Failure</th>
+      <th>Behaviour</th>
+      <th>Response</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Geospatial index unavailable</td>
+      <td>No candidate set</td>
+      <td>Fall back to the user&rsquo;s home city from their profile and a cached popular-events list. <strong>The location filter is load-bearing</strong> — recommending another continent&rsquo;s events is worse than a stale list</td>
+    </tr>
+    <tr>
+      <td>Ranking model unavailable</td>
+      <td>No ordering</td>
+      <td>Fall back to a heuristic: nearby, soon, popular in category. Noticeably worse, entirely usable</td>
+    </tr>
+    <tr>
+      <td>Ticket-availability counter stale</td>
+      <td>Sold-out events recommended</td>
+      <td>Filter on read against the authoritative store for the final slate only — 20 lookups, not 500</td>
+    </tr>
+    <tr>
+      <td>Social graph unavailable</td>
+      <td>Lose the &ldquo;friends attending&rdquo; feature</td>
+      <td>A null the model tolerates; quality drops for social categories</td>
+    </tr>
+    <tr>
+      <td>User location unknown</td>
+      <td>Cannot filter</td>
+      <td>Ask, or fall back to the profile&rsquo;s home city; never guess from IP alone for the hard filter</td>
+    </tr>
+    <tr>
+      <td>Event dates in local time vs UTC confusion</td>
+      <td>Events shown after they have started</td>
+      <td>Store event times with an explicit timezone and compare in the event&rsquo;s local time, always</td>
+    </tr>
+    <tr>
+      <td>New organiser with no reputation</td>
+      <td>Under-ranked</td>
+      <td>Priors by category and an exploration quota</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--warning" role="note">
+  <p class="callout__title"><span class="callout__label">Warning</span><span class="callout__heading">Expired and sold-out events are the most visible failure mode</span></p>
+  <div class="callout__body"><p>They make the product look broken in a way that a merely mediocre ranking does not. Both are cheap to prevent: filter the final slate against the authoritative availability and date store before responding, which is 20 lookups rather than 500, and is worth the latency.</p></div>
+</aside><h2 id="trade-offs">Trade-offs<a class="heading-anchor" href="#trade-offs" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Single-stage ranking</strong> is simpler, has no retrieval recall ceiling and scores every eligible event with the good model. It only works because the hard filters reduce the catalogue by three orders of magnitude, and it would not survive a catalogue of 500,000 eligible items per user.</li>
+<li><strong>Multi-task learning on weak signals</strong> is what makes a 1%-conversion label trainable, and it means the registration head is partly shaped by what drives clicks, which is not the same thing.</li>
+<li><strong>Content and context features over collaborative filtering</strong> is forced by perishability, and it caps the achievable personalisation: there is no &ldquo;people who liked this also liked&rdquo; signal for an event with 40 registrations.</li>
+<li><strong>Request-time computation of time features</strong> removes staleness and requires point-in-time correct training joins, which is more pipeline work than a batch feature.</li>
+<li><strong>Attendance as a primary metric</strong> measures the right thing and arrives weeks late, so the fast iteration loop has to run on registration rate with attendance as a slower check.</li>
+<li><strong>Filtering the final slate against authoritative availability</strong> costs latency on every request to prevent an embarrassing failure. Worth it.</li>
+</ul>
+<h2 id="interview-follow-up-questions">Interview follow-up questions<a class="heading-anchor" href="#interview-follow-up-questions" aria-label="Link to this section">#</a></h2>
+<p><strong>&ldquo;How is this different from recommending videos?&rdquo;</strong> Three ways: items are perishable, so there is no evergreen catalogue; items are local, so location is a hard filter; and essentially every item is cold, so collaborative filtering is structurally unavailable for the items that matter. The design consequence is content-and-context features and, because of the filters, no retrieval stage.</p>
+<p><strong>&ldquo;Why no ANN retrieval?&rdquo;</strong> Because after filtering by travel radius, date window, category and policy, about 500 events are eligible — few enough to score with the full model. Adding a retrieval stage would introduce a recall ceiling and an embedding index to operate, for no benefit.</p>
+<p><strong>&ldquo;Your conversion rate is 1%. How do you train?&rdquo;</strong> Multi-task from a shared trunk: predict click, save and register together, so the abundant weak labels shape the representation that the rare strong label depends on. Training on registrations alone leaves too few positives per segment.</p>
+<p><strong>&ldquo;Is distance a good feature as a raw number?&rdquo;</strong> No — willingness to travel is step-like and category-dependent. People cross a city for a concert, not for a weekly meetup. Bucket the distance and cross it with category, and prefer travel time over kilometres where it is available.</p>
+<p><strong>&ldquo;Days until the event — what shape is that relationship?&rdquo;</strong> Non-monotonic, with a category-specific peak. Too far out and users defer, too close and they have plans. Conferences peak months ahead, comedy nights days ahead, which is why the feature needs an explicit interaction with category.</p>
+<p><strong>&ldquo;Why compute days-until-event in the request rather than in a batch job?&rdquo;</strong> Because a batch value is up to a day stale, and the relationship peaks sharply, so a day of error is material. It also means the training join must value it as of the impression timestamp rather than the batch run, or training and serving disagree.</p>
+<p><strong>&ldquo;Your aggregate metrics look good. What would you check before believing them?&rdquo;</strong> Geographic segmentation. Dense-city users dominate the data, so an average hides the experience of a user with 20 eligible events rather than 2,000 — the population most likely to churn, and the one the model is worst for.</p>
+<p><strong>&ldquo;A user registers and does not attend. Is that a success?&rdquo;</strong> No. Attendance rate among registrations is a primary metric, because it is the only signal distinguishing a good recommendation from a persuasive one. It arrives weeks late, so registration rate drives iteration and attendance acts as a slower correction.</p>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>Name the three properties of the catalogue that change the design.</strong> Perishability (events expire, so there is no evergreen tail), locality (distance is a hard filter), and universal cold start (items are consumed before they accumulate history, so collaborative signal is unavailable where it matters).</p>
+<p><strong>Why is there no retrieval stage?</strong> Because the domain&rsquo;s own hard filters — travel radius, date window, category, policy — cut 1 million live events to roughly 500 eligible ones, which the full ranking model can score directly. No ANN index, no retrieval recall ceiling.</p>
+<p><strong>What makes a 1% conversion rate trainable?</strong> Multi-task learning: a shared trunk with heads for click, save and register, so abundant weak labels regularise the representation the rare registration label depends on.</p>
+<p><strong>Why bucket distance and cross it with category?</strong> Because willingness to travel is step-like rather than linear and differs sharply by category. A raw kilometre value forces the model to learn a smooth relationship that does not exist.</p>
+<p><strong>Which evaluation segmentation matters most here, and why?</strong> Geography. Dense-city users dominate the training data and the aggregate metric, so a model can look good while failing users who have a handful of eligible events — the group most likely to leave.</p>
+<p><strong>What are the two most visible failure modes, and how are they prevented?</strong> Recommending expired or sold-out events. Both are prevented by filtering the final slate against the authoritative date and availability store before responding — 20 lookups rather than 500, and worth the latency.</p>
+<h2 id="summary">Summary<a class="heading-anchor" href="#summary" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Events are <strong>perishable, local and almost always cold</strong>, which inverts the usual recommender design.</li>
+<li><strong>Collaborative filtering is structurally unavailable</strong> for the items that matter; content and context features carry the system.</li>
+<li>The domain&rsquo;s hard filters leave ~500 eligible events, so this is a <strong>single-stage ranker with no ANN retrieval</strong> — simpler, and with no retrieval recall ceiling.</li>
+<li><strong>Location is a filter first, a feature second.</strong> Bucket distance, cross it with category, prefer travel time.</li>
+<li><strong>Days-until-event is non-monotonic</strong> with a category-specific peak, and must be computed at request time, not in a batch job.</li>
+<li>A 1% conversion rate is made trainable by <strong>multi-task learning</strong> over click, save and register.</li>
+<li><strong>Friends attending</strong> is very strong and carries a consent constraint.</li>
+<li>Evaluate <strong>PR AUC and NDCG, segmented by geography</strong> — the aggregate is dominated by dense cities.</li>
+<li><strong>Attendance rate is a primary metric</strong>, because it separates a good recommendation from a persuasive one.</li>
+<li>Filter the final slate against authoritative availability: <strong>sold-out and expired events are the most visible failure.</strong></li>
+</ul>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/ml-system-design/case-studies/similar-listings/">Designing Similar Listings</a> — another cold-start-dominated, location-bound catalogue</li>
+<li><a href="/ml-system-design/case-studies/video-recommendation/">Designing a Video Recommendation System</a> — the contrast case</li>
+<li><a href="/ml-system-design/foundations/retrieval-and-ranking/">Retrieval and Ranking</a></li>
+<li><a href="/ml-system-design/foundations/data-and-labels/">Data and Labels</a></li>
+<li><a href="https://samirsahoo.github.io/system-design/case-studies/proximity-service/" rel="noopener">Designing a Proximity Service</a> — the geospatial index underneath the filter</li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Ali Aminian and Alex Xu. <em>Machine Learning System Design Interview</em>. 2023, chapter on event recommendation.</li>
+<li>Eventbrite Engineering. Published work on event recommendation, cold start and location-aware ranking.</li>
+<li>Jiaqi Ma et al. <em>Modeling Task Relationships in Multi-task Learning with Multi-gate Mixture-of-Experts</em> (KDD 2018).</li>
+<li>Paolo Cremonesi, Yehuda Koren and Roberto Turrin. <em>Performance of Recommender Algorithms on Top-N Recommendation Tasks</em> (RecSys 2010) — why content features matter when collaborative signal is thin.</li>
+<li>Heng-Tze Cheng et al. <em>Wide &amp; Deep Learning for Recommender Systems</em> (DLRS 2016) — explicit crosses for interactions like distance × category.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/case-studies/similar-listings/">
+        <span class="card__eyebrow">Case Studies</span>
+        <span class="card__title">Similar listings</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/case-studies/video-recommendation/">
+        <span class="card__eyebrow">Case Studies</span>
+        <span class="card__title">Video recommendation</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/foundations/data-and-labels/">
+        <span class="card__eyebrow">Foundations</span>
+        <span class="card__title">Data and labels</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/case-studies/personalized-news-feed/">
+        <span class="card__eyebrow">Case Studies</span>
+        <span class="card__title">Personalized news feed</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/foundations/retrieval-and-ranking/">
+        <span class="card__eyebrow">Foundations</span>
+        <span class="card__title">Retrieval and ranking</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/ml-system-design/case-studies/ad-click-prediction/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Ad click prediction</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/ml-system-design/case-studies/similar-listings/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Similar listings</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#clarify-the-problem">Clarify the problem</a></li>
+    <li><a href="#frame-as-an-ml-problem">Frame as an ML problem</a></li>
+    <li><a href="#features">Features</a>
+      <ul>
+        <li><a href="#location">Location</a></li>
+        <li><a href="#time">Time</a></li>
+        <li><a href="#user-event-and-interaction">User, event and interaction</a></li>
+      </ul>
+    </li>
+    <li><a href="#the-small-catalogue-consequence">The small-catalogue consequence</a></li>
+    <li><a href="#batch-aware-features-and-the-recency-problem">Batch-aware features and the recency problem</a></li>
+    <li><a href="#evaluation">Evaluation</a>
+      <ul>
+        <li><a href="#offline">Offline</a></li>
+        <li><a href="#online">Online</a></li>
+      </ul>
+    </li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">Machine Learning System Design Knowledge Hub</p>
+      <p>Frame the problem. Build the pipeline. Measure what matters.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/ml-system-design/about/">About &amp; conventions</a></li><li><a href="/ml-system-design/tags/">All tags</a></li>
+      <li><a href="/ml-system-design/index.xml">RSS feed</a></li>
+      <li><a href="/ml-system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/ml-system-design/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+<script src="/ml-system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/ml-system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

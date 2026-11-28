@@ -1,0 +1,563 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Offline and Online Evaluation · Machine Learning System Design Knowledge Hub</title>
+<meta name="description" content="Choosing and trusting a metric: why ROC AUC misleads on imbalanced data, what NDCG and Recall@k actually measure, calibration and when it matters, why offline wins do not predict online wins, A/B test design with guardrails, and interleaving as a cheaper alternative.">
+<link rel="canonical" href="https://samirsahoo.github.io/ml-system-design/foundations/evaluation/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="Machine Learning System Design Knowledge Hub">
+<meta property="og:title" content="Offline and Online Evaluation">
+<meta property="og:description" content="Choosing and trusting a metric: why ROC AUC misleads on imbalanced data, what NDCG and Recall@k actually measure, calibration and when it matters, why offline wins do not predict online wins, A/B test design with guardrails, and interleaving as a cheaper alternative.">
+<meta property="og:url" content="https://samirsahoo.github.io/ml-system-design/foundations/evaluation/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Offline and Online Evaluation">
+<meta name="twitter:description" content="Choosing and trusting a metric: why ROC AUC misleads on imbalanced data, what NDCG and Recall@k actually measure, calibration and when it matters, why offline wins do not predict online wins, A/B test design with guardrails, and interleaving as a cheaper alternative.">
+<meta name="keywords" content="ml-system-design, evaluation, metrics, ab-testing, calibration">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"Choosing and trusting a metric: why ROC AUC misleads on imbalanced data, what NDCG and Recall@k actually measure, calibration and when it matters, why offline wins do not predict online wins, A/B test design with guardrails, and interleaving as a cheaper alternative.","headline":"Offline and Online Evaluation","inLanguage":"en","isAccessibleForFree":true,"keywords":"ml-system-design, evaluation, metrics, ab-testing, calibration","proficiencyLevel":"Intermediate","publisher":{"@type":"Organization","name":"Machine Learning System Design Knowledge Hub"},"url":"https://samirsahoo.github.io/ml-system-design/foundations/evaluation/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/ml-system-design/","name":"Machine Learning System Design Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/ml-system-design/foundations/","name":"Foundations","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/ml-system-design/foundations/evaluation/","name":"Evaluation","position":3}]}
+</script>
+
+<link rel="icon" href="/ml-system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/ml-system-design/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-foundations">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/ml-system-design/" aria-label="Machine Learning System Design Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/ml-system-design/search/" method="get" data-index="/ml-system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/ml-system-design/learning-paths/">Learning paths</a>
+      <a href="">Glossary</a>
+      <a href="/ml-system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <a class="nav-tree__leaf" href="/ml-system-design/learning-paths/">Learning Paths</a>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/ml-system-design/foundations/">Foundations</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/data-and-labels/">Data and labels</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/feature-engineering/">Feature engineering</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/evaluation/" aria-current="page">Evaluation</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/retrieval-and-ranking/">Retrieval and ranking</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/monitoring-and-drift/">Monitoring and drift</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/ml-system-design/case-studies/">Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/visual-search/">Visual search</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/street-view-blurring/">Street View blurring</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/video-search/">Video search</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/harmful-content-detection/">Harmful content detection</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/video-recommendation/">Video recommendation</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/ad-click-prediction/">Ad click prediction</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/event-recommendation/">Event recommendation</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/similar-listings/">Similar listings</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/personalized-news-feed/">Personalized news feed</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/people-you-may-know/">People you may know</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/ml-system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/ml-system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/ml-system-design/">Home</a></li>
+    <li><a href="/ml-system-design/foundations/">Foundations</a></li>
+    <li><span aria-current="page">Evaluation</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Offline and Online Evaluation</h1><p class="article__lede" itemprop="description">Choosing and trusting a metric: why ROC AUC misleads on imbalanced data, what NDCG and Recall@k actually measure, calibration and when it matters, why offline wins do not predict online wins, A/B test design with guardrails, and interleaving as a cheaper alternative.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--intermediate">Intermediate</span></li>
+  <li>9 min read</li>
+  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/ml-system-design/tags/ml-system-design/">#Ml-System-Design</a><a class="tag" href="/ml-system-design/tags/evaluation/">#Evaluation</a><a class="tag" href="/ml-system-design/tags/metrics/">#Metrics</a><a class="tag" href="/ml-system-design/tags/ab-testing/">#Ab-Testing</a><a class="tag" href="/ml-system-design/tags/calibration/">#Calibration</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/ml-system-design/introduction/">Introduction</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#two-questions-two-kinds-of-evidence">Two questions, two kinds of evidence</a></li>
+    <li><a href="#offline-metrics-by-task">Offline metrics, by task</a>
+      <ul>
+        <li><a href="#classification">Classification</a></li>
+        <li><a href="#ranking">Ranking</a></li>
+        <li><a href="#calibration">Calibration</a></li>
+      </ul>
+    </li>
+    <li><a href="#why-offline-wins-do-not-transfer">Why offline wins do not transfer</a></li>
+    <li><a href="#online-evaluation">Online evaluation</a>
+      <ul>
+        <li><a href="#ab-test-design">A/B test design</a></li>
+        <li><a href="#interleaving-a-cheaper-alternative-for-ranking">Interleaving: a cheaper alternative for ranking</a></li>
+        <li><a href="#shadow-and-canary-deployment">Shadow and canary deployment</a></li>
+      </ul>
+    </li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="two-questions-two-kinds-of-evidence">Two questions, two kinds of evidence<a class="heading-anchor" href="#two-questions-two-kinds-of-evidence" aria-label="Link to this section">#</a></h2>
+<p>Offline evaluation answers <em>&ldquo;is this model better at the task I defined?&rdquo;</em> Online evaluation answers <em>&ldquo;does this system make the product better?&rdquo;</em> They are different questions, they disagree regularly, and only the second one decides a launch.</p>
+<p>The discipline is to use offline metrics to <strong>filter</strong> candidates cheaply and online tests to <strong>decide</strong>, while knowing exactly why the two can diverge.</p>
+<h2 id="offline-metrics-by-task">Offline metrics, by task<a class="heading-anchor" href="#offline-metrics-by-task" aria-label="Link to this section">#</a></h2>
+<h3 id="classification">Classification<a class="heading-anchor" href="#classification" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Metric</th>
+      <th>Measures</th>
+      <th>Use when</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Accuracy</td>
+      <td>Share correct</td>
+      <td>Classes are roughly balanced. <strong>Almost never for real systems</strong></td>
+    </tr>
+    <tr>
+      <td>Precision</td>
+      <td>Of those flagged, how many were right</td>
+      <td>False positives are costly</td>
+    </tr>
+    <tr>
+      <td>Recall</td>
+      <td>Of those that mattered, how many were caught</td>
+      <td>False negatives are costly</td>
+    </tr>
+    <tr>
+      <td>F1</td>
+      <td>Harmonic mean of the two</td>
+      <td>A single number is needed and the costs are symmetric</td>
+    </tr>
+    <tr>
+      <td><strong>ROC AUC</strong></td>
+      <td>Ranking quality across all thresholds</td>
+      <td>Balanced classes</td>
+    </tr>
+    <tr>
+      <td><strong>PR AUC</strong></td>
+      <td>Precision/recall trade-off across thresholds</td>
+      <td><strong>Imbalanced classes</strong></td>
+    </tr>
+    <tr>
+      <td>Log loss</td>
+      <td>Penalises confident mistakes</td>
+      <td>Probabilities are consumed downstream</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Why ROC AUC misleads on imbalanced data.</strong> The false-positive rate has the negative count in its denominator. With 1 million negatives and 1,000 positives, 10,000 false positives is a 1% FPR — which looks excellent on an ROC curve — while precision is 1,000 / 11,000 ≈ 9%, which is terrible. The precision/recall curve shows this immediately; the ROC curve hides it.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">positives                1 000
+</span></span><span class="line"><span class="cl">negatives            1 000 000
+</span></span><span class="line"><span class="cl">true positives             900   (90% recall)
+</span></span><span class="line"><span class="cl">false positives         10 000
+</span></span><span class="line"><span class="cl">ROC view:   FPR = 10 000 / 1 000 000 = 1%     -&gt; looks great
+</span></span><span class="line"><span class="cl">PR view:    precision = 900 / 10 900 = 8.3%   -&gt; 11 false alarms per catch
+</span></span></code></pre></div><p><strong>Pick an operating point and state it.</strong> A model is not deployed at &ldquo;0.87 AUC&rdquo;; it is deployed at a threshold. &ldquo;We operate at 92% recall and 40% precision because a missed violation costs more than a human review&rdquo; is a complete answer. A threshold left unstated is a decision left unmade.</p>
+<h3 id="ranking">Ranking<a class="heading-anchor" href="#ranking" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Metric</th>
+      <th>Measures</th>
+      <th>Note</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Recall@k</strong></td>
+      <td>Share of relevant items appearing in the top <em>k</em></td>
+      <td><strong>The retrieval metric.</strong> Position within <em>k</em> does not matter</td>
+    </tr>
+    <tr>
+      <td>Precision@k</td>
+      <td>Share of the top <em>k</em> that are relevant</td>
+      <td>Penalises padding the list</td>
+    </tr>
+    <tr>
+      <td>MRR</td>
+      <td>1 / rank of the first relevant result</td>
+      <td>Right when there is one correct answer — a lookup, a navigational query</td>
+    </tr>
+    <tr>
+      <td>MAP</td>
+      <td>Mean average precision over the ranking</td>
+      <td>Several relevant items, binary relevance</td>
+    </tr>
+    <tr>
+      <td><strong>NDCG@k</strong></td>
+      <td>Gain from relevant items, discounted by position, normalised by the ideal ordering</td>
+      <td><strong>The ranking metric.</strong> Handles graded relevance</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>NDCG is worth being able to explain in one breath: each item contributes a gain based on its relevance, divided by a logarithmic discount for its position, summed, then divided by the best possible value for that query. The logarithmic discount is what encodes &ldquo;position 1 matters far more than position 10&rdquo;, and the normalisation is what makes queries with different numbers of relevant items comparable.</p>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">Retrieval and ranking need different metrics</span></p>
+  <div class="callout__body"><p>Retrieval is measured with <strong>Recall@k</strong> — an item it misses can never be shown, and where within the candidate set it lands is irrelevant because ranking will reorder them. Ranking is measured with <strong>NDCG</strong> — the ordering is the output. Using NDCG to evaluate retrieval optimises the wrong property, and using Recall@k to evaluate ranking ignores the only thing ranking does.</p></div>
+</aside><h3 id="calibration">Calibration<a class="heading-anchor" href="#calibration" aria-label="Link to this section">#</a></h3>
+<p>A model is <strong>calibrated</strong> when a predicted probability of 0.3 means the event happens 30% of the time. Ranking does not need it; several things do:</p>
+<ul>
+<li><strong>Ad bidding.</strong> A bid is <code>P(click) × value</code>, so the probability must be a real probability, not just correctly ordered.</li>
+<li><strong>Thresholded decisions</strong> with a business meaning, such as &ldquo;auto-remove above 0.95&rdquo;.</li>
+<li><strong>Combining model outputs</strong>, where miscalibrated components combine wrongly.</li>
+</ul>
+<p>Measured with a reliability diagram — predicted probability bucketed against observed frequency — or Expected Calibration Error. Fixed after training with <strong>Platt scaling</strong> (a logistic regression on the logits) or <strong>isotonic regression</strong> (non-parametric, needs more data). Class weighting and resampling both destroy calibration, so any imbalance handling must be followed by recalibration if probabilities are consumed.</p>
+<h2 id="why-offline-wins-do-not-transfer">Why offline wins do not transfer<a class="heading-anchor" href="#why-offline-wins-do-not-transfer" aria-label="Link to this section">#</a></h2>
+<p>A model with better offline metrics often performs worse online. The reasons are structural.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Cause</th>
+      <th>Mechanism</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Policy mismatch</strong></td>
+      <td>Offline data was collected under the <em>old</em> model, so it contains no evidence of how users respond to the new one</td>
+    </tr>
+    <tr>
+      <td><strong>Slate effects</strong></td>
+      <td>Offline metrics score items independently; users see a list, where diversity, redundancy and ordering interact</td>
+    </tr>
+    <tr>
+      <td><strong>Latency</strong></td>
+      <td>A better model that costs 80 ms can lose on engagement. Offline evaluation has no latency axis</td>
+    </tr>
+    <tr>
+      <td><strong>Novelty and primacy</strong></td>
+      <td>Any visible change produces a temporary lift that decays over days</td>
+    </tr>
+    <tr>
+      <td><strong>Metric proxy gap</strong></td>
+      <td>The offline metric measures the ML objective, which is a proxy for the business objective</td>
+    </tr>
+    <tr>
+      <td><strong>Label delay</strong></td>
+      <td>Conversions arriving over days make recent offline labels incomplete</td>
+    </tr>
+    <tr>
+      <td><strong>Position bias in the labels</strong></td>
+      <td>Training and evaluating on biased clicks rewards reproducing the old model&rsquo;s biases</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The honest framing: offline evaluation is a <strong>filter with high specificity and low sensitivity</strong>. A model that loses offline is almost certainly not worth testing; a model that wins offline is a candidate, not a decision.</p>
+<h2 id="online-evaluation">Online evaluation<a class="heading-anchor" href="#online-evaluation" aria-label="Link to this section">#</a></h2>
+<h3 id="ab-test-design">A/B test design<a class="heading-anchor" href="#ab-test-design" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Element</th>
+      <th>Decision</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Unit of randomisation</td>
+      <td><strong>User</strong>, not request — otherwise one user sees both variants and the experience is incoherent</td>
+    </tr>
+    <tr>
+      <td>Primary metric</td>
+      <td>One, chosen in advance</td>
+    </tr>
+    <tr>
+      <td>Guardrails</td>
+      <td>Retention, session length, latency, revenue, report rate, catalogue coverage</td>
+    </tr>
+    <tr>
+      <td>Duration</td>
+      <td>At least one full weekly cycle, and long enough for the novelty effect to decay</td>
+    </tr>
+    <tr>
+      <td>Sample size</td>
+      <td>From a power calculation on the primary metric&rsquo;s baseline and variance</td>
+    </tr>
+    <tr>
+      <td>Decision rule</td>
+      <td>Fixed in advance, or a sequential test designed for continuous monitoring</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Guardrails are what make the test trustworthy.</strong> A recommendation change that lifts clicks 3% and drops 28-day retention 1% is a loss, and only a guardrail catches it. The guardrail set should include at least one long-horizon metric, one latency metric and one quality or safety metric.</p>
+<aside class="callout callout--mistake" role="note">
+  <p class="callout__title"><span class="callout__label">Common mistake</span><span class="callout__heading">Peeking without a sequential test</span></p>
+  <div class="callout__body"><p>Checking the result daily and stopping when it turns significant inflates the false-positive rate dramatically — with enough looks, almost any A/A test &ldquo;wins&rdquo;. Either fix the duration in advance, or use a method built for continuous monitoring (sequential testing, or always-valid confidence intervals).</p></div>
+</aside><h3 id="interleaving-a-cheaper-alternative-for-ranking">Interleaving: a cheaper alternative for ranking<a class="heading-anchor" href="#interleaving-a-cheaper-alternative-for-ranking" aria-label="Link to this section">#</a></h3>
+<p>For ranking changes specifically, <strong>interleaving</strong> is far more sensitive than an A/B test. Instead of splitting users, it merges the two rankings into one list and attributes each click to whichever ranker contributed that item.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      <th>A/B test</th>
+      <th>Interleaving</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Unit</td>
+      <td>User</td>
+      <td>Within-user comparison</td>
+    </tr>
+    <tr>
+      <td>Sensitivity</td>
+      <td>Baseline</td>
+      <td>Roughly <strong>10–100× more sensitive</strong></td>
+    </tr>
+    <tr>
+      <td>Traffic needed</td>
+      <td>Large</td>
+      <td>Much smaller</td>
+    </tr>
+    <tr>
+      <td>Duration</td>
+      <td>Weeks</td>
+      <td>Days</td>
+    </tr>
+    <tr>
+      <td>Measures</td>
+      <td>Any metric, including long-horizon</td>
+      <td>Ranker preference only</td>
+    </tr>
+    <tr>
+      <td>Catches retention effects</td>
+      <td>Yes</td>
+      <td><strong>No</strong></td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The production pattern is to use interleaving to screen many ranking candidates quickly, then A/B test the winner to confirm it on the real business metrics. Interleaving cannot replace the A/B test, because it says which ranker users prefer click-by-click and nothing about whether they come back.</p>
+<h3 id="shadow-and-canary-deployment">Shadow and canary deployment<a class="heading-anchor" href="#shadow-and-canary-deployment" aria-label="Link to this section">#</a></h3>
+<p>Before an A/B test there are two cheaper safety checks:</p>
+<ul>
+<li><strong>Shadow mode.</strong> The new model receives real traffic and its predictions are logged but not shown. Validates latency, feature availability and the prediction distribution against the live model with zero user risk. This is where feature-pipeline bugs are caught.</li>
+<li><strong>Canary.</strong> A small share of real traffic, watched for errors and latency rather than for quality. Catches operational problems before they reach 50% of users.</li>
+</ul>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>Why does ROC AUC mislead on an imbalanced problem?</strong> Because the false-positive rate divides by a huge negative count, so tens of thousands of false positives still look like a 1% FPR. With 1,000 positives and 1 million negatives, 90% recall at 10,000 false positives is 8% precision — excellent on an ROC curve, unusable in production. PR AUC shows it.</p>
+<p><strong>Which metric for retrieval, which for ranking, and why?</strong> Recall@k for retrieval, because an item it misses can never be shown and its position inside the candidate set is irrelevant. NDCG for ranking, because ordering is the output and NDCG discounts by position and handles graded relevance.</p>
+<p><strong>When does calibration matter, and what breaks it?</strong> When the probability is consumed numerically — ad bids, thresholded auto-actions, combining models. Class weighting and resampling both break it, so recalibrate afterwards with Platt scaling or isotonic regression.</p>
+<p><strong>Give three structural reasons a better offline model loses online.</strong> Offline data was collected under the old policy so it cannot show responses to the new one; offline metrics score items in isolation while users see a slate; and a slower model loses engagement regardless of its quality, with no latency axis in offline evaluation.</p>
+<p><strong>Why randomise an A/B test by user rather than by request?</strong> Because per-request assignment shows one user both variants, producing an incoherent experience and contaminating any per-user metric such as session length or retention.</p>
+<p><strong>When is interleaving the right tool, and what can it not tell you?</strong> For screening ranking changes — it is 10–100× more sensitive and needs days rather than weeks. It cannot measure retention or any long-horizon or non-ranking metric, so the winner still needs an A/B test.</p>
+<p><strong>What does shadow mode catch that an A/B test would catch later and more expensively?</strong> Feature-pipeline problems: missing features, skew against training, unexpected prediction distributions, and latency regressions — all visible from logged predictions with no user exposure.</p>
+<h2 id="summary">Summary<a class="heading-anchor" href="#summary" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Offline metrics <strong>filter</strong>; online tests <strong>decide</strong>.</li>
+<li>Use <strong>PR AUC</strong> on imbalanced problems, never accuracy, and always state the operating point you deploy at.</li>
+<li><strong>Recall@k</strong> for retrieval, <strong>NDCG</strong> for ranking. They measure different things and are not interchangeable.</li>
+<li><strong>Calibration</strong> matters whenever the probability is used as a number; resampling and class weighting destroy it.</li>
+<li>Offline and online disagree for structural reasons: policy mismatch, slate effects, latency, novelty and the proxy gap.</li>
+<li>A/B tests randomise <strong>by user</strong>, have one primary metric, a guardrail set including a long-horizon and a latency metric, and a decision rule fixed in advance.</li>
+<li><strong>Interleaving</strong> screens ranking changes 10–100× more sensitively and cannot measure retention.</li>
+<li><strong>Shadow mode</strong> catches feature and latency problems before any user sees the model.</li>
+</ul>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/ml-system-design/introduction/">Introduction to Machine Learning System Design</a></li>
+<li><a href="/ml-system-design/foundations/data-and-labels/">Data and Labels</a></li>
+<li><a href="/ml-system-design/foundations/monitoring-and-drift/">Monitoring and Drift</a></li>
+<li><a href="/ml-system-design/foundations/retrieval-and-ranking/">Retrieval and Ranking</a></li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Ali Aminian and Alex Xu. <em>Machine Learning System Design Interview</em>. 2023.</li>
+<li>Ron Kohavi, Diane Tang and Ya Xu. <em>Trustworthy Online Controlled Experiments</em>. Cambridge, 2020 — the reference on A/B testing, guardrails and peeking.</li>
+<li>Filip Radlinski and Nick Craswell. <em>Optimized Interleaving for Online Retrieval Evaluation</em> (WSDM 2013).</li>
+<li>Olivier Chapelle et al. <em>Large-scale Validation and Analysis of Interleaved Search Evaluation</em> (TOIS 2012) — the sensitivity comparison.</li>
+<li>Alexandru Niculescu-Mizil and Rich Caruana. <em>Predicting Good Probabilities with Supervised Learning</em> (ICML 2005) — Platt scaling and isotonic regression.</li>
+<li>Kalervo Järvelin and Jaana Kekäläinen. <em>Cumulated Gain-based Evaluation of IR Techniques</em> (TOIS 2002) — the definition of NDCG.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/foundations/data-and-labels/">
+        <span class="card__eyebrow">Foundations</span>
+        <span class="card__title">Data and labels</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/foundations/monitoring-and-drift/">
+        <span class="card__eyebrow">Foundations</span>
+        <span class="card__title">Monitoring and drift</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/case-studies/ad-click-prediction/">
+        <span class="card__eyebrow">Case Studies</span>
+        <span class="card__title">Ad click prediction</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/introduction/">
+        <span class="card__eyebrow">Machine Learning System Design Knowledge Hub</span>
+        <span class="card__title">Introduction</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/case-studies/people-you-may-know/">
+        <span class="card__eyebrow">Case Studies</span>
+        <span class="card__title">People you may know</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/ml-system-design/foundations/feature-engineering/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Feature engineering</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/ml-system-design/foundations/retrieval-and-ranking/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Retrieval and ranking</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#two-questions-two-kinds-of-evidence">Two questions, two kinds of evidence</a></li>
+    <li><a href="#offline-metrics-by-task">Offline metrics, by task</a>
+      <ul>
+        <li><a href="#classification">Classification</a></li>
+        <li><a href="#ranking">Ranking</a></li>
+        <li><a href="#calibration">Calibration</a></li>
+      </ul>
+    </li>
+    <li><a href="#why-offline-wins-do-not-transfer">Why offline wins do not transfer</a></li>
+    <li><a href="#online-evaluation">Online evaluation</a>
+      <ul>
+        <li><a href="#ab-test-design">A/B test design</a></li>
+        <li><a href="#interleaving-a-cheaper-alternative-for-ranking">Interleaving: a cheaper alternative for ranking</a></li>
+        <li><a href="#shadow-and-canary-deployment">Shadow and canary deployment</a></li>
+      </ul>
+    </li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">Machine Learning System Design Knowledge Hub</p>
+      <p>Frame the problem. Build the pipeline. Measure what matters.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/ml-system-design/about/">About &amp; conventions</a></li><li><a href="/ml-system-design/tags/">All tags</a></li>
+      <li><a href="/ml-system-design/index.xml">RSS feed</a></li>
+      <li><a href="/ml-system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/ml-system-design/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

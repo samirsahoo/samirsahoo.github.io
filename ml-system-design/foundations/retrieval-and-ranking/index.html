@@ -1,0 +1,620 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Retrieval and Ranking · Machine Learning System Design Knowledge Hub</title>
+<meta name="description" content="The two-stage funnel every large ML system uses: two-tower retrieval and why the towers must stay separate, approximate nearest neighbour indexes and their recall trade-off, multiple retrieval sources, ranking models and multi-objective scoring, re-ranking for diversity, and cold start.">
+<link rel="canonical" href="https://samirsahoo.github.io/ml-system-design/foundations/retrieval-and-ranking/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="Machine Learning System Design Knowledge Hub">
+<meta property="og:title" content="Retrieval and Ranking">
+<meta property="og:description" content="The two-stage funnel every large ML system uses: two-tower retrieval and why the towers must stay separate, approximate nearest neighbour indexes and their recall trade-off, multiple retrieval sources, ranking models and multi-objective scoring, re-ranking for diversity, and cold start.">
+<meta property="og:url" content="https://samirsahoo.github.io/ml-system-design/foundations/retrieval-and-ranking/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Retrieval and Ranking">
+<meta name="twitter:description" content="The two-stage funnel every large ML system uses: two-tower retrieval and why the towers must stay separate, approximate nearest neighbour indexes and their recall trade-off, multiple retrieval sources, ranking models and multi-objective scoring, re-ranking for diversity, and cold start.">
+<meta name="keywords" content="ml-system-design, retrieval, ranking, embeddings, ann, recommendation">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"The two-stage funnel every large ML system uses: two-tower retrieval and why the towers must stay separate, approximate nearest neighbour indexes and their recall trade-off, multiple retrieval sources, ranking models and multi-objective scoring, re-ranking for diversity, and cold start.","headline":"Retrieval and Ranking","inLanguage":"en","isAccessibleForFree":true,"keywords":"ml-system-design, retrieval, ranking, embeddings, ann, recommendation","proficiencyLevel":"Advanced","publisher":{"@type":"Organization","name":"Machine Learning System Design Knowledge Hub"},"url":"https://samirsahoo.github.io/ml-system-design/foundations/retrieval-and-ranking/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/ml-system-design/","name":"Machine Learning System Design Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/ml-system-design/foundations/","name":"Foundations","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/ml-system-design/foundations/retrieval-and-ranking/","name":"Retrieval and ranking","position":3}]}
+</script>
+
+<link rel="icon" href="/ml-system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/ml-system-design/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-foundations">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/ml-system-design/" aria-label="Machine Learning System Design Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/ml-system-design/search/" method="get" data-index="/ml-system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/ml-system-design/learning-paths/">Learning paths</a>
+      <a href="">Glossary</a>
+      <a href="/ml-system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <a class="nav-tree__leaf" href="/ml-system-design/learning-paths/">Learning Paths</a>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/ml-system-design/foundations/">Foundations</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/data-and-labels/">Data and labels</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/feature-engineering/">Feature engineering</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/evaluation/">Evaluation</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/retrieval-and-ranking/" aria-current="page">Retrieval and ranking</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/monitoring-and-drift/">Monitoring and drift</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/ml-system-design/case-studies/">Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/visual-search/">Visual search</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/street-view-blurring/">Street View blurring</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/video-search/">Video search</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/harmful-content-detection/">Harmful content detection</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/video-recommendation/">Video recommendation</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/ad-click-prediction/">Ad click prediction</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/event-recommendation/">Event recommendation</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/similar-listings/">Similar listings</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/personalized-news-feed/">Personalized news feed</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/people-you-may-know/">People you may know</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/ml-system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/ml-system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/ml-system-design/">Home</a></li>
+    <li><a href="/ml-system-design/foundations/">Foundations</a></li>
+    <li><span aria-current="page">Retrieval and ranking</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Retrieval and Ranking</h1><p class="article__lede" itemprop="description">The two-stage funnel every large ML system uses: two-tower retrieval and why the towers must stay separate, approximate nearest neighbour indexes and their recall trade-off, multiple retrieval sources, ranking models and multi-objective scoring, re-ranking for diversity, and cold start.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--advanced">Advanced</span></li>
+  <li>10 min read</li>
+  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/ml-system-design/tags/ml-system-design/">#Ml-System-Design</a><a class="tag" href="/ml-system-design/tags/retrieval/">#Retrieval</a><a class="tag" href="/ml-system-design/tags/ranking/">#Ranking</a><a class="tag" href="/ml-system-design/tags/embeddings/">#Embeddings</a><a class="tag" href="/ml-system-design/tags/ann/">#Ann</a><a class="tag" href="/ml-system-design/tags/recommendation/">#Recommendation</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/ml-system-design/introduction/">Introduction</a>, <a href="/ml-system-design/foundations/feature-engineering/">Feature engineering</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#why-one-model-cannot-do-it">Why one model cannot do it</a></li>
+    <li><a href="#retrieval-the-two-tower-model">Retrieval: the two-tower model</a>
+      <ul>
+        <li><a href="#approximate-nearest-neighbour-search">Approximate nearest neighbour search</a></li>
+        <li><a href="#one-retrieval-source-is-not-enough">One retrieval source is not enough</a></li>
+      </ul>
+    </li>
+    <li><a href="#ranking">Ranking</a>
+      <ul>
+        <li><a href="#pointwise-pairwise-listwise">Pointwise, pairwise, listwise</a></li>
+        <li><a href="#multi-objective-ranking">Multi-objective ranking</a></li>
+      </ul>
+    </li>
+    <li><a href="#re-ranking">Re-ranking</a></li>
+    <li><a href="#cold-start">Cold start</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="why-one-model-cannot-do-it">Why one model cannot do it<a class="heading-anchor" href="#why-one-model-cannot-do-it" aria-label="Link to this section">#</a></h2>
+<p>Scoring a catalogue of 10 million items with a model that takes 100 µs per item is 1,000 seconds per request. The requirement is 100 ms. That factor of 10,000 is not closed by better hardware; it is closed by <strong>scoring fewer things with the expensive model</strong>.</p>
+<p>So every large recommendation, search or feed system is a funnel, where each stage is cheaper per item and broader in scope than the one after it.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Stage</th>
+      <th>Items in → out</th>
+      <th>Cost per item</th>
+      <th>Optimises</th>
+      <th>Metric</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Retrieval</strong></td>
+      <td>10 M → ~1,000</td>
+      <td>sub-microsecond</td>
+      <td>Recall</td>
+      <td>Recall@k</td>
+    </tr>
+    <tr>
+      <td><strong>Ranking</strong></td>
+      <td>~1,000 → ~100</td>
+      <td>~100 µs</td>
+      <td>Precision</td>
+      <td>NDCG</td>
+    </tr>
+    <tr>
+      <td><strong>Re-ranking</strong></td>
+      <td>~100 → ~10</td>
+      <td>milliseconds total</td>
+      <td>Product goals</td>
+      <td>Online metrics</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">The asymmetry that explains the design</span></p>
+  <div class="callout__body"><p>Retrieval must consider everything, so it must be cheap, so it uses a model simple enough to precompute. Ranking considers a thousand items, so it can afford a model 1,000× more expensive — rich features, feature crosses, a deep network. Each stage is as expensive as it can afford to be at its own scope.</p></div>
+</aside><h2 id="retrieval-the-two-tower-model">Retrieval: the two-tower model<a class="heading-anchor" href="#retrieval-the-two-tower-model" aria-label="Link to this section">#</a></h2>
+<p>The dominant approach. Two separate networks — one encoding the user, one encoding the item — each producing a vector in the same space, with relevance being their dot product or cosine similarity.</p>
+<figure class="diagram" aria-label="Two-tower retrieval: the towers never see each other&#39;s input"><figcaption class="diagram__title">Two-tower retrieval: the towers never see each other&#39;s input</figcaption>
+  <pre class="mermaid">flowchart LR
+    subgraph U[&#34;User tower&#34;]
+        UF[&#34;User features&lt;br/&gt;+ recent action sequence&#34;] --&gt; UE[&#34;Encoder&#34;] --&gt; UV[&#34;user vector&lt;br/&gt;128-d&#34;]
+    end
+    subgraph I[&#34;Item tower&#34;]
+        IF[&#34;Item features&lt;br/&gt;text, category, creator, age&#34;] --&gt; IE[&#34;Encoder&#34;] --&gt; IV[&#34;item vector&lt;br/&gt;128-d&#34;]
+    end
+    UV --&gt; D[&#34;dot product = score&#34;]
+    IV --&gt; D
+    IV -.-&gt;|&#34;precomputed in batch&#34;| ANN[(&#34;ANN index&lt;br/&gt;10 M vectors&#34;)]
+    UV -.-&gt;|&#34;computed per request&#34;| Q[&#34;query the index&#34;]
+    ANN --&gt; Q
+    Q --&gt; C[&#34;top ~1 000 candidates&#34;]</pre>
+</figure>
+<p><strong>The architectural constraint is that the towers must not interact.</strong> No feature crosses between user and item, no attention from one to the other. That restriction is what makes the design work: because the item vector depends only on item features, every item can be embedded <strong>offline in batch</strong> and loaded into an index. At request time only the user vector is computed, and retrieval becomes a vector search.</p>
+<p>A model that crosses user and item features is more accurate and cannot be precomputed, so it must score candidates one at a time — which is exactly what the ranking stage is for. This is the clearest example in ML system design of an architecture chosen for its serving properties rather than its accuracy.</p>
+<p><strong>Training</strong> uses the sampled-softmax or contrastive setup from <a href="/ml-system-design/foundations/data-and-labels/">data and labels</a>: the positive is an observed interaction, negatives come from in-batch items plus a sampled fraction of hard negatives, with a logQ correction so popularity is not penalised.</p>
+<h3 id="approximate-nearest-neighbour-search">Approximate nearest neighbour search<a class="heading-anchor" href="#approximate-nearest-neighbour-search" aria-label="Link to this section">#</a></h3>
+<p>Exact search over 10 million vectors is a 10-million-dot-product scan per request. ANN indexes trade a little recall for orders of magnitude of speed.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Index</th>
+      <th>How it works</th>
+      <th>Strength</th>
+      <th>Cost</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>HNSW</strong></td>
+      <td>Navigable small-world graph; greedy descent through layers</td>
+      <td>Best recall/latency balance; the usual default</td>
+      <td>High memory, slow to build, awkward to update incrementally</td>
+    </tr>
+    <tr>
+      <td><strong>IVF</strong></td>
+      <td>Cluster the space, search only the nearest clusters</td>
+      <td>Fast, tunable via <code>nprobe</code></td>
+      <td>Recall drops at cluster boundaries</td>
+    </tr>
+    <tr>
+      <td><strong>IVF-PQ</strong></td>
+      <td>IVF plus product quantisation of the vectors</td>
+      <td><strong>Large memory saving</strong>; fits billions of vectors</td>
+      <td>Quantisation loses precision</td>
+    </tr>
+    <tr>
+      <td><strong>ScaNN</strong></td>
+      <td>Anisotropic quantisation tuned for inner product</td>
+      <td>Strong at high recall targets</td>
+      <td>More complex to tune</td>
+    </tr>
+    <tr>
+      <td>Brute force on GPU</td>
+      <td>Exact</td>
+      <td>No recall loss</td>
+      <td>Only viable to a few million vectors</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The trade must be stated as a number: an index is tuned to a recall target — &ldquo;99% recall@100 against exact search, measured on a 10,000-query sample&rdquo; — and the latency that target costs. An ANN index deployed without measuring its recall against exact search is an unquantified quality loss sitting under everything else.</p>
+<p><strong>Refreshing the index</strong> is the operational problem. Item embeddings change when the model is retrained; new items arrive continuously. The standard arrangement is a periodic full rebuild (hours) plus an incremental path for new items, with the index served from a read-only snapshot that is swapped atomically — the same pattern as the autocomplete trie.</p>
+<h3 id="one-retrieval-source-is-not-enough">One retrieval source is not enough<a class="heading-anchor" href="#one-retrieval-source-is-not-enough" aria-label="Link to this section">#</a></h3>
+<p>Embedding similarity has systematic blind spots, so production systems union several sources and let ranking sort out the merged set.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Source</th>
+      <th>Covers</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Embedding ANN</strong></td>
+      <td>The personalised bulk</td>
+    </tr>
+    <tr>
+      <td><strong>Recently published</strong></td>
+      <td>Fresh items with no interaction history</td>
+    </tr>
+    <tr>
+      <td><strong>From followed accounts / subscriptions</strong></td>
+      <td>Explicit user intent</td>
+    </tr>
+    <tr>
+      <td><strong>Trending in the user&rsquo;s region or cohort</strong></td>
+      <td>Popularity, and a cold-start fallback</td>
+    </tr>
+    <tr>
+      <td><strong>Co-occurrence / item-to-item</strong></td>
+      <td>&ldquo;Users who watched this also watched&rdquo; — strong within a session</td>
+    </tr>
+    <tr>
+      <td><strong>Category or topic affinity</strong></td>
+      <td>Breadth, and a hedge against embedding collapse</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Each source contributes a quota (say 300 of 1,000), and the quotas are a tuning parameter. The union is deduplicated before ranking.</p>
+<h2 id="ranking">Ranking<a class="heading-anchor" href="#ranking" aria-label="Link to this section">#</a></h2>
+<p>Now the system has ~1,000 candidates and can afford a real model with the full feature set: user features, item features, user–item interaction features, context, and crosses between them.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Model</th>
+      <th>Trade-off</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Gradient-boosted trees</strong></td>
+      <td>The strongest default for tabular features; fast, robust, interpretable via feature importance. Cannot consume embeddings or sequences well</td>
+    </tr>
+    <tr>
+      <td><strong>Wide and deep</strong></td>
+      <td>A wide linear part memorises feature crosses, a deep part generalises. Well suited to recommendation</td>
+    </tr>
+    <tr>
+      <td><strong>DLRM-style</strong></td>
+      <td>Embeddings for categoricals, explicit feature interactions, MLP on top. The industry pattern for ads and feeds</td>
+    </tr>
+    <tr>
+      <td><strong>Sequence model / transformer</strong></td>
+      <td>Takes the user&rsquo;s recent action sequence directly; best quality, highest latency</td>
+    </tr>
+    <tr>
+      <td><strong>Learning to rank</strong> (LambdaMART and relatives)</td>
+      <td>Optimises a ranking loss rather than per-item accuracy</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h3 id="pointwise-pairwise-listwise">Pointwise, pairwise, listwise<a class="heading-anchor" href="#pointwise-pairwise-listwise" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Approach</th>
+      <th>Trains on</th>
+      <th>Optimises</th>
+      <th>Note</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Pointwise</strong></td>
+      <td>One (user, item) pair at a time</td>
+      <td>P(engagement)</td>
+      <td>Simplest; gives a calibrated score, which ads need</td>
+    </tr>
+    <tr>
+      <td><strong>Pairwise</strong></td>
+      <td>Pairs, learning which should rank higher</td>
+      <td>Ordering</td>
+      <td>Closer to the real goal; loses calibration</td>
+    </tr>
+    <tr>
+      <td><strong>Listwise</strong></td>
+      <td>A whole slate, optimising NDCG directly</td>
+      <td>The actual metric</td>
+      <td>Best quality, most complex, hardest to serve</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Pointwise remains the common production choice because the score is independently meaningful — needed for bidding, for thresholds, and for combining objectives.</p>
+<h3 id="multi-objective-ranking">Multi-objective ranking<a class="heading-anchor" href="#multi-objective-ranking" aria-label="Link to this section">#</a></h3>
+<p>A single objective is almost always the wrong goal. Real systems predict several things and combine them:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">score = w₁ · P(click)
+</span></span><span class="line"><span class="cl">      + w₂ · E[watch time]
+</span></span><span class="line"><span class="cl">      + w₃ · P(like)
+</span></span><span class="line"><span class="cl">      − w₄ · P(report or &#34;not interested&#34;)
+</span></span><span class="line"><span class="cl">      − w₅ · P(skip)
+</span></span></code></pre></div><p>Three things to say about this:</p>
+<ul>
+<li><strong>The weights encode product strategy</strong>, not a learned parameter. They are set by the product team, tuned by A/B test, and often differ by surface and by country.</li>
+<li><strong>A multi-task model</strong> with shared lower layers and per-objective heads is the efficient implementation: one forward pass produces every prediction, and the tasks regularise each other.</li>
+<li><strong>Negative objectives matter disproportionately.</strong> Subtracting P(report) is what stops the system optimising into outrage, and it is the main defence against the proxy gap described in the <a href="/ml-system-design/introduction/">introduction</a>.</li>
+</ul>
+<h2 id="re-ranking">Re-ranking<a class="heading-anchor" href="#re-ranking" aria-label="Link to this section">#</a></h2>
+<p>The final stage applies what the model should not learn: product rules, diversity and policy.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Concern</th>
+      <th>Mechanism</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Diversity</strong></td>
+      <td>Maximal marginal relevance, or a per-category/creator cap in the top <em>k</em></td>
+    </tr>
+    <tr>
+      <td><strong>De-duplication</strong></td>
+      <td>Near-duplicate detection on embeddings or content hashes</td>
+    </tr>
+    <tr>
+      <td><strong>Freshness</strong></td>
+      <td>A boost or a reserved quota for new items</td>
+    </tr>
+    <tr>
+      <td><strong>Policy and safety</strong></td>
+      <td>Hard filters — age-restricted, geo-blocked, already-seen</td>
+    </tr>
+    <tr>
+      <td><strong>Business rules</strong></td>
+      <td>&ldquo;No two items from one creator consecutively&rdquo;; promoted placements</td>
+    </tr>
+    <tr>
+      <td><strong>Fatigue</strong></td>
+      <td>Suppress items shown recently without engagement</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Maximal marginal relevance</strong> is the standard diversity formulation: pick items greedily, each time maximising <code>λ · relevance − (1 − λ) · max similarity to what is already selected</code>. One parameter, <code>λ</code>, trades relevance against variety, and it is A/B tested rather than reasoned about.</p>
+<aside class="callout callout--warning" role="note">
+  <p class="callout__title"><span class="callout__label">Warning</span><span class="callout__heading">Keep hard rules out of the model</span></p>
+  <div class="callout__body"><p>&ldquo;Never show age-restricted content to minors&rdquo; belongs in a re-ranking filter, not as a feature. As a feature it is a soft preference the model can trade away against a strong relevance signal; as a filter it is an invariant. Anything that must <em>never</em> happen is a filter, and anything that should <em>usually</em> happen is a feature.</p></div>
+</aside><h2 id="cold-start">Cold start<a class="heading-anchor" href="#cold-start" aria-label="Link to this section">#</a></h2>
+<p>Three distinct problems, with different answers.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Cold start</th>
+      <th>Problem</th>
+      <th>Approach</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>New user</strong></td>
+      <td>No interaction history, so no meaningful user vector</td>
+      <td>Non-personalised sources (trending by region), signup-time signals (declared interests, device, locale), fast in-session adaptation from the first few actions</td>
+    </tr>
+    <tr>
+      <td><strong>New item</strong></td>
+      <td>No interactions, so no learned embedding and no aggregate features</td>
+      <td><strong>Content-based embedding</strong> from the item tower, which depends only on item features — this is a direct benefit of the two-tower design. Plus an exploration quota</td>
+    </tr>
+    <tr>
+      <td><strong>New domain or market</strong></td>
+      <td>Neither users nor items have history</td>
+      <td>Transfer from a related market, heuristics, and accept a weak start</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The new-item case is where the architecture pays off: because the item tower consumes only item features, a video uploaded a minute ago already has a sensible embedding and is retrievable. A system whose item representation is a learned id embedding cannot do this, which is a strong practical argument for content features in the item tower even when id embeddings perform better offline.</p>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>Why must the two towers not interact?</strong> Because the item vector must depend only on item features, so all items can be embedded offline and indexed. A model that crosses user and item features cannot be precomputed and must score candidates individually — which is what the ranking stage does.</p>
+<p><strong>What is the cost of an ANN index, and how do you quantify it?</strong> Lost recall. Tune the index to a stated target measured against exact search on a query sample — &ldquo;99% recall@100&rdquo; — and record the latency that costs. An ANN index without a measured recall figure is an unknown quality loss.</p>
+<p><strong>Why does retrieval use several sources rather than just embedding similarity?</strong> Because embeddings miss fresh items, explicit subscriptions, in-session co-occurrence and anything in a cold-start state. Each source gets a quota, the union is deduplicated, and ranking sorts out the merged set.</p>
+<p><strong>Which stage is measured with Recall@k and which with NDCG?</strong> Retrieval with Recall@k, since an item it misses can never be shown and its position inside the candidate set does not matter. Ranking with NDCG, since ordering is its output.</p>
+<p><strong>How does a system avoid optimising into clickbait?</strong> Multi-objective ranking: combine predicted click, watch time and positive reactions, and <strong>subtract</strong> predicted reports, skips and &ldquo;not interested&rdquo;. The weights are product strategy set by A/B test, and the negative terms are the main defence against the proxy gap.</p>
+<p><strong>Where do hard rules belong, and why not in the model?</strong> In re-ranking, as filters. As a feature, a rule becomes a soft preference the model can trade against relevance; as a filter it is an invariant. Anything that must never happen is a filter; anything that should usually happen is a feature.</p>
+<p><strong>Why is a new item easier to handle in a two-tower system than one using id embeddings?</strong> Because the item tower consumes item <em>content</em> features, so an item uploaded a minute ago already has a meaningful embedding and is immediately retrievable. A learned id embedding for an unseen id carries no information.</p>
+<h2 id="summary">Summary<a class="heading-anchor" href="#summary" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>One model cannot score a large catalogue in a request budget. Serving is a <strong>funnel</strong>: retrieve for recall, rank for precision, re-rank for product goals.</li>
+<li><strong>Two-tower retrieval</strong> keeps the towers separate so item vectors can be precomputed and indexed. The restriction is the point.</li>
+<li><strong>ANN indexes</strong> trade recall for speed; state the recall target and measure it against exact search.</li>
+<li><strong>Union several retrieval sources</strong> with quotas — embeddings, fresh, followed, trending, co-occurrence.</li>
+<li>Ranking affords an expensive model. <strong>Pointwise keeps a calibrated score</strong>; pairwise and listwise optimise ordering more directly.</li>
+<li><strong>Multi-objective scoring with negative terms</strong> is the defence against optimising a bad proxy. The weights are product strategy.</li>
+<li><strong>Re-ranking</strong> owns diversity, de-duplication, freshness and hard policy filters. Hard rules are filters, never features.</li>
+<li><strong>Cold start</strong> splits into new user, new item and new market. Content features in the item tower solve the new-item case.</li>
+</ul>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/ml-system-design/introduction/">Introduction to Machine Learning System Design</a></li>
+<li><a href="/ml-system-design/foundations/feature-engineering/">Feature Engineering</a></li>
+<li><a href="/ml-system-design/foundations/evaluation/">Offline and Online Evaluation</a></li>
+<li><a href="/ml-system-design/case-studies/video-recommendation/">Designing a Video Recommendation System</a></li>
+<li><a href="/ml-system-design/case-studies/personalized-news-feed/">Designing a Personalized News Feed</a></li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Ali Aminian and Alex Xu. <em>Machine Learning System Design Interview</em>. 2023.</li>
+<li>Paul Covington, Jay Adams and Emre Sargin. <em>Deep Neural Networks for YouTube Recommendations</em> (RecSys 2016) — the canonical candidate-generation and ranking split.</li>
+<li>Xinyang Yi et al. <em>Sampling-Bias-Corrected Neural Modeling for Large Corpus Item Recommendations</em> (RecSys 2019) — two-tower training with in-batch negatives.</li>
+<li>Heng-Tze Cheng et al. <em>Wide &amp; Deep Learning for Recommender Systems</em> (DLRS 2016).</li>
+<li>Maxim Naumov et al. <em>Deep Learning Recommendation Model for Personalization and Recommendation Systems</em> (2019) — DLRM.</li>
+<li>Yu A. Malkov and Dmitry Yashunin. <em>Efficient and robust approximate nearest neighbor search using Hierarchical Navigable Small World graphs</em> (2018) — HNSW.</li>
+<li>Jaime Carbonell and Jade Goldstein. <em>The Use of MMR, Diversity-Based Reranking</em> (SIGIR 1998).</li>
+<li>Zhe Zhao et al. <em>Recommending What Video to Watch Next: A Multitask Ranking System</em> (RecSys 2019) — multi-objective ranking in production.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/case-studies/video-recommendation/">
+        <span class="card__eyebrow">Case Studies</span>
+        <span class="card__title">Video recommendation</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/case-studies/personalized-news-feed/">
+        <span class="card__eyebrow">Case Studies</span>
+        <span class="card__title">Personalized news feed</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/foundations/evaluation/">
+        <span class="card__eyebrow">Foundations</span>
+        <span class="card__title">Evaluation</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/case-studies/similar-listings/">
+        <span class="card__eyebrow">Case Studies</span>
+        <span class="card__title">Similar listings</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/case-studies/visual-search/">
+        <span class="card__eyebrow">Case Studies</span>
+        <span class="card__title">Visual search</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/ml-system-design/foundations/evaluation/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Evaluation</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/ml-system-design/foundations/monitoring-and-drift/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Monitoring and drift</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#why-one-model-cannot-do-it">Why one model cannot do it</a></li>
+    <li><a href="#retrieval-the-two-tower-model">Retrieval: the two-tower model</a>
+      <ul>
+        <li><a href="#approximate-nearest-neighbour-search">Approximate nearest neighbour search</a></li>
+        <li><a href="#one-retrieval-source-is-not-enough">One retrieval source is not enough</a></li>
+      </ul>
+    </li>
+    <li><a href="#ranking">Ranking</a>
+      <ul>
+        <li><a href="#pointwise-pairwise-listwise">Pointwise, pairwise, listwise</a></li>
+        <li><a href="#multi-objective-ranking">Multi-objective ranking</a></li>
+      </ul>
+    </li>
+    <li><a href="#re-ranking">Re-ranking</a></li>
+    <li><a href="#cold-start">Cold start</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">Machine Learning System Design Knowledge Hub</p>
+      <p>Frame the problem. Build the pipeline. Measure what matters.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/ml-system-design/about/">About &amp; conventions</a></li><li><a href="/ml-system-design/tags/">All tags</a></li>
+      <li><a href="/ml-system-design/index.xml">RSS feed</a></li>
+      <li><a href="/ml-system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/ml-system-design/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+<script src="/ml-system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/ml-system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

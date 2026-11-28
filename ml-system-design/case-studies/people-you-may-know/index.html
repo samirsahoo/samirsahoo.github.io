@@ -1,0 +1,859 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Designing People You May Know · Machine Learning System Design Knowledge Hub</title>
+<meta name="description" content="Link prediction over a billion-node social graph: triadic closure and why mutual-friend count is the dominant baseline, graph-feature candidate generation, graph neural network embeddings, the severe negative-sampling problem, and why this feature&#39;s privacy failures are the most consequential in this hub.">
+<link rel="canonical" href="https://samirsahoo.github.io/ml-system-design/case-studies/people-you-may-know/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="Machine Learning System Design Knowledge Hub">
+<meta property="og:title" content="Designing People You May Know">
+<meta property="og:description" content="Link prediction over a billion-node social graph: triadic closure and why mutual-friend count is the dominant baseline, graph-feature candidate generation, graph neural network embeddings, the severe negative-sampling problem, and why this feature&#39;s privacy failures are the most consequential in this hub.">
+<meta property="og:url" content="https://samirsahoo.github.io/ml-system-design/case-studies/people-you-may-know/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Designing People You May Know">
+<meta name="twitter:description" content="Link prediction over a billion-node social graph: triadic closure and why mutual-friend count is the dominant baseline, graph-feature candidate generation, graph neural network embeddings, the severe negative-sampling problem, and why this feature&#39;s privacy failures are the most consequential in this hub.">
+<meta name="keywords" content="ml-system-design, case-study, graph, link-prediction, gnn, privacy">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"Link prediction over a billion-node social graph: triadic closure and why mutual-friend count is the dominant baseline, graph-feature candidate generation, graph neural network embeddings, the severe negative-sampling problem, and why this feature's privacy failures are the most consequential in this hub.","headline":"Designing People You May Know","inLanguage":"en","isAccessibleForFree":true,"keywords":"ml-system-design, case-study, graph, link-prediction, gnn, privacy","proficiencyLevel":"Advanced","publisher":{"@type":"Organization","name":"Machine Learning System Design Knowledge Hub"},"url":"https://samirsahoo.github.io/ml-system-design/case-studies/people-you-may-know/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/ml-system-design/","name":"Machine Learning System Design Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/ml-system-design/case-studies/","name":"Case Studies","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/ml-system-design/case-studies/people-you-may-know/","name":"People you may know","position":3}]}
+</script>
+
+<link rel="icon" href="/ml-system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/ml-system-design/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-case-studies">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/ml-system-design/" aria-label="Machine Learning System Design Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/ml-system-design/search/" method="get" data-index="/ml-system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/ml-system-design/learning-paths/">Learning paths</a>
+      <a href="">Glossary</a>
+      <a href="/ml-system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <a class="nav-tree__leaf" href="/ml-system-design/learning-paths/">Learning Paths</a>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/ml-system-design/foundations/">Foundations</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/data-and-labels/">Data and labels</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/feature-engineering/">Feature engineering</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/evaluation/">Evaluation</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/retrieval-and-ranking/">Retrieval and ranking</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/monitoring-and-drift/">Monitoring and drift</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/ml-system-design/case-studies/">Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/visual-search/">Visual search</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/street-view-blurring/">Street View blurring</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/video-search/">Video search</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/harmful-content-detection/">Harmful content detection</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/video-recommendation/">Video recommendation</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/ad-click-prediction/">Ad click prediction</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/event-recommendation/">Event recommendation</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/similar-listings/">Similar listings</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/personalized-news-feed/">Personalized news feed</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/people-you-may-know/" aria-current="page">People you may know</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/ml-system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/ml-system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/ml-system-design/">Home</a></li>
+    <li><a href="/ml-system-design/case-studies/">Case Studies</a></li>
+    <li><span aria-current="page">People you may know</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Designing People You May Know</h1><p class="article__lede" itemprop="description">Link prediction over a billion-node social graph: triadic closure and why mutual-friend count is the dominant baseline, graph-feature candidate generation, graph neural network embeddings, the severe negative-sampling problem, and why this feature&#39;s privacy failures are the most consequential in this hub.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--advanced">Advanced</span></li>
+  <li>18 min read</li>
+  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/ml-system-design/tags/ml-system-design/">#Ml-System-Design</a><a class="tag" href="/ml-system-design/tags/case-study/">#Case-Study</a><a class="tag" href="/ml-system-design/tags/graph/">#Graph</a><a class="tag" href="/ml-system-design/tags/link-prediction/">#Link-Prediction</a><a class="tag" href="/ml-system-design/tags/gnn/">#Gnn</a><a class="tag" href="/ml-system-design/tags/privacy/">#Privacy</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/ml-system-design/introduction/">Introduction</a>, <a href="/ml-system-design/foundations/data-and-labels/">Data and labels</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#clarify-the-problem">Clarify the problem</a></li>
+    <li><a href="#frame-as-an-ml-problem">Frame as an ML problem</a>
+      <ul>
+        <li><a href="#the-dominant-baseline">The dominant baseline</a></li>
+      </ul>
+    </li>
+    <li><a href="#candidate-generation-the-graph-solves-the-quadratic-problem">Candidate generation: the graph solves the quadratic problem</a></li>
+    <li><a href="#features">Features</a></li>
+    <li><a href="#model">Model</a>
+      <ul>
+        <li><a href="#negative-sampling-is-unusually-hard-here">Negative sampling is unusually hard here</a></li>
+      </ul>
+    </li>
+    <li><a href="#evaluation">Evaluation</a>
+      <ul>
+        <li><a href="#offline">Offline</a></li>
+        <li><a href="#online">Online</a></li>
+      </ul>
+    </li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#privacy-the-defining-constraint">Privacy: the defining constraint</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="overview">Overview<a class="heading-anchor" href="#overview" aria-label="Link to this section">#</a></h2>
+<p>A social platform suggests accounts a user might know. It is the feature that grows the graph, and the graph is what makes every other feature work — the <a href="/ml-system-design/case-studies/personalized-news-feed/">news feed</a> has nothing to rank without it.</p>
+<p>The ML problem is <strong>link prediction</strong>: given a graph, predict which absent edges will appear. Three things make it distinctive.</p>
+<p><strong>The candidate space is quadratic and absurd.</strong> A billion users means ~10¹⁸ possible pairs. There is no model cheap enough; the design is almost entirely about how the graph itself narrows this.</p>
+<p><strong>One feature dominates.</strong> Mutual-friend count — triadic closure, the observation that two people with a common friend are far more likely to know each other — is so predictive that it is both the candidate generator and a strong standalone baseline. Any model must justify itself against it.</p>
+<p><strong>The privacy failures are the worst in this hub.</strong> A friend suggestion reveals that the system believes two people are connected, and the inference is often correct and sometimes extremely unwelcome. This is the one design here where a correct, well-ranked prediction can cause serious harm.</p>
+<p>Follows the <a href="/ml-system-design/introduction/">ML system design framework</a>.</p>
+<h2 id="clarify-the-problem">Clarify the problem<a class="heading-anchor" href="#clarify-the-problem" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Question</th>
+      <th>Assumption</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Graph type</td>
+      <td><strong>Undirected friendship</strong>, requiring mutual acceptance</td>
+    </tr>
+    <tr>
+      <td>Scale</td>
+      <td>1 billion users; average degree ~200; ~200 billion edges</td>
+    </tr>
+    <tr>
+      <td>What is a conversion?</td>
+      <td><strong>An accepted friend request</strong>, not a sent one</td>
+    </tr>
+    <tr>
+      <td>How many suggestions?</td>
+      <td>~20 per surface view</td>
+    </tr>
+    <tr>
+      <td>Latency</td>
+      <td>p99 under 200 ms; suggestions may be partly precomputed</td>
+    </tr>
+    <tr>
+      <td>Are second-degree-only candidates acceptable?</td>
+      <td>Mostly, with a small share from other sources</td>
+    </tr>
+    <tr>
+      <td>Is a declined suggestion a negative?</td>
+      <td><strong>Weak</strong> — it may mean &ldquo;not now&rdquo; or &ldquo;I know them and don&rsquo;t want to connect&rdquo;</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Out of scope: follow graphs (directed, different dynamics), group and page recommendations, contact-book import mechanics beyond their use as a signal, and account-authenticity detection.</p>
+<h2 id="frame-as-an-ml-problem">Frame as an ML problem<a class="heading-anchor" href="#frame-as-an-ml-problem" aria-label="Link to this section">#</a></h2>
+<p><strong>Binary classification over candidate pairs: P(edge forms and is accepted | u, v, graph).</strong></p>
+<p>The label definition is the first real decision:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Label choice</th>
+      <th>Problem</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Request sent</td>
+      <td>Measures the suggestion&rsquo;s appeal, not the relationship. Rewards suggesting attractive-looking profiles</td>
+    </tr>
+    <tr>
+      <td><strong>Request sent and accepted</strong></td>
+      <td><strong>Chosen.</strong> Requires both parties to agree it is a real connection</td>
+    </tr>
+    <tr>
+      <td>Accepted and then interacted</td>
+      <td>Best measure of a valuable connection, very delayed and sparse</td>
+    </tr>
+    <tr>
+      <td>Any edge that appears</td>
+      <td>Includes edges formed through other paths; still useful as a weak positive</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">Optimise accepted requests, not sent requests</span></p>
+  <div class="callout__body"><p>A model trained on sent requests learns which profiles look worth connecting to, which is a different and worse objective. Unaccepted requests are also a negative experience for the recipient, so the metric that matters — and the thing the business wants — is an accepted connection.</p></div>
+</aside><h3 id="the-dominant-baseline">The dominant baseline<a class="heading-anchor" href="#the-dominant-baseline" aria-label="Link to this section">#</a></h3>
+<p>Before any model, the heuristics that triadic closure gives you:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Heuristic</th>
+      <th>Formula</th>
+      <th>Note</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Common neighbours</strong></td>
+      <td><!-- raw HTML omitted -->|N(u) ∩ N(v)|<!-- raw HTML omitted --></td>
+      <td>Astonishingly strong. The baseline to beat</td>
+    </tr>
+    <tr>
+      <td><strong>Adamic–Adar</strong></td>
+      <td>Σ over common neighbours of <code>1 / log(degree(w))</code></td>
+      <td><strong>Better.</strong> A shared friend with 30 friends is far more informative than one with 5,000</td>
+    </tr>
+    <tr>
+      <td>Jaccard coefficient</td>
+      <td><!-- raw HTML omitted -->|N(u) ∩ N(v)| / |N(u) ∪ N(v)|<!-- raw HTML omitted --></td>
+      <td>Normalises for degree; good for low-degree users</td>
+    </tr>
+    <tr>
+      <td>Preferential attachment</td>
+      <td><code>degree(u) × degree(v)</code></td>
+      <td>Predicts popularity, not relationship. Weak and biasing</td>
+    </tr>
+    <tr>
+      <td>Resource allocation</td>
+      <td>Similar to Adamic–Adar with <code>1/degree(w)</code></td>
+      <td>Comparable performance</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Adamic–Adar is the one to name. Its insight is that a mutual friend&rsquo;s informativeness is inversely related to how many friends they have: sharing a connection with someone who has 20 friends is strong evidence; sharing one with an account that has 10,000 is nearly meaningless. A plain common-neighbour count treats both identically.</p>
+<p><strong>These heuristics are not just baselines — they are the candidate generator.</strong> This is unusual and important: the same structure that predicts the link also makes the candidate set tractable.</p>
+<h2 id="candidate-generation-the-graph-solves-the-quadratic-problem">Candidate generation: the graph solves the quadratic problem<a class="heading-anchor" href="#candidate-generation-the-graph-solves-the-quadratic-problem" aria-label="Link to this section">#</a></h2>
+<p class="interactive-diagram">
+  <a class="button" href="/ml-system-design/diagrams/people-you-may-know.html">Open the interactive diagram: People you may know architecture</a>
+  <span class="interactive-diagram__note">Standalone page with zoom, light/dark themes and SVG/PNG export, generated with Archify.</span>
+</p>
+
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">possible pairs                        ~10¹⁸     impossible
+</span></span><span class="line"><span class="cl">users within 2 hops (friends of friends)
+</span></span><span class="line"><span class="cl">  average degree 200
+</span></span><span class="line"><span class="cl">  2-hop neighbourhood                 ~40 000   before dedup and overlap
+</span></span><span class="line"><span class="cl">  after dedup, realistic              ~5 000
+</span></span><span class="line"><span class="cl">plus other sources                    ~1 000
+</span></span><span class="line"><span class="cl">candidate set per user                ~6 000    tractable
+</span></span></code></pre></div><p>Restricting to the <strong>second-degree neighbourhood</strong> cuts 10¹⁸ to a few thousand, and it is justified rather than arbitrary: the overwhelming majority of new edges close a triangle. That single restriction is the architectural answer to the scale problem.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Source</th>
+      <th>Share</th>
+      <th>Note</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Friends of friends (2-hop)</strong></td>
+      <td>Dominant</td>
+      <td>Triadic closure; ranked by Adamic–Adar</td>
+    </tr>
+    <tr>
+      <td><strong>Contact-book / email matches</strong></td>
+      <td>High precision</td>
+      <td>Strong signal, <strong>heavy privacy constraints</strong></td>
+    </tr>
+    <tr>
+      <td>Same school, employer, group membership</td>
+      <td>Moderate</td>
+      <td>Explicit shared-affiliation signals</td>
+    </tr>
+    <tr>
+      <td>Co-location or co-occurrence signals</td>
+      <td>Moderate</td>
+      <td>Highly privacy-sensitive; see below</td>
+    </tr>
+    <tr>
+      <td>Profile-visit and search signals</td>
+      <td>Weak but real</td>
+      <td>Someone who looked you up</td>
+    </tr>
+    <tr>
+      <td>3-hop, for low-degree users</td>
+      <td>Fallback</td>
+      <td>A new user with 2 friends has a tiny 2-hop set</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>The 2-hop set is computed in batch</strong>, not at request time: a 2-hop expansion over a 200-degree graph is far too expensive per request. Suggestions are precomputed daily per user, with a lightweight online re-ranking that incorporates the day&rsquo;s new edges and declined suggestions.</p>
+<figure class="diagram" aria-label="Batch candidate generation, online re-ranking"><figcaption class="diagram__title">Batch candidate generation, online re-ranking</figcaption>
+  <pre class="mermaid">flowchart LR
+    G[(&#34;Social graph&lt;br/&gt;1 B nodes, 200 B edges&#34;)] --&gt; BATCH[&#34;Daily batch job&lt;br/&gt;2-hop expansion,&lt;br/&gt;Adamic-Adar scoring&#34;]
+    BATCH --&gt; CAND[(&#34;Precomputed candidates&lt;br/&gt;~6 000 per user, top ~500 stored&#34;)]
+    BATCH --&gt; EMB[&#34;GNN embedding training&#34;]
+    EMB --&gt; EST[(&#34;Node embeddings&#34;)]
+    CAND --&gt; ONLINE[&#34;Online re-ranking&lt;br/&gt;full model&#34;]
+    EST --&gt; ONLINE
+    NEW[&#34;Today&#39;s new edges,&lt;br/&gt;declines, blocks&#34;] --&gt; ONLINE
+    ONLINE --&gt; FILT[&#34;Hard filters&lt;br/&gt;blocked, declined, reported,&lt;br/&gt;privacy opt-outs&#34;]
+    FILT --&gt; OUT[&#34;~20 suggestions&#34;]</pre>
+</figure>
+<h2 id="features">Features<a class="heading-anchor" href="#features" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Group</th>
+      <th>Examples</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Graph structural</strong></td>
+      <td>Common neighbours, <strong>Adamic–Adar</strong>, Jaccard, shortest-path length, number of distinct 2-hop paths</td>
+    </tr>
+    <tr>
+      <td><strong>Mutual-friend quality</strong></td>
+      <td>Degrees of the mutual friends, whether the mutual friends are mutually connected (a tight cluster is strong evidence), interaction strength with the mutual friends</td>
+    </tr>
+    <tr>
+      <td><strong>Node attributes</strong></td>
+      <td>Same school/year, same employer, same city, overlapping group memberships, age proximity</td>
+    </tr>
+    <tr>
+      <td><strong>Behavioural</strong></td>
+      <td>Profile visits in either direction, appearances in each other&rsquo;s search results, co-tagging in photos, message requests</td>
+    </tr>
+    <tr>
+      <td><strong>Embedding</strong></td>
+      <td>Cosine similarity of GNN or node2vec embeddings</td>
+    </tr>
+    <tr>
+      <td><strong>Candidate state</strong></td>
+      <td>Account age, degree, request-acceptance rate, request-send rate</td>
+    </tr>
+    <tr>
+      <td><strong>Negative history</strong></td>
+      <td>Previously declined, dismissed, blocked, reported</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Two feature notes carry most of the weight.</p>
+<p><strong>Mutual-friend <em>quality</em> beats mutual-friend <em>count</em>.</strong> Three mutual friends who are all connected to each other indicate a real social cluster — a family, a workplace, a class. Three unconnected mutual friends with 5,000 friends each indicate almost nothing. Encoding the structure <em>among</em> the mutual friends, not just their number, is the clearest single modelling improvement over the heuristic baseline.</p>
+<p><strong>Candidate request-acceptance rate guards against a specific failure.</strong> Accounts that send many requests and get few accepted are often spam or scraping. Suggesting them harms recipients, and including the candidate&rsquo;s historical acceptance rate as a feature suppresses them cheaply.</p>
+<h2 id="model">Model<a class="heading-anchor" href="#model" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Approach</th>
+      <th>Note</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Adamic–Adar alone</strong></td>
+      <td>The baseline. Surprisingly hard to beat by much</td>
+    </tr>
+    <tr>
+      <td><strong>Gradient-boosted trees on graph + attribute features</strong></td>
+      <td><strong>Chosen.</strong> Strong, fast, interpretable; handles the mixed feature types naturally</td>
+    </tr>
+    <tr>
+      <td>node2vec / DeepWalk embeddings + a classifier</td>
+      <td>Captures structure beyond 2 hops; embeddings are stale between retrains</td>
+    </tr>
+    <tr>
+      <td><strong>Graph neural network</strong> (GraphSAGE-style)</td>
+      <td>Learns from the neighbourhood&rsquo;s features and structure jointly; best quality; expensive at this scale</td>
+    </tr>
+    <tr>
+      <td>Matrix factorisation of the adjacency matrix</td>
+      <td>Does not scale to 200 billion edges and handles attributes poorly</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Gradient-boosted trees over engineered graph features</strong> is the pragmatic production answer and should be stated as such: the features carry the signal, the model is cheap to train and serve, and feature importances make the system debuggable — which matters for a feature whose errors are socially sensitive.</p>
+<p>A <strong>GNN</strong> adds real quality by learning representations that combine neighbourhood structure and attributes, and it brings genuine cost: neighbourhood sampling for training, embeddings that must be recomputed as the graph changes, and much harder debugging. The honest framing is that it is the right investment once the engineered-feature approach has been exhausted, not the opening move.</p>
+<h3 id="negative-sampling-is-unusually-hard-here">Negative sampling is unusually hard here<a class="heading-anchor" href="#negative-sampling-is-unusually-hard-here" aria-label="Link to this section">#</a></h3>
+<p>Positives are observed edges. Negatives are &ldquo;pairs who are not connected&rdquo; — which includes an enormous number of pairs who <strong>genuinely do know each other but have not connected on this platform</strong>.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Negative source</th>
+      <th>Problem</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Random pairs</td>
+      <td>Trivially easy; the model learns &ldquo;not in the same country&rdquo;</td>
+    </tr>
+    <tr>
+      <td><strong>Random 2-hop pairs</strong></td>
+      <td>The right difficulty, and many are false negatives — real acquaintances</td>
+    </tr>
+    <tr>
+      <td><strong>Suggested and declined</strong></td>
+      <td>A genuine negative, and biased: only ever suggested pairs appear</td>
+    </tr>
+    <tr>
+      <td>Suggested and ignored</td>
+      <td>Very weak; may mean &ldquo;not now&rdquo;</td>
+    </tr>
+    <tr>
+      <td>Suggested, requested, <strong>not accepted</strong></td>
+      <td>Strong negative — the recipient actively did not want it</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The practical mix is random 2-hop negatives for volume plus declined suggestions as hard negatives, with the explicit acknowledgement that <strong>the false-negative rate is high and irreducible</strong>: the absence of an edge is not evidence of the absence of a relationship. This caps achievable precision and is a property of the problem rather than a flaw in the pipeline.</p>
+<aside class="callout callout--warning" role="note">
+  <p class="callout__title"><span class="callout__label">Warning</span><span class="callout__heading">A declined suggestion is not necessarily a wrong prediction</span></p>
+  <div class="callout__body"><p>Someone may decline a suggestion precisely because the prediction was correct — an estranged relative, a former partner, an ex-colleague. Treating declines purely as model errors pushes the system toward suggesting people the user has no relationship with, which is worse. Declines are a negative for <em>suggestion value</em>, not for <em>relationship existence</em>, and the model should learn to suppress them without concluding the pair are strangers.</p></div>
+</aside><h2 id="evaluation">Evaluation<a class="heading-anchor" href="#evaluation" aria-label="Link to this section">#</a></h2>
+<h3 id="offline">Offline<a class="heading-anchor" href="#offline" aria-label="Link to this section">#</a></h3>
+<p>Use the graph&rsquo;s own time structure: train on the graph as of time <em>T</em>, evaluate on edges that appeared between <em>T</em> and <em>T + Δ</em>.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Metric</th>
+      <th>Role</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Recall@20 of edges that actually formed</strong></td>
+      <td>Primary</td>
+    </tr>
+    <tr>
+      <td>Precision@20</td>
+      <td>What share of suggestions were real connections</td>
+    </tr>
+    <tr>
+      <td><strong>AUC against sampled negatives</strong></td>
+      <td>Standard link-prediction metric; sensitive to the negative sampling choice</td>
+    </tr>
+    <tr>
+      <td>MRR of the first formed edge</td>
+      <td>How high the best suggestion ranks</td>
+    </tr>
+    <tr>
+      <td><strong>Segmented: by degree</strong> — new users, low-degree, high-degree</td>
+      <td>A user with 3 friends is a completely different problem than one with 2,000</td>
+    </tr>
+    <tr>
+      <td><strong>Lift over Adamic–Adar</strong></td>
+      <td>The honest measure of whether the model earns its complexity</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The last row is the one to insist on. Any model here must be compared against the heuristic, not against a random baseline, and the gain is often modest. A GNN that beats Adamic–Adar by 2% on Recall@20 may not justify its operational cost.</p>
+<h3 id="online">Online<a class="heading-anchor" href="#online" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Metric</th>
+      <th>Role</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Accepted requests per suggestion impression</strong></td>
+      <td>Primary</td>
+    </tr>
+    <tr>
+      <td>Accepted requests per user per month</td>
+      <td>Primary</td>
+    </tr>
+    <tr>
+      <td><strong>Acceptance rate of sent requests</strong></td>
+      <td>Quality of the suggestion, not just its appeal</td>
+    </tr>
+    <tr>
+      <td><strong>Dismiss and &ldquo;don&rsquo;t show again&rdquo; rate</strong></td>
+      <td>Guardrail — the dissatisfaction signal</td>
+    </tr>
+    <tr>
+      <td><strong>Report / block rate following a suggestion</strong></td>
+      <td><strong>Critical guardrail.</strong> This catches the harmful-suggestion failure</td>
+    </tr>
+    <tr>
+      <td>Downstream engagement of new connections</td>
+      <td>The real value: a connection that never interacts added nothing</td>
+    </tr>
+    <tr>
+      <td>New-user time-to-<em>k</em>-connections</td>
+      <td>Primary for onboarding</td>
+    </tr>
+    <tr>
+      <td>Graph density and clustering coefficient over time</td>
+      <td>Long-term health</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Report and block rate following a suggestion is the metric that matters most and is easiest to omit.</strong> It is the only signal that detects the system suggesting someone a user actively does not want to encounter, and that failure mode is more damaging than any amount of mediocre ranking.</p>
+<h2 id="failure-handling">Failure handling<a class="heading-anchor" href="#failure-handling" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Failure</th>
+      <th>Behaviour</th>
+      <th>Response</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Precomputed candidates unavailable</td>
+      <td>No suggestions</td>
+      <td>Fall back to a cheap online 1-hop-plus-popular heuristic, or show nothing. <strong>Showing nothing is acceptable</strong></td>
+    </tr>
+    <tr>
+      <td>Graph store unavailable</td>
+      <td>Cannot compute or filter</td>
+      <td>Serve the last precomputed set; <strong>the blocklist filter must still apply</strong> — see below</td>
+    </tr>
+    <tr>
+      <td><strong>Blocklist / declined filter unavailable</strong></td>
+      <td>Could suggest a blocked person</td>
+      <td><strong>Fail closed: show no suggestions.</strong> This is non-negotiable</td>
+    </tr>
+    <tr>
+      <td>Embedding store unavailable</td>
+      <td>Lose one feature group</td>
+      <td>A null the model tolerates</td>
+    </tr>
+    <tr>
+      <td>Batch job failed overnight</td>
+      <td>Candidates are a day stale</td>
+      <td>Tolerable; alert. Stale suggestions are a minor quality issue</td>
+    </tr>
+    <tr>
+      <td>New user with a tiny 2-hop set</td>
+      <td>Almost no candidates</td>
+      <td>Expand to 3 hops, use contact-book matches and affiliation signals</td>
+    </tr>
+    <tr>
+      <td>Spam account farming suggestions</td>
+      <td>Many requests, few accepts, user harm</td>
+      <td>The candidate acceptance-rate feature plus separate authenticity detection</td>
+    </tr>
+    <tr>
+      <td>Model suggests someone a user blocked elsewhere</td>
+      <td>Serious user-trust failure</td>
+      <td>Blocks, mutes and reports are hard filters, applied last, never features</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--warning" role="note">
+  <p class="callout__title"><span class="callout__label">Warning</span><span class="callout__heading">The block and decline filters fail closed, always</span></p>
+  <div class="callout__body"><p>Every other component in this system degrades by showing worse suggestions. Suggesting someone a user has blocked, reported, or explicitly dismissed is a different category of failure — it can put someone in contact with a person they took action to avoid. If those filters cannot be applied, the correct behaviour is to show no suggestions at all.</p></div>
+</aside><h2 id="privacy-the-defining-constraint">Privacy: the defining constraint<a class="heading-anchor" href="#privacy-the-defining-constraint" aria-label="Link to this section">#</a></h2>
+<p>This feature&rsquo;s failures have caused real harm, and a design that does not address them directly is incomplete.</p>
+<p><strong>The suggestion is itself a disclosure.</strong> Suggesting B to A tells A that the system believes they are connected — through a mutual friend, a shared contact book, a co-location, or an inference A cannot see. Documented harm from exactly this: a patient recognising other patients from a clinic, people being outed, a person with a protected address being suggested to someone they fled, an estranged family member surfacing.</p>
+<p>Consequences for the design:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Principle</th>
+      <th>Implementation</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Never reveal the reason when the reason is sensitive</strong></td>
+      <td>&ldquo;You have 3 mutual friends&rdquo; is fine. &ldquo;Appeared in your contacts&rdquo; is often fine. <strong>Co-location is not</strong></td>
+    </tr>
+    <tr>
+      <td><strong>Do not use location co-presence as a signal</strong> by default</td>
+      <td>The documented harm is highest here, and the signal is replaceable</td>
+    </tr>
+    <tr>
+      <td><strong>Contact-book matching needs real consent</strong></td>
+      <td>And must be one-directional: B uploading their contacts should not expose B&rsquo;s details to A beyond what B agreed</td>
+    </tr>
+    <tr>
+      <td><strong>Honour every negative action as a permanent hard filter</strong></td>
+      <td>Block, report, dismiss, &ldquo;don&rsquo;t show again&rdquo; — permanently, in both directions</td>
+    </tr>
+    <tr>
+      <td><strong>Blocks propagate</strong></td>
+      <td>If A blocked B, neither is suggested to the other, ever</td>
+    </tr>
+    <tr>
+      <td><strong>Allow opting out of being suggested</strong></td>
+      <td>Not just of seeing suggestions. People at risk need this, and it must be findable</td>
+    </tr>
+    <tr>
+      <td><strong>Minors</strong></td>
+      <td>Severely restricted: adults not suggested to minors outside existing strong connections</td>
+    </tr>
+    <tr>
+      <td><strong>Protected and high-risk accounts</strong></td>
+      <td>Excluded from suggestion entirely on request, with no residual inference path</td>
+    </tr>
+    <tr>
+      <td><strong>Do not use deleted or hidden relationships</strong></td>
+      <td>An unfriend is a decision, not a signal to re-suggest</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Differential-privacy-style thinking applies to the aggregate too.</strong> A suggestion derived from a single mutual friend can reveal that one specific person&rsquo;s connections. Requiring a minimum number of independent paths before suggesting — two or three mutual friends rather than one — reduces how much any individual&rsquo;s graph is exposed through someone else&rsquo;s suggestions, at a measurable cost in recall for low-degree users. That trade should be made deliberately.</p>
+<h2 id="trade-offs">Trade-offs<a class="heading-anchor" href="#trade-offs" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>2-hop restriction</strong> reduces 10¹⁸ pairs to thousands and loses genuine connections more than two hops away, which matters most for new and low-degree users — hence the 3-hop fallback for them.</li>
+<li><strong>Gradient-boosted trees on engineered graph features</strong> are cheap, strong and debuggable; a GNN adds quality and substantial operational cost, and must be justified against the Adamic–Adar baseline rather than against random.</li>
+<li><strong>Accepted-requests objective</strong> measures real connections and gives sparser labels than sent requests.</li>
+<li><strong>High irreducible false-negative rate</strong> in negatives caps precision; it is a property of the problem, since a missing edge is not a missing relationship.</li>
+<li><strong>Treating declines as suggestion-negatives rather than relationship-negatives</strong> keeps the model from drifting toward suggesting strangers, and makes the label semantics subtler to explain.</li>
+<li><strong>Requiring multiple independent paths</strong> before suggesting lowers recall for low-degree users and reduces how much one person&rsquo;s graph leaks through another&rsquo;s suggestions.</li>
+<li><strong>Dropping co-location signals</strong> gives up real predictive power and removes this feature&rsquo;s most harmful failure mode. That is the right trade and it should be stated as a deliberate choice, not an oversight.</li>
+</ul>
+<h2 id="interview-follow-up-questions">Interview follow-up questions<a class="heading-anchor" href="#interview-follow-up-questions" aria-label="Link to this section">#</a></h2>
+<p><strong>&ldquo;The candidate space is 10¹⁸ pairs. How do you make this tractable?&rdquo;</strong> Restrict to the second-degree neighbourhood. Most new edges close a triangle, so friends-of-friends cuts 10¹⁸ to a few thousand per user. The structure that predicts the link is also what makes the candidate set affordable, and the expansion runs in batch because 2-hop traversal is too expensive per request.</p>
+<p><strong>&ldquo;Why Adamic–Adar rather than counting mutual friends?&rdquo;</strong> Because a mutual friend&rsquo;s informativeness is inversely related to their degree. Sharing a friend who has 20 connections is strong evidence; sharing one who has 10,000 is nearly meaningless. Adamic–Adar weights each common neighbour by <code>1 / log(degree)</code>; plain counting treats them identically.</p>
+<p><strong>&ldquo;What is wrong with training on sent requests?&rdquo;</strong> It optimises which profiles look appealing, not which relationships are real, and unaccepted requests are a negative experience for the recipient. Train on <strong>accepted</strong> requests, which requires both parties to agree the connection exists.</p>
+<p><strong>&ldquo;Your negatives are non-connected 2-hop pairs. What is the problem?&rdquo;</strong> Many of them genuinely know each other and simply have not connected here. The false-negative rate is high and irreducible — absence of an edge is not absence of a relationship — which caps achievable precision as a property of the problem rather than a pipeline defect.</p>
+<p><strong>&ldquo;A user declines a suggestion. Was the model wrong?&rdquo;</strong> Not necessarily, and this distinction matters. People decline precisely because the prediction was right — an estranged relative, a former partner. Treat a decline as a negative for <em>suggestion value</em>, not for <em>relationship existence</em>, or the model drifts toward suggesting strangers.</p>
+<p><strong>&ldquo;What is the single biggest modelling improvement over the heuristic?&rdquo;</strong> Mutual-friend <em>quality</em> instead of count: the degrees of the mutual friends, and whether they are connected to each other. Three mutually-connected mutual friends indicate a real cluster; three unconnected high-degree ones indicate almost nothing.</p>
+<p><strong>&ldquo;Would you use location co-presence as a signal?&rdquo;</strong> No, by default. It is predictive and it is the source of this feature&rsquo;s most serious documented harms — suggesting fellow patients at a clinic, or surfacing someone a user has fled. The signal is largely replaceable by graph and affiliation features, so dropping it is a deliberate trade, not an oversight.</p>
+<p><strong>&ldquo;Which guardrail metric would you insist on?&rdquo;</strong> Report and block rate following a suggestion. It is the only signal that detects the system putting a user in front of someone they actively want to avoid, and that failure is far more damaging than any amount of mediocre ranking.</p>
+<p><strong>&ldquo;The blocklist service is down. What do you show?&rdquo;</strong> Nothing. Every other failure here degrades to worse suggestions; suggesting a blocked person can put someone in contact with an individual they took deliberate action to avoid. That filter fails closed.</p>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>What makes the candidate space tractable, and what justifies it?</strong> Restriction to the 2-hop neighbourhood, which cuts ~10¹⁸ possible pairs to a few thousand. It is justified because the overwhelming majority of new edges close a triangle — triadic closure — so the structure that predicts the link also bounds the search.</p>
+<p><strong>Why is Adamic–Adar better than a mutual-friend count?</strong> It discounts each common neighbour by <code>1 / log(degree)</code>, so a shared friend with few connections counts far more than one with thousands. Plain counting cannot distinguish a close shared contact from a celebrity account.</p>
+<p><strong>What should the label be, and why not the obvious alternative?</strong> An accepted request. Training on sent requests optimises profile appeal rather than real relationships, and unaccepted requests are a negative experience for the recipient.</p>
+<p><strong>Why is the false-negative rate irreducible here?</strong> Because a pair with no edge may well know each other and simply not have connected on this platform. Absence of an edge is not absence of a relationship, so the negatives are contaminated no matter how they are sampled.</p>
+<p><strong>What is the right interpretation of a declined suggestion?</strong> A negative for the value of suggesting that pair, not evidence that they are strangers. People decline because the prediction was correct — estranged relatives, former partners — and conflating the two pushes the model toward suggesting people with no relationship at all.</p>
+<p><strong>Which metric detects the harmful-suggestion failure?</strong> Report and block rate following a suggestion. Acceptance rate and dismiss rate measure quality; only reports and blocks reveal that the system surfaced someone the user actively wanted to avoid.</p>
+<p><strong>Name three privacy rules this design enforces.</strong> Never reveal a sensitive reason for a suggestion (and do not use co-location at all by default); honour block, report and dismiss as permanent bidirectional hard filters; and allow users to opt out of <em>being suggested</em>, not merely of seeing suggestions.</p>
+<h2 id="summary">Summary<a class="heading-anchor" href="#summary" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Link prediction</strong> over a billion-node graph, with a candidate space of ~10¹⁸ pairs made tractable by restricting to the <strong>2-hop neighbourhood</strong>.</li>
+<li><strong>Triadic closure dominates</strong>, and <strong>Adamic–Adar</strong> — weighting common neighbours by inverse log degree — is both the candidate ranker and the baseline any model must beat.</li>
+<li>Train on <strong>accepted</strong> requests, not sent ones.</li>
+<li>The biggest gain over the heuristic is <strong>mutual-friend quality</strong>: their degrees, and whether they are connected to each other.</li>
+<li><strong>Gradient-boosted trees on engineered graph features</strong> is the pragmatic choice; a GNN must justify its cost against Adamic–Adar, not against random.</li>
+<li>Negatives are contaminated by a <strong>high, irreducible false-negative rate</strong>, and a <strong>decline is a suggestion-negative, not a relationship-negative</strong>.</li>
+<li>Candidates are <strong>precomputed in batch</strong>, re-ranked online with the day&rsquo;s new edges, declines and blocks.</li>
+<li>Evaluate on <strong>edges that formed after a cut-off</strong>, segmented by degree, and always report <strong>lift over Adamic–Adar</strong>.</li>
+<li><strong>Report and block rate after a suggestion</strong> is the guardrail that catches the harmful failure.</li>
+<li><strong>Privacy is the defining constraint</strong>: no co-location signals, no sensitive reasons disclosed, permanent bidirectional hard filters on block and decline, an opt-out from being suggested, and <strong>fail closed when the blocklist is unavailable</strong>.</li>
+</ul>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/ml-system-design/case-studies/personalized-news-feed/">Designing a Personalized News Feed</a> — the graph this builds is what the feed ranks</li>
+<li><a href="/ml-system-design/foundations/retrieval-and-ranking/">Retrieval and Ranking</a></li>
+<li><a href="/ml-system-design/foundations/data-and-labels/">Data and Labels</a> — negative sampling in general</li>
+<li><a href="/ml-system-design/foundations/evaluation/">Offline and Online Evaluation</a></li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Ali Aminian and Alex Xu. <em>Machine Learning System Design Interview</em>. 2023, chapter on people you may know.</li>
+<li>Lada Adamic and Eytan Adar. <em>Friends and neighbors on the Web</em> (Social Networks, 2003) — the Adamic–Adar index.</li>
+<li>David Liben-Nowell and Jon Kleinberg. <em>The Link-Prediction Problem for Social Networks</em> (JASIST 2007) — the comparative evaluation of structural heuristics.</li>
+<li>William L. Hamilton, Rex Ying and Jure Leskovec. <em>Inductive Representation Learning on Large Graphs</em> (GraphSAGE, NeurIPS 2017).</li>
+<li>Aditya Grover and Jure Leskovec. <em>node2vec: Scalable Feature Learning for Networks</em> (KDD 2016).</li>
+<li>Rex Ying et al. <em>Graph Convolutional Neural Networks for Web-Scale Recommender Systems</em> (PinSage, KDD 2018) — GNNs at production scale.</li>
+<li>Kashmir Hill. Reporting on People You May Know and its privacy consequences (Gizmondo/Fusion, 2017–2018) — the documented harms that shape the constraints above.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/case-studies/personalized-news-feed/">
+        <span class="card__eyebrow">Case Studies</span>
+        <span class="card__title">Personalized news feed</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/foundations/retrieval-and-ranking/">
+        <span class="card__eyebrow">Foundations</span>
+        <span class="card__title">Retrieval and ranking</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/foundations/evaluation/">
+        <span class="card__eyebrow">Foundations</span>
+        <span class="card__title">Evaluation</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/case-studies/street-view-blurring/">
+        <span class="card__eyebrow">Case Studies</span>
+        <span class="card__title">Street View blurring</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/case-studies/ad-click-prediction/">
+        <span class="card__eyebrow">Case Studies</span>
+        <span class="card__title">Ad click prediction</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/ml-system-design/case-studies/personalized-news-feed/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Personalized news feed</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#clarify-the-problem">Clarify the problem</a></li>
+    <li><a href="#frame-as-an-ml-problem">Frame as an ML problem</a>
+      <ul>
+        <li><a href="#the-dominant-baseline">The dominant baseline</a></li>
+      </ul>
+    </li>
+    <li><a href="#candidate-generation-the-graph-solves-the-quadratic-problem">Candidate generation: the graph solves the quadratic problem</a></li>
+    <li><a href="#features">Features</a></li>
+    <li><a href="#model">Model</a>
+      <ul>
+        <li><a href="#negative-sampling-is-unusually-hard-here">Negative sampling is unusually hard here</a></li>
+      </ul>
+    </li>
+    <li><a href="#evaluation">Evaluation</a>
+      <ul>
+        <li><a href="#offline">Offline</a></li>
+        <li><a href="#online">Online</a></li>
+      </ul>
+    </li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#privacy-the-defining-constraint">Privacy: the defining constraint</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">Machine Learning System Design Knowledge Hub</p>
+      <p>Frame the problem. Build the pipeline. Measure what matters.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/ml-system-design/about/">About &amp; conventions</a></li><li><a href="/ml-system-design/tags/">All tags</a></li>
+      <li><a href="/ml-system-design/index.xml">RSS feed</a></li>
+      <li><a href="/ml-system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/ml-system-design/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+<script src="/ml-system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/ml-system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

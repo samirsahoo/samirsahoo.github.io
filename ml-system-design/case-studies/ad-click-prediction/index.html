@@ -1,0 +1,910 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Designing Ad Click Prediction on Social Platforms · Machine Learning System Design Knowledge Hub</title>
+<meta name="description" content="Predicting click probability where the output becomes a bid: why calibration matters more than ranking quality, the auction and expected-cost-per-mille, feature crosses and DLRM-style embeddings, delayed conversion labels, continuous training, and the budget pacing that sits outside the model.">
+<link rel="canonical" href="https://samirsahoo.github.io/ml-system-design/case-studies/ad-click-prediction/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="Machine Learning System Design Knowledge Hub">
+<meta property="og:title" content="Designing Ad Click Prediction on Social Platforms">
+<meta property="og:description" content="Predicting click probability where the output becomes a bid: why calibration matters more than ranking quality, the auction and expected-cost-per-mille, feature crosses and DLRM-style embeddings, delayed conversion labels, continuous training, and the budget pacing that sits outside the model.">
+<meta property="og:url" content="https://samirsahoo.github.io/ml-system-design/case-studies/ad-click-prediction/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Designing Ad Click Prediction on Social Platforms">
+<meta name="twitter:description" content="Predicting click probability where the output becomes a bid: why calibration matters more than ranking quality, the auction and expected-cost-per-mille, feature crosses and DLRM-style embeddings, delayed conversion labels, continuous training, and the budget pacing that sits outside the model.">
+<meta name="keywords" content="ml-system-design, case-study, ads, calibration, ctr-prediction, auction">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"Predicting click probability where the output becomes a bid: why calibration matters more than ranking quality, the auction and expected-cost-per-mille, feature crosses and DLRM-style embeddings, delayed conversion labels, continuous training, and the budget pacing that sits outside the model.","headline":"Designing Ad Click Prediction on Social Platforms","inLanguage":"en","isAccessibleForFree":true,"keywords":"ml-system-design, case-study, ads, calibration, ctr-prediction, auction","proficiencyLevel":"Advanced","publisher":{"@type":"Organization","name":"Machine Learning System Design Knowledge Hub"},"url":"https://samirsahoo.github.io/ml-system-design/case-studies/ad-click-prediction/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/ml-system-design/","name":"Machine Learning System Design Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/ml-system-design/case-studies/","name":"Case Studies","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/ml-system-design/case-studies/ad-click-prediction/","name":"Ad click prediction","position":3}]}
+</script>
+
+<link rel="icon" href="/ml-system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/ml-system-design/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-case-studies">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/ml-system-design/" aria-label="Machine Learning System Design Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/ml-system-design/search/" method="get" data-index="/ml-system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/ml-system-design/learning-paths/">Learning paths</a>
+      <a href="">Glossary</a>
+      <a href="/ml-system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <a class="nav-tree__leaf" href="/ml-system-design/learning-paths/">Learning Paths</a>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/ml-system-design/foundations/">Foundations</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/data-and-labels/">Data and labels</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/feature-engineering/">Feature engineering</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/evaluation/">Evaluation</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/retrieval-and-ranking/">Retrieval and ranking</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/monitoring-and-drift/">Monitoring and drift</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/ml-system-design/case-studies/">Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/visual-search/">Visual search</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/street-view-blurring/">Street View blurring</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/video-search/">Video search</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/harmful-content-detection/">Harmful content detection</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/video-recommendation/">Video recommendation</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/ad-click-prediction/" aria-current="page">Ad click prediction</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/event-recommendation/">Event recommendation</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/similar-listings/">Similar listings</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/personalized-news-feed/">Personalized news feed</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/people-you-may-know/">People you may know</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/ml-system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/ml-system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/ml-system-design/">Home</a></li>
+    <li><a href="/ml-system-design/case-studies/">Case Studies</a></li>
+    <li><span aria-current="page">Ad click prediction</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Designing Ad Click Prediction on Social Platforms</h1><p class="article__lede" itemprop="description">Predicting click probability where the output becomes a bid: why calibration matters more than ranking quality, the auction and expected-cost-per-mille, feature crosses and DLRM-style embeddings, delayed conversion labels, continuous training, and the budget pacing that sits outside the model.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--advanced">Advanced</span></li>
+  <li>17 min read</li>
+  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/ml-system-design/tags/ml-system-design/">#Ml-System-Design</a><a class="tag" href="/ml-system-design/tags/case-study/">#Case-Study</a><a class="tag" href="/ml-system-design/tags/ads/">#Ads</a><a class="tag" href="/ml-system-design/tags/calibration/">#Calibration</a><a class="tag" href="/ml-system-design/tags/ctr-prediction/">#Ctr-Prediction</a><a class="tag" href="/ml-system-design/tags/auction/">#Auction</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/ml-system-design/introduction/">Introduction</a>, <a href="/ml-system-design/foundations/evaluation/">Evaluation</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#clarify-the-problem">Clarify the problem</a></li>
+    <li><a href="#frame-as-an-ml-problem">Frame as an ML problem</a>
+      <ul>
+        <li><a href="#the-full-objective-is-not-just-pclick">The full objective is not just P(click)</a></li>
+      </ul>
+    </li>
+    <li><a href="#data-and-labels">Data and labels</a>
+      <ul>
+        <li><a href="#the-delayed-conversion-problem">The delayed-conversion problem</a></li>
+        <li><a href="#click-fraud-corrupts-labels">Click fraud corrupts labels</a></li>
+      </ul>
+    </li>
+    <li><a href="#features-and-the-interaction-problem">Features and the interaction problem</a>
+      <ul>
+        <li><a href="#why-dlrm-style-architectures">Why DLRM-style architectures</a></li>
+      </ul>
+    </li>
+    <li><a href="#calibration-in-practice">Calibration in practice</a></li>
+    <li><a href="#serving">Serving</a>
+      <ul>
+        <li><a href="#budget-pacing-belongs-outside-the-model">Budget pacing belongs outside the model</a></li>
+      </ul>
+    </li>
+    <li><a href="#continuous-training">Continuous training</a></li>
+    <li><a href="#evaluation">Evaluation</a>
+      <ul>
+        <li><a href="#offline">Offline</a></li>
+        <li><a href="#online">Online</a></li>
+      </ul>
+    </li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#privacy-and-policy">Privacy and policy</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="overview">Overview<a class="heading-anchor" href="#overview" aria-label="Link to this section">#</a></h2>
+<p>A user opens a social feed and one slot is an advertisement. Thousands of advertisers want it. The platform must pick one, and to pick well it must predict, for each candidate ad, the probability this user clicks it.</p>
+<p>What makes this different from every other ranking problem in this hub is that <strong>the prediction is consumed as a number, not as an ordering</strong>. The ad that wins is the one with the highest expected revenue:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">eCPM = P(click) × bid × 1000
+</span></span></code></pre></div><p>If P(click) is correctly <em>ordered</em> but systematically 2× too high, the ranking is unchanged and the business is broken: the platform under-charges, over-delivers, exhausts budgets wrongly and mis-reports to advertisers. <strong>Calibration is the primary model requirement</strong>, which is unusual and is the organising fact of the design.</p>
+<p>Follows the <a href="/ml-system-design/introduction/">ML system design framework</a>.</p>
+<h2 id="clarify-the-problem">Clarify the problem<a class="heading-anchor" href="#clarify-the-problem" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Question</th>
+      <th>Assumption</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Pricing model</td>
+      <td><strong>Second-price-style auction</strong>, advertisers bid per click (CPC) or per conversion (CPA)</td>
+    </tr>
+    <tr>
+      <td>What do we predict?</td>
+      <td>P(click), and for CPA campaigns also P(conversion | click)</td>
+    </tr>
+    <tr>
+      <td>Volume</td>
+      <td>10 billion ad impressions a day; 100,000 candidate ads per request before filtering</td>
+    </tr>
+    <tr>
+      <td>Latency</td>
+      <td>The ad decision must fit inside the feed&rsquo;s budget: <strong>under 50 ms</strong></td>
+    </tr>
+    <tr>
+      <td>Click-through rate</td>
+      <td>~1%, so heavily imbalanced</td>
+    </tr>
+    <tr>
+      <td>Conversion delay</td>
+      <td>Minutes to <strong>30 days</strong></td>
+    </tr>
+    <tr>
+      <td>Is the model shared across placements?</td>
+      <td>One model with placement as a feature; per-placement calibration</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Out of scope: the advertiser-facing campaign tools, creative generation, brand-safety classification (consumed as a filter), billing and fraud detection beyond click fraud&rsquo;s effect on labels.</p>
+<h2 id="frame-as-an-ml-problem">Frame as an ML problem<a class="heading-anchor" href="#frame-as-an-ml-problem" aria-label="Link to this section">#</a></h2>
+<p><strong>Binary classification with a calibrated probability output.</strong> Not learning-to-rank, despite being a ranking system, because a pairwise or listwise loss optimises ordering and destroys calibration — which is exactly what the auction needs.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Objective</th>
+      <th>Why it is or is not used</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Pointwise log loss</strong></td>
+      <td><strong>Chosen.</strong> Proper scoring rule; the minimiser is the true probability</td>
+    </tr>
+    <tr>
+      <td>Pairwise ranking loss</td>
+      <td>Better ordering, no calibrated output. Disqualified</td>
+    </tr>
+    <tr>
+      <td>Weighted log loss for imbalance</td>
+      <td>Only with explicit recalibration afterwards</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">Why log loss and not AUC</span></p>
+  <div class="callout__body"><p>Log loss is a <em>proper scoring rule</em>: it is minimised by reporting the true probability, so optimising it drives calibration directly. AUC only measures ordering, so a model can have excellent AUC and be badly calibrated. In an auction the number is spent, not just compared, so the loss has to be log loss.</p></div>
+</aside><h3 id="the-full-objective-is-not-just-pclick">The full objective is not just P(click)<a class="heading-anchor" href="#the-full-objective-is-not-just-pclick" aria-label="Link to this section">#</a></h3>
+<p>Revenue optimisation alone degrades the product. Real systems rank by a blended value:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">value = P(click) × bid                                   (CPC campaigns)
+</span></span><span class="line"><span class="cl">      = P(click) × P(conversion | click) × bid           (CPA campaigns)
+</span></span><span class="line"><span class="cl">      − λ · P(hide or report the ad)                     (user-experience cost)
+</span></span><span class="line"><span class="cl">      + μ · predicted long-term advertiser value         (optional)
+</span></span></code></pre></div><p>The <code>− λ · P(hide)</code> term is the ads equivalent of the negative terms in <a href="/ml-system-design/case-studies/video-recommendation/">video recommendation</a>: without it, the system maximises short-term revenue by showing irritating ads and slowly loses the audience that makes the inventory valuable.</p>
+<h2 id="data-and-labels">Data and labels<a class="heading-anchor" href="#data-and-labels" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Label</th>
+      <th>Source</th>
+      <th>Delay</th>
+      <th>Note</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Impression</strong></td>
+      <td>Served and in viewport</td>
+      <td>Seconds</td>
+      <td>The denominator. Viewability matters — an ad scrolled past was not shown</td>
+    </tr>
+    <tr>
+      <td><strong>Click</strong></td>
+      <td>User click</td>
+      <td>Seconds</td>
+      <td>Primary label</td>
+    </tr>
+    <tr>
+      <td><strong>Conversion</strong></td>
+      <td>Advertiser pixel or app SDK</td>
+      <td><strong>Minutes to 30 days</strong></td>
+      <td>The CPA label; the hard one</td>
+    </tr>
+    <tr>
+      <td>Hide / report ad</td>
+      <td>Explicit</td>
+      <td>Seconds</td>
+      <td>The negative-experience label</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h3 id="the-delayed-conversion-problem">The delayed-conversion problem<a class="heading-anchor" href="#the-delayed-conversion-problem" aria-label="Link to this section">#</a></h3>
+<p>A conversion can arrive 30 days after the click. So at training time, a click with no conversion yet is <strong>ambiguous</strong>: it may be a true negative, or a conversion that has not happened yet.</p>
+<p>Training naively on &ldquo;no conversion recorded so far&rdquo; biases the model downward, badly for recent data — which is the data you most want to train on.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Approach</th>
+      <th>Mechanism</th>
+      <th>Trade-off</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Wait for the full window</strong></td>
+      <td>Only train on clicks older than 30 days</td>
+      <td>Unbiased, and the model is a month stale</td>
+    </tr>
+    <tr>
+      <td><strong>Short attribution window</strong></td>
+      <td>Count only conversions within, say, 1 day</td>
+      <td>Fast and unbiased <em>for that definition</em>; undercounts long funnels</td>
+    </tr>
+    <tr>
+      <td><strong>Delayed-feedback model</strong></td>
+      <td>Jointly model P(conversion) and the delay distribution, treating un-converted recent clicks as censored observations</td>
+      <td><strong>Chosen.</strong> Correct and more complex</td>
+    </tr>
+    <tr>
+      <td>Importance weighting by elapsed time</td>
+      <td>Weight recent negatives by the probability a conversion is still pending</td>
+      <td>Simpler approximation of the above</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The delayed-feedback formulation treats this as <strong>survival analysis</strong>: a click without a conversion is right-censored, and the model estimates both whether a conversion will occur and when. It is the standard answer and worth naming, because the naive alternative silently biases every recent training example.</p>
+<h3 id="click-fraud-corrupts-labels">Click fraud corrupts labels<a class="heading-anchor" href="#click-fraud-corrupts-labels" aria-label="Link to this section">#</a></h3>
+<p>Automated and incentivised clicks create positives with no user intent. Left in, the model learns to predict bot behaviour.</p>
+<p>Defences: filter known bot traffic and data-centre IPs before labelling, drop clicks with implausible timing (sub-100 ms dwell, click before render), exclude accounts with anomalous click rates, and — as in <a href="https://samirsahoo.github.io/system-design/case-studies/ad-click-aggregation/" rel="noopener">ad click aggregation</a> — <strong>count everything and subtract later</strong>, so a fraud ruling can be applied retroactively rather than evidence being discarded at ingest.</p>
+<h2 id="features-and-the-interaction-problem">Features and the interaction problem<a class="heading-anchor" href="#features-and-the-interaction-problem" aria-label="Link to this section">#</a></h2>
+<p>CTR prediction is the problem that made feature interactions famous. The signal is overwhelmingly in <strong>combinations</strong>: this user segment × this ad category × this placement × this time of day. No single feature carries it.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Group</th>
+      <th>Examples</th>
+      <th>Cardinality</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>User</strong></td>
+      <td>Age bucket, region, language, device, interests, historical CTR</td>
+      <td>Mixed</td>
+    </tr>
+    <tr>
+      <td><strong>Ad / creative</strong></td>
+      <td>Advertiser id, campaign id, creative id, category, format, text and image embeddings</td>
+      <td><strong>Very high</strong></td>
+    </tr>
+    <tr>
+      <td><strong>User × ad</strong></td>
+      <td>Previous impressions of this campaign, clicks on this advertiser, topic affinity</td>
+      <td>Computed</td>
+    </tr>
+    <tr>
+      <td><strong>Context</strong></td>
+      <td>Placement, position in feed, time, session depth, network</td>
+      <td>Low</td>
+    </tr>
+    <tr>
+      <td><strong>Aggregate</strong></td>
+      <td>Campaign CTR (smoothed), creative CTR, advertiser quality score</td>
+      <td>Computed</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h3 id="why-dlrm-style-architectures">Why DLRM-style architectures<a class="heading-anchor" href="#why-dlrm-style-architectures" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Model</th>
+      <th>How it handles interactions</th>
+      <th>Note</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Logistic regression on hand-crossed features</td>
+      <td>Manual crosses</td>
+      <td>The historical baseline; strong and labour-intensive</td>
+    </tr>
+    <tr>
+      <td><strong>Factorisation machines</strong></td>
+      <td>Learns pairwise interactions via embeddings</td>
+      <td>Elegant; limited to second order</td>
+    </tr>
+    <tr>
+      <td><strong>Wide and deep</strong></td>
+      <td>Wide memorises crosses, deep generalises</td>
+      <td>Production-proven</td>
+    </tr>
+    <tr>
+      <td><strong>DLRM / DCN</strong></td>
+      <td>Embeddings for categoricals, explicit interaction layer, MLP on top</td>
+      <td><strong>Chosen.</strong> The industry pattern</td>
+    </tr>
+    <tr>
+      <td>Pure MLP on concatenated embeddings</td>
+      <td>Must learn interactions implicitly</td>
+      <td>Measurably worse at this task</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The decisive point: a plain MLP on concatenated embeddings learns feature interactions poorly, because it has to discover multiplicative structure through additive layers. An explicit interaction layer — pairwise dot products between embedding vectors — gives the model the structure directly, and that is why this architecture family dominates ads ranking.</p>
+<p><strong>Embedding tables are the memory cost.</strong> Hundreds of millions of ids (users, campaigns, creatives) × 32–64 dimensions is tens to hundreds of gigabytes — larger than the rest of the model by orders of magnitude, and the reason ads models are trained with model-parallel embedding sharding while the MLP is data-parallel.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">ids:          300 M (users, campaigns, creatives, publishers)
+</span></span><span class="line"><span class="cl">dimensions:   64
+</span></span><span class="line"><span class="cl">bytes:        4 (float32) or 2 (fp16)
+</span></span><span class="line"><span class="cl">table size:   300 M x 64 x 4 B = 77 GB       (fp32)
+</span></span><span class="line"><span class="cl">                              = 38 GB       (fp16)
+</span></span></code></pre></div><p><strong>Hash the long tail.</strong> Most ids appear a handful of times and cannot learn a useful embedding. Hashing rare ids into a fixed-size space bounds memory and accepts collisions, which cost little for ids that were never going to be learned anyway.</p>
+<h2 id="calibration-in-practice">Calibration in practice<a class="heading-anchor" href="#calibration-in-practice" aria-label="Link to this section">#</a></h2>
+<p>Training almost always distorts probabilities, and the auction needs them back.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Source of miscalibration</th>
+      <th>Fix</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Negative downsampling (universal in ads — 1% CTR means 99% negatives)</td>
+      <td><strong>Analytic correction</strong>: <code>p = p̂ / (p̂ + (1 − p̂)/w)</code> where <code>w</code> is the downsampling rate</td>
+    </tr>
+    <tr>
+      <td>Class weighting</td>
+      <td>Recalibrate after training</td>
+    </tr>
+    <tr>
+      <td>Distribution shift since training</td>
+      <td><strong>Online calibration</strong>: a lightweight per-segment correction updated continuously from recent outcomes</td>
+    </tr>
+    <tr>
+      <td>Per-placement and per-country differences</td>
+      <td>Separate calibration layers per segment</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The analytic downsampling correction is worth remembering exactly: it is a closed form, costs nothing, and omitting it inflates every predicted probability by a factor of the sampling rate.</p>
+<p>Measured with <strong>reliability diagrams and Expected Calibration Error</strong>, reported per segment, plus the single most interpretable check:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">predicted clicks over a period   vs   observed clicks
+</span></span><span class="line"><span class="cl">       1 043 112                          1 038 440      -&gt; 0.45% over
+</span></span></code></pre></div><p>That ratio, by placement and by country, is the number an ads team watches daily. A persistent 5% bias is a revenue error of the same magnitude.</p>
+<h2 id="serving">Serving<a class="heading-anchor" href="#serving" aria-label="Link to this section">#</a></h2>
+<p class="interactive-diagram">
+  <a class="button" href="/ml-system-design/diagrams/ad-click-prediction.html">Open the interactive diagram: Ad click prediction serving path</a>
+  <span class="interactive-diagram__note">Standalone page with zoom, light/dark themes and SVG/PNG export, generated with Archify.</span>
+</p>
+
+<figure class="diagram" aria-label="Ad serving path inside the feed request"><figcaption class="diagram__title">Ad serving path inside the feed request</figcaption>
+  <pre class="mermaid">flowchart LR
+    REQ[&#34;Feed request&#34;] --&gt; ELIG[&#34;Eligibility filter&lt;br/&gt;targeting, budget, policy,&lt;br/&gt;frequency cap, brand safety&#34;]
+    ELIG --&gt; C1[&#34;~100 000 ads -&gt; ~1 000&#34;]
+    C1 --&gt; LIGHT[&#34;Light ranker&lt;br/&gt;small model, cheap features&#34;]
+    LIGHT --&gt; C2[&#34;~1 000 -&gt; ~100&#34;]
+    C2 --&gt; FULL[&#34;Full CTR / CVR model&lt;br/&gt;DLRM, all features&#34;]
+    FULL --&gt; AUC[&#34;Auction&lt;br/&gt;eCPM = pCTR x bid&lt;br/&gt;minus user-cost term&#34;]
+    AUC --&gt; PACE[&#34;Budget pacing&lt;br/&gt;and frequency control&#34;]
+    PACE --&gt; WIN[&#34;Winning ad + price&#34;]</pre>
+</figure>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Stage</th>
+      <th>Items</th>
+      <th>Note</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Eligibility</strong></td>
+      <td>100,000 → 1,000</td>
+      <td>Not ML. Targeting match, active budget, policy, frequency caps, brand safety. <strong>Hard filters</strong></td>
+    </tr>
+    <tr>
+      <td><strong>Light ranker</strong></td>
+      <td>1,000 → 100</td>
+      <td>A small model so the expensive one scores fewer candidates</td>
+    </tr>
+    <tr>
+      <td><strong>Full model</strong></td>
+      <td>100</td>
+      <td>Calibrated pCTR and pCVR</td>
+    </tr>
+    <tr>
+      <td><strong>Auction</strong></td>
+      <td>100 → 1</td>
+      <td>eCPM ordering, second-price-style pricing</td>
+    </tr>
+    <tr>
+      <td><strong>Pacing</strong></td>
+      <td>1</td>
+      <td>Budget smoothing, outside the model</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">budget                       50 ms
+</span></span><span class="line"><span class="cl">  eligibility filtering      12 ms   (indexed targeting lookup)
+</span></span><span class="line"><span class="cl">  feature fetch              18 ms   &lt;- largest
+</span></span><span class="line"><span class="cl">  light ranking               5 ms
+</span></span><span class="line"><span class="cl">  full model inference        10 ms  (100 candidates, batched)
+</span></span><span class="line"><span class="cl">  auction + pacing            3 ms
+</span></span><span class="line"><span class="cl">  slack                       2 ms
+</span></span></code></pre></div><p><strong>Eligibility is the stage that is easy to under-rate.</strong> It is a hard-filter indexing problem, not an ML one, and it is where correctness lives: serving an ad whose budget is exhausted, or that violates its targeting, or that a user has capped, is a contractual failure rather than a quality regression.</p>
+<h3 id="budget-pacing-belongs-outside-the-model">Budget pacing belongs outside the model<a class="heading-anchor" href="#budget-pacing-belongs-outside-the-model" aria-label="Link to this section">#</a></h3>
+<p>An advertiser with a daily budget should have it spent evenly, not exhausted by 09:00. Pacing multiplies the bid by a controller-derived factor that tracks spend against a target curve.</p>
+<p>It sits outside the model deliberately: pacing is a <strong>control problem</strong> with a feedback loop, not a prediction problem, and encoding it as a model feature makes the model&rsquo;s behaviour depend on the hour in ways that are impossible to reason about or to debug.</p>
+<h2 id="continuous-training">Continuous training<a class="heading-anchor" href="#continuous-training" aria-label="Link to this section">#</a></h2>
+<p>Ads is the clearest case for very frequent retraining:</p>
+<ul>
+<li>Creatives and campaigns are created and paused continuously; a new campaign has no history.</li>
+<li>Creative fatigue is real — the same ad&rsquo;s CTR decays measurably within days.</li>
+<li>User interests and seasonality move.</li>
+<li>Labels arrive in seconds for clicks.</li>
+</ul>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Cadence</th>
+      <th>Used for</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Online / streaming updates</strong> (minutes)</td>
+      <td>Embedding tables for new campaigns and creatives; calibration layers</td>
+    </tr>
+    <tr>
+      <td><strong>Hourly or daily</strong> full retrain</td>
+      <td>The main model</td>
+    </tr>
+    <tr>
+      <td>Weekly</td>
+      <td>Architecture or feature changes, through the full evaluation path</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Distinguish refreshing from changing.</strong> Streaming updates to embeddings and calibration can be fully automated with light gates. An architecture or feature change is a new model and goes through offline evaluation, shadow deployment and an A/B test.</p>
+<h2 id="evaluation">Evaluation<a class="heading-anchor" href="#evaluation" aria-label="Link to this section">#</a></h2>
+<h3 id="offline">Offline<a class="heading-anchor" href="#offline" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Metric</th>
+      <th>Role</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Log loss</strong></td>
+      <td>Primary. Proper scoring rule; the thing the auction needs</td>
+    </tr>
+    <tr>
+      <td><strong>Relative information gain</strong> over the base-rate predictor</td>
+      <td>Log loss is hard to interpret in absolute terms; RIG normalises it</td>
+    </tr>
+    <tr>
+      <td><strong>Calibration: predicted/observed ratio</strong>, per segment</td>
+      <td>The business-critical check</td>
+    </tr>
+    <tr>
+      <td>Expected Calibration Error</td>
+      <td>Summary of the reliability diagram</td>
+    </tr>
+    <tr>
+      <td>PR AUC</td>
+      <td>Secondary, for ordering quality on an imbalanced label</td>
+    </tr>
+    <tr>
+      <td>ROC AUC</td>
+      <td>Reported, <strong>not</strong> optimised — it is insensitive to calibration</td>
+    </tr>
+    <tr>
+      <td>Segmented: per placement, country, new-campaign</td>
+      <td>Aggregate hides cold-start campaigns</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h3 id="online">Online<a class="heading-anchor" href="#online" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Metric</th>
+      <th>Role</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Revenue per thousand impressions</td>
+      <td>Primary</td>
+    </tr>
+    <tr>
+      <td><strong>Calibration drift</strong> (predicted vs observed clicks)</td>
+      <td>Primary</td>
+    </tr>
+    <tr>
+      <td>Advertiser-side: CPA against target, budget delivery rate</td>
+      <td>Primary — advertiser retention depends on it</td>
+    </tr>
+    <tr>
+      <td><strong>Ad hide and report rate</strong></td>
+      <td>Guardrail — the user-experience cost</td>
+    </tr>
+    <tr>
+      <td>Organic engagement on ad-bearing surfaces</td>
+      <td>Guardrail</td>
+    </tr>
+    <tr>
+      <td>p99 latency</td>
+      <td>Guardrail</td>
+    </tr>
+    <tr>
+      <td>Share of budget delivered smoothly</td>
+      <td>Guardrail for pacing</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h2 id="failure-handling">Failure handling<a class="heading-anchor" href="#failure-handling" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Failure</th>
+      <th>Consequence</th>
+      <th>Response</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Model unavailable</td>
+      <td>No pCTR, no auction</td>
+      <td>Fall back to the light ranker, then to a <strong>historical-CTR heuristic</strong>. Never serve no ad into a monetised slot without accounting for it</td>
+    </tr>
+    <tr>
+      <td><strong>Calibration drifts high</strong></td>
+      <td>Over-prediction → over-delivery, budgets exhausted early, advertisers over-charged relative to value</td>
+      <td>The online calibration layer corrects within minutes; alert on predicted/observed by segment</td>
+    </tr>
+    <tr>
+      <td>Calibration drifts low</td>
+      <td>Under-delivery, unspent budgets, lost revenue</td>
+      <td>Same mechanism</td>
+    </tr>
+    <tr>
+      <td>Feature store slow</td>
+      <td>Latency breach inside the feed budget</td>
+      <td>Per-group timeouts; degrade to the light ranker</td>
+    </tr>
+    <tr>
+      <td>Budget data stale</td>
+      <td><strong>Overspend</strong> — a contractual failure</td>
+      <td>Budget state is read from a strongly consistent store, not a cache; pacing fails closed by stopping delivery</td>
+    </tr>
+    <tr>
+      <td>New campaign has no history</td>
+      <td>Mis-predicted CTR, usually too low</td>
+      <td>Explicit exploration budget for new campaigns, plus smoothed priors by category and advertiser</td>
+    </tr>
+    <tr>
+      <td>Click fraud spike</td>
+      <td>Label corruption and inflated reported performance</td>
+      <td>Filter at ingest, and reconcile retroactively so rulings can be applied</td>
+    </tr>
+    <tr>
+      <td>Embedding table version mismatch</td>
+      <td>Meaningless predictions</td>
+      <td>Pin the model and table versions together</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--warning" role="note">
+  <p class="callout__title"><span class="callout__label">Warning</span><span class="callout__heading">Budget state must never be read from a cache</span></p>
+  <div class="callout__body"><p>Serving an ad whose budget is exhausted is overspend, and overspend is a refund and a contractual breach rather than a quality regression. Budget and frequency-cap state come from a strongly consistent store, and when that store is unavailable the pacing layer <strong>stops delivery</strong> rather than guessing.</p></div>
+</aside><h2 id="privacy-and-policy">Privacy and policy<a class="heading-anchor" href="#privacy-and-policy" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Privacy is now a first-class design constraint.</strong> Platform restrictions on cross-app tracking and third-party cookies have removed features these models historically relied on, which is why on-platform signals, contextual features and aggregated/differentially-private measurement have grown in importance. A design that assumes unrestricted cross-site identifiers is describing a system that no longer exists in several markets.</li>
+<li><strong>Sensitive-category targeting is prohibited</strong> — health, sexual orientation, religion, politics in many jurisdictions. Enforced as hard filters in eligibility, and audited, not left to the model.</li>
+<li><strong>Discrimination in delivery</strong> is a documented failure: a model optimising CTR can skew housing or employment ad delivery by demographic even with neutral targeting. This needs explicit measurement of delivery distribution by protected attribute for regulated ad categories, and constrained delivery where required.</li>
+<li><strong>Frequency caps are a user protection</strong> as well as an advertiser setting.</li>
+<li><strong>Advertiser data isolation.</strong> One advertiser&rsquo;s conversion data must not improve a competitor&rsquo;s targeting in any way that leaks it.</li>
+<li><strong>Do not log raw identifiers</strong> in model telemetry; ids and scores, not personal data.</li>
+</ul>
+<h2 id="trade-offs">Trade-offs<a class="heading-anchor" href="#trade-offs" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Log loss over a ranking loss</strong> gives the calibrated probability the auction requires and slightly worse pure ordering than a pairwise objective would.</li>
+<li><strong>Negative downsampling</strong> makes training affordable on a 1% CTR and requires the analytic correction; forgetting it inflates every prediction.</li>
+<li><strong>Delayed-feedback modelling</strong> is correct and complex; a short attribution window is simple and undercounts long funnels. Most platforms offer both and let advertisers choose.</li>
+<li><strong>DLRM-style explicit interactions</strong> beat a plain MLP clearly, at the cost of huge embedding tables that force model-parallel training.</li>
+<li><strong>Continuous retraining</strong> keeps pace with creative churn and leaves little time to validate, so the gates must be automatic and the architecture changes separated from the refreshes.</li>
+<li><strong>The <code>− λ · P(hide)</code> term</strong> costs measurable short-term revenue and protects the audience that makes the inventory worth anything.</li>
+<li><strong>Pacing and budget outside the model</strong> keeps both debuggable and means the ranking stage is not globally optimal for revenue, which is the right trade.</li>
+</ul>
+<h2 id="interview-follow-up-questions">Interview follow-up questions<a class="heading-anchor" href="#interview-follow-up-questions" aria-label="Link to this section">#</a></h2>
+<p><strong>&ldquo;Why is calibration the primary requirement here when ranking systems usually only need ordering?&rdquo;</strong> Because the output is spent, not compared: <code>eCPM = P(click) × bid</code>. A systematically 2× high prediction leaves the ranking unchanged and breaks pricing, delivery pacing, budget consumption and advertiser reporting.</p>
+<p><strong>&ldquo;Which loss, and why not optimise AUC?&rdquo;</strong> Pointwise log loss, because it is a proper scoring rule minimised by the true probability, so optimising it drives calibration. AUC measures only ordering, so a model can score well on AUC while being badly calibrated — useless for an auction.</p>
+<p><strong>&ldquo;You downsample negatives 100:1 to make training tractable. What breaks?&rdquo;</strong> Every predicted probability is inflated. Correct it analytically with <code>p = p̂ / (p̂ + (1 − p̂)/w)</code> for sampling rate <code>w</code>. It is a closed form that costs nothing, and omitting it is a common and expensive bug.</p>
+<p><strong>&ldquo;A conversion can arrive 30 days after the click. How do you train?&rdquo;</strong> Treat un-converted recent clicks as right-censored and model the delay distribution jointly with the conversion probability — a survival-analysis framing. The alternatives are waiting 30 days (a stale model) or a short attribution window (unbiased for a narrower definition that undercounts long funnels).</p>
+<p><strong>&ldquo;Why not a plain MLP over concatenated embeddings?&rdquo;</strong> Because the signal is in multiplicative interactions — user segment × ad category × placement × time — and an additive stack learns those poorly. An explicit pairwise interaction layer provides the structure directly, which is why DLRM-style architectures dominate ads ranking.</p>
+<p><strong>&ldquo;Predicted clicks exceed observed by 6% for a week. What is happening and what do you do?&rdquo;</strong> Calibration drift, from distribution shift or a pipeline change. The immediate fix is the online per-segment calibration layer, which corrects within minutes. Then find the cause: a feature&rsquo;s null rate, a new placement with a different base rate, or a missing downsampling correction after a training change.</p>
+<p><strong>&ldquo;Why keep budget pacing out of the model?&rdquo;</strong> Because it is a control problem with a feedback loop, not a prediction problem. As a model feature it makes behaviour depend on the hour in ways nobody can debug; as a bid multiplier from a controller it is inspectable and tunable. It also must read strongly consistent budget state, which a model&rsquo;s feature path does not.</p>
+<p><strong>&ldquo;How would you handle a brand-new campaign with no history?&rdquo;</strong> Smoothed priors from its category and advertiser rather than treating zero impressions as evidence, an explicit exploration budget so it accumulates data, and segmented evaluation so new-campaign calibration is monitored separately — it is where this model is systematically worst.</p>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>Why does calibration matter more than ordering in this system?</strong> Because the prediction is multiplied by a bid to produce a price and a delivery decision. Correct ordering with a 2× scale error leaves ranking intact and breaks pricing, pacing, budget consumption and reporting.</p>
+<p><strong>What is a proper scoring rule and which loss is one?</strong> A loss minimised by reporting the true probability. Log loss is one, which is why it is used here; AUC is not a proper scoring rule and is insensitive to calibration.</p>
+<p><strong>Give the downsampling correction.</strong> For negatives sampled at rate <code>w</code>, recover <code>p = p̂ / (p̂ + (1 − p̂)/w)</code>. Without it every prediction is inflated by roughly the sampling factor.</p>
+<p><strong>How is a click with no conversion yet treated?</strong> As a right-censored observation, not a negative. The model estimates the conversion probability and the delay distribution jointly, so recent data is usable without the downward bias that treating it as a negative would introduce.</p>
+<p><strong>What does an explicit interaction layer provide that an MLP does not?</strong> Multiplicative structure. The predictive signal is in feature combinations, and additive layers approximate products badly. Pairwise dot products between embeddings give the model the interaction directly.</p>
+<p><strong>Which single number does an ads team watch daily?</strong> Predicted clicks divided by observed clicks, per placement and per country. A persistent few-percent bias is a revenue error of the same size, and it is the most interpretable calibration check available.</p>
+<p><strong>Why must budget state be strongly consistent?</strong> Because serving an ad with an exhausted budget is overspend — a refund and a contractual breach, not a quality regression. When that store is unreachable, pacing stops delivery rather than guessing.</p>
+<h2 id="summary">Summary<a class="heading-anchor" href="#summary" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>The prediction is <strong>consumed as a number</strong> (<code>eCPM = pCTR × bid</code>), so <strong>calibration is the primary requirement</strong>, not ranking quality.</li>
+<li>Use <strong>pointwise log loss</strong>, a proper scoring rule. Report AUC; do not optimise it.</li>
+<li>Rank on blended value including <strong><code>− λ · P(hide)</code></strong>, or short-term revenue erodes the audience.</li>
+<li><strong>Negative downsampling is universal and must be analytically corrected.</strong></li>
+<li>Conversions are <strong>delayed up to 30 days</strong>; treat recent un-converted clicks as censored and model the delay, rather than as negatives.</li>
+<li><strong>Explicit feature interactions</strong> (DLRM/DCN family) beat plain MLPs; embedding tables dominate memory and force model-parallel training. Hash the long tail.</li>
+<li>Serving is <strong>eligibility → light ranker → full model → auction → pacing</strong> inside a 50 ms budget, with eligibility as hard filters where contractual correctness lives.</li>
+<li><strong>Budget pacing stays outside the model</strong> and reads strongly consistent state; it fails closed by stopping delivery.</li>
+<li>Retrain continuously, and separate <strong>refreshing</strong> (automated, light gates) from <strong>changing</strong> (full evaluation path).</li>
+<li>Watch <strong>predicted/observed clicks per segment</strong> daily; it is the business-critical metric.</li>
+</ul>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/ml-system-design/foundations/evaluation/">Offline and Online Evaluation</a> — calibration in detail</li>
+<li><a href="/ml-system-design/foundations/feature-engineering/">Feature Engineering</a></li>
+<li><a href="/ml-system-design/case-studies/personalized-news-feed/">Designing a Personalized News Feed</a> — the surface ads are inserted into</li>
+<li><a href="/ml-system-design/case-studies/video-recommendation/">Designing a Video Recommendation System</a></li>
+<li><a href="https://samirsahoo.github.io/system-design/case-studies/ad-click-aggregation/" rel="noopener">Designing Ad Click Event Aggregation</a> — the counting pipeline behind the labels</li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Ali Aminian and Alex Xu. <em>Machine Learning System Design Interview</em>. 2023, chapter on ad click prediction.</li>
+<li>Xinran He et al. <em>Practical Lessons from Predicting Clicks on Ads at Facebook</em> (ADKDD 2014) — downsampling, calibration and the predicted/observed check.</li>
+<li>H. Brendan McMahan et al. <em>Ad Click Prediction: a View from the Trenches</em> (KDD 2013) — online learning and calibration in production.</li>
+<li>Maxim Naumov et al. <em>Deep Learning Recommendation Model for Personalization and Recommendation Systems</em> (DLRM, 2019).</li>
+<li>Ruoxi Wang et al. <em>Deep &amp; Cross Network for Ad Click Predictions</em> (ADKDD 2017).</li>
+<li>Olivier Chapelle. <em>Modeling Delayed Feedback in Display Advertising</em> (KDD 2014) — the censored-observation formulation.</li>
+<li>Muhammad Ali et al. <em>Discrimination through Optimization: How Facebook&rsquo;s Ad Delivery Can Lead to Biased Outcomes</em> (CSCW 2019).</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/case-studies/personalized-news-feed/">
+        <span class="card__eyebrow">Case Studies</span>
+        <span class="card__title">Personalized news feed</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/case-studies/video-recommendation/">
+        <span class="card__eyebrow">Case Studies</span>
+        <span class="card__title">Video recommendation</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/foundations/feature-engineering/">
+        <span class="card__eyebrow">Foundations</span>
+        <span class="card__title">Feature engineering</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/case-studies/people-you-may-know/">
+        <span class="card__eyebrow">Case Studies</span>
+        <span class="card__title">People you may know</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/case-studies/similar-listings/">
+        <span class="card__eyebrow">Case Studies</span>
+        <span class="card__title">Similar listings</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/ml-system-design/case-studies/video-recommendation/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Video recommendation</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/ml-system-design/case-studies/event-recommendation/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Event recommendation</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#clarify-the-problem">Clarify the problem</a></li>
+    <li><a href="#frame-as-an-ml-problem">Frame as an ML problem</a>
+      <ul>
+        <li><a href="#the-full-objective-is-not-just-pclick">The full objective is not just P(click)</a></li>
+      </ul>
+    </li>
+    <li><a href="#data-and-labels">Data and labels</a>
+      <ul>
+        <li><a href="#the-delayed-conversion-problem">The delayed-conversion problem</a></li>
+        <li><a href="#click-fraud-corrupts-labels">Click fraud corrupts labels</a></li>
+      </ul>
+    </li>
+    <li><a href="#features-and-the-interaction-problem">Features and the interaction problem</a>
+      <ul>
+        <li><a href="#why-dlrm-style-architectures">Why DLRM-style architectures</a></li>
+      </ul>
+    </li>
+    <li><a href="#calibration-in-practice">Calibration in practice</a></li>
+    <li><a href="#serving">Serving</a>
+      <ul>
+        <li><a href="#budget-pacing-belongs-outside-the-model">Budget pacing belongs outside the model</a></li>
+      </ul>
+    </li>
+    <li><a href="#continuous-training">Continuous training</a></li>
+    <li><a href="#evaluation">Evaluation</a>
+      <ul>
+        <li><a href="#offline">Offline</a></li>
+        <li><a href="#online">Online</a></li>
+      </ul>
+    </li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#privacy-and-policy">Privacy and policy</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">Machine Learning System Design Knowledge Hub</p>
+      <p>Frame the problem. Build the pipeline. Measure what matters.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/ml-system-design/about/">About &amp; conventions</a></li><li><a href="/ml-system-design/tags/">All tags</a></li>
+      <li><a href="/ml-system-design/index.xml">RSS feed</a></li>
+      <li><a href="/ml-system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/ml-system-design/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+<script src="/ml-system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/ml-system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

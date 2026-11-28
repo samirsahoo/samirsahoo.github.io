@@ -1,0 +1,569 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Data and Labels · Machine Learning System Design Knowledge Hub</title>
+<meta name="description" content="Where training labels actually come from: implicit feedback and its biases, explicit signals, human annotation and inter-annotator agreement, weak supervision, negative sampling strategies, class imbalance, and the feedback loop that every ranking system creates.">
+<link rel="canonical" href="https://samirsahoo.github.io/ml-system-design/foundations/data-and-labels/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="Machine Learning System Design Knowledge Hub">
+<meta property="og:title" content="Data and Labels">
+<meta property="og:description" content="Where training labels actually come from: implicit feedback and its biases, explicit signals, human annotation and inter-annotator agreement, weak supervision, negative sampling strategies, class imbalance, and the feedback loop that every ranking system creates.">
+<meta property="og:url" content="https://samirsahoo.github.io/ml-system-design/foundations/data-and-labels/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Data and Labels">
+<meta name="twitter:description" content="Where training labels actually come from: implicit feedback and its biases, explicit signals, human annotation and inter-annotator agreement, weak supervision, negative sampling strategies, class imbalance, and the feedback loop that every ranking system creates.">
+<meta name="keywords" content="ml-system-design, data, labels, sampling, bias">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"Where training labels actually come from: implicit feedback and its biases, explicit signals, human annotation and inter-annotator agreement, weak supervision, negative sampling strategies, class imbalance, and the feedback loop that every ranking system creates.","headline":"Data and Labels","inLanguage":"en","isAccessibleForFree":true,"keywords":"ml-system-design, data, labels, sampling, bias","proficiencyLevel":"Intermediate","publisher":{"@type":"Organization","name":"Machine Learning System Design Knowledge Hub"},"url":"https://samirsahoo.github.io/ml-system-design/foundations/data-and-labels/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/ml-system-design/","name":"Machine Learning System Design Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/ml-system-design/foundations/","name":"Foundations","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/ml-system-design/foundations/data-and-labels/","name":"Data and labels","position":3}]}
+</script>
+
+<link rel="icon" href="/ml-system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/ml-system-design/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-foundations">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/ml-system-design/" aria-label="Machine Learning System Design Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/ml-system-design/search/" method="get" data-index="/ml-system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/ml-system-design/learning-paths/">Learning paths</a>
+      <a href="">Glossary</a>
+      <a href="/ml-system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <a class="nav-tree__leaf" href="/ml-system-design/learning-paths/">Learning Paths</a>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/ml-system-design/foundations/">Foundations</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/data-and-labels/" aria-current="page">Data and labels</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/feature-engineering/">Feature engineering</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/evaluation/">Evaluation</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/retrieval-and-ranking/">Retrieval and ranking</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/foundations/monitoring-and-drift/">Monitoring and drift</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/ml-system-design/case-studies/">Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/visual-search/">Visual search</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/street-view-blurring/">Street View blurring</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/video-search/">Video search</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/harmful-content-detection/">Harmful content detection</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/video-recommendation/">Video recommendation</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/ad-click-prediction/">Ad click prediction</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/event-recommendation/">Event recommendation</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/similar-listings/">Similar listings</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/personalized-news-feed/">Personalized news feed</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/case-studies/people-you-may-know/">People you may know</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/ml-system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/ml-system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/ml-system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/ml-system-design/">Home</a></li>
+    <li><a href="/ml-system-design/foundations/">Foundations</a></li>
+    <li><span aria-current="page">Data and labels</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Data and Labels</h1><p class="article__lede" itemprop="description">Where training labels actually come from: implicit feedback and its biases, explicit signals, human annotation and inter-annotator agreement, weak supervision, negative sampling strategies, class imbalance, and the feedback loop that every ranking system creates.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--intermediate">Intermediate</span></li>
+  <li>10 min read</li>
+  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/ml-system-design/tags/ml-system-design/">#Ml-System-Design</a><a class="tag" href="/ml-system-design/tags/data/">#Data</a><a class="tag" href="/ml-system-design/tags/labels/">#Labels</a><a class="tag" href="/ml-system-design/tags/sampling/">#Sampling</a><a class="tag" href="/ml-system-design/tags/bias/">#Bias</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/ml-system-design/introduction/">Introduction</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#why-this-comes-before-the-model">Why this comes before the model</a></li>
+    <li><a href="#label-sources">Label sources</a>
+      <ul>
+        <li><a href="#implicit-feedback-and-its-three-biases">Implicit feedback and its three biases</a></li>
+        <li><a href="#derived-labels-are-a-decision-you-must-defend">Derived labels are a decision you must defend</a></li>
+        <li><a href="#human-annotation">Human annotation</a></li>
+      </ul>
+    </li>
+    <li><a href="#negative-sampling">Negative sampling</a></li>
+    <li><a href="#class-imbalance">Class imbalance</a></li>
+    <li><a href="#the-feedback-loop">The feedback loop</a></li>
+    <li><a href="#data-volume-and-splits">Data volume and splits</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="why-this-comes-before-the-model">Why this comes before the model<a class="heading-anchor" href="#why-this-comes-before-the-model" aria-label="Link to this section">#</a></h2>
+<p>You can swap a model in an afternoon. You cannot swap your labels. The label definition decides what the system is capable of learning, and a bad definition produces a model that is confidently wrong in a way no amount of architecture fixes.</p>
+<p>So the first question in any ML design is not &ldquo;which model&rdquo; but <strong>&ldquo;what is one training example, and where did its label come from?&rdquo;</strong></p>
+<h2 id="label-sources">Label sources<a class="heading-anchor" href="#label-sources" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Source</th>
+      <th>Volume</th>
+      <th>Quality</th>
+      <th>Cost</th>
+      <th>Lag</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Implicit feedback</strong> — clicks, watches, purchases</td>
+      <td>Enormous</td>
+      <td>Noisy and biased</td>
+      <td>Free</td>
+      <td>Seconds</td>
+    </tr>
+    <tr>
+      <td><strong>Explicit feedback</strong> — ratings, reports, &ldquo;not interested&rdquo;</td>
+      <td>Sparse</td>
+      <td>High intent</td>
+      <td>Free</td>
+      <td>Seconds</td>
+    </tr>
+    <tr>
+      <td><strong>Human annotation</strong></td>
+      <td>Small</td>
+      <td>High, if managed</td>
+      <td>Expensive</td>
+      <td>Days</td>
+    </tr>
+    <tr>
+      <td><strong>Derived labels</strong> — &ldquo;dwelled over 30 s&rdquo;</td>
+      <td>Enormous</td>
+      <td>As good as your definition</td>
+      <td>Free</td>
+      <td>Seconds</td>
+    </tr>
+    <tr>
+      <td><strong>Weak supervision</strong> — heuristics and rules at scale</td>
+      <td>Large</td>
+      <td>Inherits rule errors</td>
+      <td>Cheap</td>
+      <td>Immediate</td>
+    </tr>
+    <tr>
+      <td><strong>Pseudo-labels</strong> — a stronger model labels for a weaker one</td>
+      <td>Large</td>
+      <td>Bounded by the teacher</td>
+      <td>Compute</td>
+      <td>Immediate</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Most production systems use several at once: implicit feedback for volume, human annotation for a trusted evaluation set, and explicit signals as a strong negative.</p>
+<h3 id="implicit-feedback-and-its-three-biases">Implicit feedback and its three biases<a class="heading-anchor" href="#implicit-feedback-and-its-three-biases" aria-label="Link to this section">#</a></h3>
+<p>Implicit feedback is the default because it is free and abundant. It is also systematically distorted, in three ways that must be named.</p>
+<p><strong>Position bias.</strong> Users click the top result more, regardless of relevance. A model trained on raw clicks learns position, not quality. Corrections: train on click-through <em>relative to the expected rate for that position</em>, or weight examples by inverse propensity — the inverse of the probability that item was shown there.</p>
+<p><strong>Presentation bias.</strong> Only items the previous model chose to show can receive clicks. Items never shown have no positives, so they look bad, so they are never shown. This is the feedback loop, discussed below.</p>
+<p><strong>Absence is ambiguous.</strong> A non-click can mean &ldquo;not interested&rdquo;, &ldquo;did not see it&rdquo;, or &ldquo;interested but busy&rdquo;. Treating every non-click as a hard negative teaches the model something false. Practical handling: treat items <em>below</em> a clicked item as more reliable negatives (the user probably saw them), and treat items never in the viewport as unknown rather than negative.</p>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">Log the slate, not the click</span></p>
+  <div class="callout__body"><p>The single most valuable logging decision in a ranking system: record the full ordered list of items shown, with positions, plus which were in the viewport, plus the model version and the scores it produced. Without the slate you cannot correct position bias, cannot identify reliable negatives, and cannot reconstruct what the model actually saw.</p></div>
+</aside><h3 id="derived-labels-are-a-decision-you-must-defend">Derived labels are a decision you must defend<a class="heading-anchor" href="#derived-labels-are-a-decision-you-must-defend" aria-label="Link to this section">#</a></h3>
+<p>&ldquo;A positive is a watch longer than 10 seconds&rdquo; is not a fact about the world; it is a threshold you chose. Changing it changes the model&rsquo;s behaviour:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Definition of a positive</th>
+      <th>What the model learns to find</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Any click</td>
+      <td>Thumbnails that attract clicks — clickbait</td>
+    </tr>
+    <tr>
+      <td>Watch &gt; 10 s</td>
+      <td>Content that survives the first impression</td>
+    </tr>
+    <tr>
+      <td>Watch &gt; 50% of duration</td>
+      <td>Content people finish — biased toward short items</td>
+    </tr>
+    <tr>
+      <td>Watch time in seconds (regression)</td>
+      <td>Long content, even if partially watched</td>
+    </tr>
+    <tr>
+      <td>Watch &gt; 50% <strong>and</strong> no &ldquo;not interested&rdquo;</td>
+      <td>Satisfying content, at the cost of sparser labels</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The defensible answer usually combines signals and normalises for item length, and the reason is stated: a completion-rate label makes a 30-second clip look better than a 40-minute documentary someone watched for 25 minutes.</p>
+<h3 id="human-annotation">Human annotation<a class="heading-anchor" href="#human-annotation" aria-label="Link to this section">#</a></h3>
+<p>Needed when the label is a policy judgement rather than a behaviour — is this harmful, is this the same product, is this result relevant. Three things decide whether it works:</p>
+<ul>
+<li><strong>Written guidelines with examples</strong>, including edge cases. Most annotation disagreement is guideline ambiguity, not annotator incompetence.</li>
+<li><strong>Inter-annotator agreement</strong>, measured with Cohen&rsquo;s or Fleiss&rsquo; kappa. Below about 0.6 the task is underspecified and the labels will cap model quality — fix the guidelines, not the model.</li>
+<li><strong>Multiple annotators per item</strong> on a sample, with disagreements adjudicated, so you know your label noise rate. A model cannot be more accurate than its labels.</li>
+</ul>
+<p>Annotation is also the only way to get an unbiased evaluation set, which is why even systems trained entirely on implicit feedback usually pay for a human-labelled test set.</p>
+<h2 id="negative-sampling">Negative sampling<a class="heading-anchor" href="#negative-sampling" aria-label="Link to this section">#</a></h2>
+<p>For retrieval and ranking, positives are a rounding error: a user interacted with 20 of 10 million items. Negatives must be sampled, and the choice changes what the model learns.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Strategy</th>
+      <th>What it teaches</th>
+      <th>Risk</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Random negatives</strong></td>
+      <td>Separate plausible from absurd</td>
+      <td>Too easy; the model never learns the real boundary</td>
+    </tr>
+    <tr>
+      <td><strong>In-batch negatives</strong></td>
+      <td>Other positives in the minibatch act as negatives</td>
+      <td>Cheap and standard for two-tower models; biased toward popular items</td>
+    </tr>
+    <tr>
+      <td><strong>Hard negatives</strong> — shown and not clicked</td>
+      <td>The actual decision boundary</td>
+      <td>Some are false negatives (user did not see it); too many destabilises training</td>
+    </tr>
+    <tr>
+      <td><strong>Semi-hard negatives</strong> — similar but clearly wrong</td>
+      <td>A balance</td>
+      <td>Needs a similarity measure, which is what you are training</td>
+    </tr>
+    <tr>
+      <td><strong>Popularity-corrected sampling</strong></td>
+      <td>Counteracts the popularity bias of in-batch negatives</td>
+      <td>A correction term to get right</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The production answer is a mixture — mostly random or in-batch for stability, with a stated fraction of hard negatives — and the ratio is a hyperparameter, not a constant.</p>
+<aside class="callout callout--warning" role="note">
+  <p class="callout__title"><span class="callout__label">Warning</span><span class="callout__heading">In-batch negatives over-penalise popular items</span></p>
+  <div class="callout__body"><p>A popular item appears as a positive in many examples, so it also appears as a negative in many batches, and the model learns to suppress it. The standard fix is <strong>logQ correction</strong>: subtract the log of the item&rsquo;s sampling probability from its logit, so frequency does not become a penalty.</p></div>
+</aside><h2 id="class-imbalance">Class imbalance<a class="heading-anchor" href="#class-imbalance" aria-label="Link to this section">#</a></h2>
+<p>Harmful-content detection might be 0.1% positive. Fraud is worse. Three families of response, often combined:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Approach</th>
+      <th>How</th>
+      <th>Cost</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Resampling</strong></td>
+      <td>Oversample positives, or undersample negatives</td>
+      <td>Oversampling risks overfitting the few positives; undersampling discards data</td>
+    </tr>
+    <tr>
+      <td><strong>Class weighting</strong></td>
+      <td>Weight the loss by inverse class frequency</td>
+      <td>Simple, and it distorts the predicted probabilities</td>
+    </tr>
+    <tr>
+      <td><strong>Focal loss</strong></td>
+      <td>Down-weight easy examples so training focuses on hard ones</td>
+      <td>An extra hyperparameter</td>
+    </tr>
+    <tr>
+      <td><strong>Threshold tuning</strong></td>
+      <td>Train normally, then choose the operating point from the precision/recall curve</td>
+      <td><strong>Usually the right first move</strong>; costs nothing</td>
+    </tr>
+    <tr>
+      <td><strong>Two-stage cascade</strong></td>
+      <td>A cheap high-recall filter, then an expensive precise model</td>
+      <td>Extra system complexity</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Two rules that matter more than the technique:</p>
+<ul>
+<li><strong>Never resample the test set.</strong> Evaluation must reflect the real distribution, or the metrics are fiction.</li>
+<li><strong>If calibrated probabilities are needed</strong> — ad bidding, risk scoring — resampling and class weighting break them, and the output must be recalibrated afterwards with Platt scaling or isotonic regression.</li>
+</ul>
+<h2 id="the-feedback-loop">The feedback loop<a class="heading-anchor" href="#the-feedback-loop" aria-label="Link to this section">#</a></h2>
+<p>Every ranking system trains on data it generated. That creates a loop that narrows the system over time:</p>
+<figure class="diagram" aria-label="The feedback loop in a ranking system"><figcaption class="diagram__title">The feedback loop in a ranking system</figcaption>
+  <pre class="mermaid">flowchart LR
+    M[&#34;Model&#34;] --&gt; S[&#34;Shows a slate&#34;]
+    S --&gt; U[&#34;User interacts&lt;br/&gt;with what was shown&#34;]
+    U --&gt; L[&#34;Logs become&lt;br/&gt;training data&#34;]
+    L --&gt; M
+    S -.-&gt;|&#34;items never shown&lt;br/&gt;get no positives&#34;| N[&#34;Catalogue coverage shrinks&#34;]
+    N -.-&gt; M</pre>
+</figure>
+<p>Symptoms, all measurable:</p>
+<ul>
+<li><strong>Falling catalogue coverage</strong> — the share of items shown to anyone over a period.</li>
+<li><strong>Rising concentration</strong> — a Gini coefficient over item impressions that creeps up.</li>
+<li><strong>Shrinking diversity</strong> within a user&rsquo;s recommendations.</li>
+<li><strong>New items never gaining traction</strong> regardless of quality — the cold-start trap.</li>
+</ul>
+<p>Mitigations:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Mitigation</th>
+      <th>How it works</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Exploration traffic</strong></td>
+      <td>A small share of slots filled randomly or by an exploration policy, so unshown items get labelled</td>
+    </tr>
+    <tr>
+      <td><strong>Epsilon-greedy or Thompson sampling</strong></td>
+      <td>Principled exploration weighted by uncertainty</td>
+    </tr>
+    <tr>
+      <td><strong>Inverse propensity weighting</strong></td>
+      <td>Train as though items had been shown uniformly, correcting for what the old policy favoured</td>
+    </tr>
+    <tr>
+      <td><strong>Content-based retrieval sources</strong></td>
+      <td>New items are retrievable from their features before they have any interactions</td>
+    </tr>
+    <tr>
+      <td><strong>Explicit freshness boosts</strong> in re-ranking</td>
+      <td>Product-level counterweight</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Exploration costs short-term engagement and buys the data that keeps the system improving. It is a deliberate trade, and a system without any exploration is optimising itself into a corner.</p>
+<h2 id="data-volume-and-splits">Data volume and splits<a class="heading-anchor" href="#data-volume-and-splits" aria-label="Link to this section">#</a></h2>
+<p><strong>How much data?</strong> The honest answer is &ldquo;enough that adding more stops helping&rdquo;, found by plotting a learning curve — model quality against training-set size. If the curve is still rising, more data is the cheapest improvement available; if it has flattened, the gain is in features or model class.</p>
+<p><strong>Split by time, always</strong>, for any system whose data has a time dimension:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">train:  weeks 1-8
+</span></span><span class="line"><span class="cl">val:    week 9        (hyperparameters, early stopping)
+</span></span><span class="line"><span class="cl">test:   week 10       (reported once, at the end)
+</span></span></code></pre></div><p>A random split leaks the future and inflates every metric. Two further traps:</p>
+<ul>
+<li><strong>Entity leakage.</strong> The same user in both train and test lets the model memorise them. For some tasks that is fine; for &ldquo;will this work for a new user&rdquo; it is not, and the split must be by user as well as by time.</li>
+<li><strong>Near-duplicate leakage.</strong> The same image, product or document appearing in both splits. Deduplicate by content hash or embedding similarity before splitting.</li>
+</ul>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>Name the three biases in implicit feedback.</strong> Position bias (users click what is on top), presentation bias (only shown items can be clicked), and the ambiguity of absence (a non-click may mean unseen rather than unwanted). All three are corrected by logging the full slate with positions and viewport information.</p>
+<p><strong>Why is &ldquo;watch longer than 10 seconds&rdquo; a decision rather than a fact?</strong> Because you chose the threshold, and it changes what the model optimises. Any click rewards clickbait; completion rate favours short items; raw watch time favours long ones. The defensible label combines signals and normalises for item length, with the reasoning stated.</p>
+<p><strong>What does in-batch negative sampling get wrong, and what fixes it?</strong> It over-penalises popular items, because a frequent positive appears as a negative in many other batches. The logQ correction subtracts the log of each item&rsquo;s sampling probability from its logit so popularity is not treated as a penalty.</p>
+<p><strong>You have 0.1% positives. What do you try first?</strong> Threshold tuning on the precision/recall curve — it costs nothing and often suffices. Then class weighting or focal loss. Never resample the test set, and if calibrated probabilities are needed, recalibrate after any resampling.</p>
+<p><strong>How would you detect a feedback loop?</strong> Track catalogue coverage, impression concentration (a Gini coefficient over items), per-user diversity, and whether new items ever gain traction. All four degrade as the loop tightens, and all four are measurable without labels.</p>
+<p><strong>Why split by time instead of at random?</strong> A random split trains on data from after the evaluation period, which production never has, so every metric is inflated. Also check for entity leakage (the same user in both splits) and near-duplicate leakage (the same item under a different id).</p>
+<h2 id="summary">Summary<a class="heading-anchor" href="#summary" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>The label definition decides what the system can learn. Define one training example precisely before choosing a model.</li>
+<li><strong>Implicit feedback is free, abundant and biased</strong> by position, by presentation, and by the ambiguity of a non-click.</li>
+<li><strong>Log the slate</strong>, with positions, viewport, model version and scores. Everything downstream depends on it.</li>
+<li>Derived labels are choices you must defend; combine signals and normalise for item length.</li>
+<li>Human annotation needs written guidelines and a measured inter-annotator agreement; below ~0.6 kappa the task, not the model, is the problem.</li>
+<li><strong>Negative sampling is a design decision.</strong> Mix random or in-batch with a stated fraction of hard negatives, and correct in-batch popularity bias.</li>
+<li>For imbalance, tune the threshold first. Never resample the test set.</li>
+<li>Every ranking system creates a <strong>feedback loop</strong>. Budget exploration traffic and monitor catalogue coverage.</li>
+<li><strong>Split by time</strong>, and check for entity and near-duplicate leakage.</li>
+</ul>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/ml-system-design/introduction/">Introduction to Machine Learning System Design</a></li>
+<li><a href="/ml-system-design/foundations/feature-engineering/">Feature Engineering</a></li>
+<li><a href="/ml-system-design/foundations/evaluation/">Offline and Online Evaluation</a></li>
+<li><a href="/ml-system-design/foundations/retrieval-and-ranking/">Retrieval and Ranking</a></li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Ali Aminian and Alex Xu. <em>Machine Learning System Design Interview</em>. 2023.</li>
+<li>Chip Huyen. <em>Designing Machine Learning Systems</em>. O&rsquo;Reilly, 2022, chapters 3 and 4.</li>
+<li>Thorsten Joachims, Adith Swaminathan and Tobias Schnabel. <em>Unbiased Learning-to-Rank with Biased Feedback</em> (WSDM 2017) — inverse propensity weighting for position bias.</li>
+<li>Xinyang Yi et al. <em>Sampling-Bias-Corrected Neural Modeling for Large Corpus Item Recommendations</em> (RecSys 2019) — the logQ correction.</li>
+<li>Alexander Ratner et al. <em>Snorkel: Rapid Training Data Creation with Weak Supervision</em> (VLDB 2017).</li>
+<li>Tsung-Yi Lin et al. <em>Focal Loss for Dense Object Detection</em> (ICCV 2017).</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/foundations/feature-engineering/">
+        <span class="card__eyebrow">Foundations</span>
+        <span class="card__title">Feature engineering</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/foundations/evaluation/">
+        <span class="card__eyebrow">Foundations</span>
+        <span class="card__title">Evaluation</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/case-studies/ad-click-prediction/">
+        <span class="card__eyebrow">Case Studies</span>
+        <span class="card__title">Ad click prediction</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/case-studies/people-you-may-know/">
+        <span class="card__eyebrow">Case Studies</span>
+        <span class="card__title">People you may know</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/ml-system-design/case-studies/similar-listings/">
+        <span class="card__eyebrow">Case Studies</span>
+        <span class="card__title">Similar listings</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles"><span></span>
+  <a class="prev-next__link prev-next__link--next" href="/ml-system-design/foundations/feature-engineering/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Feature engineering</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#why-this-comes-before-the-model">Why this comes before the model</a></li>
+    <li><a href="#label-sources">Label sources</a>
+      <ul>
+        <li><a href="#implicit-feedback-and-its-three-biases">Implicit feedback and its three biases</a></li>
+        <li><a href="#derived-labels-are-a-decision-you-must-defend">Derived labels are a decision you must defend</a></li>
+        <li><a href="#human-annotation">Human annotation</a></li>
+      </ul>
+    </li>
+    <li><a href="#negative-sampling">Negative sampling</a></li>
+    <li><a href="#class-imbalance">Class imbalance</a></li>
+    <li><a href="#the-feedback-loop">The feedback loop</a></li>
+    <li><a href="#data-volume-and-splits">Data volume and splits</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">Machine Learning System Design Knowledge Hub</p>
+      <p>Frame the problem. Build the pipeline. Measure what matters.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/ml-system-design/about/">About &amp; conventions</a></li><li><a href="/ml-system-design/tags/">All tags</a></li>
+      <li><a href="/ml-system-design/index.xml">RSS feed</a></li>
+      <li><a href="/ml-system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/ml-system-design/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+<script src="/ml-system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/ml-system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>
