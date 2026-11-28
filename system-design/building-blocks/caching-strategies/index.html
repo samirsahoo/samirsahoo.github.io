@@ -1,0 +1,603 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Caching Strategies: Patterns, Invalidation, Eviction and Failure Modes · System Design Interview Knowledge Hub</title>
+<meta name="description" content="Where to cache (client, CDN, application, distributed cache, database), read strategies (cache-aside, read-through) and write strategies (write-through, write-around, write-back), invalidation and TTLs, eviction policies, cache penetration with Bloom filters, stampedes and avalanches, Redis versus Memcached, and why Redis is fast.">
+<link rel="canonical" href="https://samirsahoo.github.io/system-design/building-blocks/caching-strategies/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="System Design Interview Knowledge Hub">
+<meta property="og:title" content="Caching Strategies: Patterns, Invalidation, Eviction and Failure Modes">
+<meta property="og:description" content="Where to cache (client, CDN, application, distributed cache, database), read strategies (cache-aside, read-through) and write strategies (write-through, write-around, write-back), invalidation and TTLs, eviction policies, cache penetration with Bloom filters, stampedes and avalanches, Redis versus Memcached, and why Redis is fast.">
+<meta property="og:url" content="https://samirsahoo.github.io/system-design/building-blocks/caching-strategies/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Caching Strategies: Patterns, Invalidation, Eviction and Failure Modes">
+<meta name="twitter:description" content="Where to cache (client, CDN, application, distributed cache, database), read strategies (cache-aside, read-through) and write strategies (write-through, write-around, write-back), invalidation and TTLs, eviction policies, cache penetration with Bloom filters, stampedes and avalanches, Redis versus Memcached, and why Redis is fast.">
+<meta name="keywords" content="system-design, caching, redis, performance, cdn">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"Where to cache (client, CDN, application, distributed cache, database), read strategies (cache-aside, read-through) and write strategies (write-through, write-around, write-back), invalidation and TTLs, eviction policies, cache penetration with Bloom filters, stampedes and avalanches, Redis versus Memcached, and why Redis is fast.","headline":"Caching Strategies: Patterns, Invalidation, Eviction and Failure Modes","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, caching, redis, performance, cdn","proficiencyLevel":"Intermediate","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/building-blocks/caching-strategies/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/","name":"System Design Building Blocks","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/caching-strategies/","name":"Caching strategies","position":3}]}
+</script>
+
+<link rel="icon" href="/system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/system-design/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-building-blocks">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/system-design/" aria-label="System Design Interview Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/system-design/search/" method="get" data-index="/system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/system-design/learning-paths/">Learning paths</a>
+      <a href="/system-design/glossary/">Glossary</a>
+      <a href="/system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/learning-paths/">Learning Paths</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/learning-paths/system-design-interview/">System design interview</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/system-design/building-blocks/">System Design Building Blocks</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/back-of-the-envelope-estimation/">Back-of-the-envelope estimation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/scaling-from-zero-to-millions/">Scaling to millions of users</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/load-balancing/">Load balancing and proxies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/caching-strategies/" aria-current="page">Caching strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/consistent-hashing/">Consistent hashing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/cap-theorem-and-pacelc/">CAP and PACELC</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/choosing-a-database/">Choosing a database</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/unique-id-generation/">Unique ID generation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Queues and delivery semantics</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/real-time-communication/">Real-time communication</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/deployment-strategies/">Deployment strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/security-fundamentals/">Security fundamentals</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/dns-and-web-request-lifecycle/">DNS and the request lifecycle</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/probabilistic-data-structures/">Probabilistic data structures</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/case-studies/">System Design Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/order-management-system/">Order Management System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/url-shortener/">URL Shortener</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/rate-limiter/">Rate Limiter</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/payment-system/">Payment System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/proximity-service/">Proximity Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/chat-system/">Chat System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/news-feed/">News Feed</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/notification-service/">Notification Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/video-streaming/">Video Streaming</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/web-crawler/">Web Crawler</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/search-autocomplete/">Search Autocomplete</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-key-value-store/">Distributed Key-Value Store</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/collaborative-editing/">Collaborative Editing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/stock-exchange/">Stock Exchange</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ride-sharing/">Ride Sharing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/metrics-monitoring/">Metrics and Alerting</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/flash-sale/">Flash Sale</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/file-storage-sync/">File Storage and Sync</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/gaming-leaderboard/">Gaming leaderboard</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/hotel-reservation/">Hotel reservation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/nearby-friends/">Nearby friends</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/maps-and-routing/">Maps and routing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-message-queue/">Distributed message queue</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ad-click-aggregation/">Ad click aggregation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-email/">Distributed email</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/object-storage/">Object storage</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/digital-wallet/">Digital wallet</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/system-design/">Home</a></li>
+    <li><a href="/system-design/building-blocks/">System Design Building Blocks</a></li>
+    <li><span aria-current="page">Caching strategies</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Caching Strategies: Patterns, Invalidation, Eviction and Failure Modes</h1><p class="article__lede" itemprop="description">Where to cache (client, CDN, application, distributed cache, database), read strategies (cache-aside, read-through) and write strategies (write-through, write-around, write-back), invalidation and TTLs, eviction policies, cache penetration with Bloom filters, stampedes and avalanches, Redis versus Memcached, and why Redis is fast.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--intermediate">Intermediate</span></li>
+  <li>7 min read</li>
+  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/caching/">#Caching</a><a class="tag" href="/system-design/tags/redis/">#Redis</a><a class="tag" href="/system-design/tags/performance/">#Performance</a><a class="tag" href="/system-design/tags/cdn/">#Cdn</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/system-design/building-blocks/scaling-from-zero-to-millions/">Scaling to millions of users</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#where-to-cache">Where to cache</a></li>
+    <li><a href="#read-strategies">Read strategies</a></li>
+    <li><a href="#write-strategies">Write strategies</a></li>
+    <li><a href="#invalidation">Invalidation</a></li>
+    <li><a href="#eviction-policies">Eviction policies</a></li>
+    <li><a href="#failure-modes-and-their-fixes">Failure modes and their fixes</a></li>
+    <li><a href="#redis-versus-memcached">Redis versus Memcached</a>
+      <ul>
+        <li><a href="#why-is-redis-so-fast">Why is Redis so fast?</a></li>
+      </ul>
+    </li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="simple-definition">Simple definition<a class="heading-anchor" href="#simple-definition" aria-label="Link to this section">#</a></h2>
+<p>A <strong>cache</strong> is a small, fast store holding copies of data that is expensive to fetch or compute. It works because of <strong>locality of reference</strong>: recently requested data is likely to be requested again. Caches exist at almost every layer — hardware, operating system, browser, CDN, application, database — and they are the cheapest way to cut latency and load.</p>
+<p>The hard parts are not putting data <em>into</em> a cache; they are keeping it <strong>correct</strong> (invalidation) and <strong>safe</strong> when it misses or fails.</p>
+<h2 id="where-to-cache">Where to cache<a class="heading-anchor" href="#where-to-cache" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Layer</th>
+      <th>Caches</th>
+      <th>Example</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Client / browser</td>
+      <td>HTTP responses, assets</td>
+      <td><code>Cache-Control</code>, <code>ETag</code></td>
+    </tr>
+    <tr>
+      <td><strong>CDN</strong></td>
+      <td>Static and some dynamic content near users</td>
+      <td>CloudFront, Cloudflare, Akamai</td>
+    </tr>
+    <tr>
+      <td>Reverse proxy / gateway</td>
+      <td>Whole responses</td>
+      <td>NGINX, Varnish</td>
+    </tr>
+    <tr>
+      <td><strong>Application (local)</strong></td>
+      <td>Hot objects in process memory</td>
+      <td>Caffeine, <code>@Cacheable</code> with a local provider</td>
+    </tr>
+    <tr>
+      <td><strong>Distributed cache</strong></td>
+      <td>Shared across instances</td>
+      <td>Redis, Memcached, Hazelcast</td>
+    </tr>
+    <tr>
+      <td>Database</td>
+      <td>Buffer pool, query cache</td>
+      <td>InnoDB buffer pool, PostgreSQL shared buffers</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Local cache per node</strong> is fastest but each node has its own copy, so misses multiply as nodes are added and copies disagree. A <strong>global (distributed) cache</strong> is shared: either every node queries it directly, or it fetches from the origin itself on a miss. Distributed caches partition keys across nodes with <a href="/system-design/building-blocks/consistent-hashing/">consistent hashing</a>, so adding a cache node only moves a fraction of keys.</p>
+<p>A <strong>CDN</strong> is a cache for large static media. If the system is not big enough for a CDN, serve static media from a separate subdomain with a lightweight server (NGINX) and move to a CDN later by changing DNS.</p>
+<h2 id="read-strategies">Read strategies<a class="heading-anchor" href="#read-strategies" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Strategy</th>
+      <th>Who loads on a miss</th>
+      <th>Notes</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Cache-aside</strong> (lazy loading)</td>
+      <td>The <strong>application</strong>: read cache; on miss, read DB and populate cache</td>
+      <td>Most common; only requested data is cached; first request is slow</td>
+    </tr>
+    <tr>
+      <td><strong>Read-through</strong></td>
+      <td>The <strong>cache</strong> itself loads from the DB via a loader</td>
+      <td>Simpler application code; cache library must know the data source</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="c1">// Cache-aside</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="n">Product</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">cache</span><span class="p">.</span><span class="na">get</span><span class="p">(</span><span class="n">id</span><span class="p">);</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">p</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="kc">null</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">repository</span><span class="p">.</span><span class="na">findById</span><span class="p">(</span><span class="n">id</span><span class="p">).</span><span class="na">orElseThrow</span><span class="p">();</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="n">cache</span><span class="p">.</span><span class="na">set</span><span class="p">(</span><span class="n">id</span><span class="p">,</span><span class="w"> </span><span class="n">p</span><span class="p">,</span><span class="w"> </span><span class="n">Duration</span><span class="p">.</span><span class="na">ofMinutes</span><span class="p">(</span><span class="n">10</span><span class="p">));</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="p">}</span><span class="w">
+</span></span></span></code></pre></div><p>In Spring, <code>@Cacheable</code> implements cache-aside declaratively; see <a href="https://samirsahoo.github.io/design-patterns-hub/spring/data/caching/" rel="noopener">Spring Cache and Redis</a>.</p>
+<h2 id="write-strategies">Write strategies<a class="heading-anchor" href="#write-strategies" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Strategy</th>
+      <th>On write</th>
+      <th>Pros</th>
+      <th>Cons</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Write-through</strong></td>
+      <td>Write to cache and DB synchronously</td>
+      <td>Cache always fresh; no data loss</td>
+      <td>Higher write latency; caches data that may never be read</td>
+    </tr>
+    <tr>
+      <td><strong>Write-around</strong></td>
+      <td>Write to DB only; cache populated on later reads</td>
+      <td>Avoids flooding cache with write-once data</td>
+      <td>Recent writes miss the cache</td>
+    </tr>
+    <tr>
+      <td><strong>Write-back</strong> (write-behind)</td>
+      <td>Write to cache only; flush to DB later, in batches</td>
+      <td>Lowest write latency, high throughput</td>
+      <td><strong>Data loss</strong> if the cache fails before flushing</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Strategies combine: cache-aside reads with write-around writes (plus invalidation) is the most common pairing for web applications.</p>
+<h2 id="invalidation">Invalidation<a class="heading-anchor" href="#invalidation" aria-label="Link to this section">#</a></h2>
+<blockquote><p>&ldquo;There are only two hard things in computer science: cache invalidation and naming things.&rdquo; — Phil Karlton</p>
+</blockquote><p>Cached data must stay <strong>coherent</strong> with the source. Options:</p>
+<ul>
+<li><strong>TTL (time to live):</strong> entries expire after a fixed time. Simple; data can be stale for up to the TTL.</li>
+<li><strong>Explicit invalidation:</strong> delete (or update) the cache entry when the data changes. Prefer <strong>delete</strong> over update: concurrent updates can write stale values into the cache in the wrong order.</li>
+<li><strong>Event-driven invalidation:</strong> consume the database&rsquo;s change stream (<a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/stream-processing/" rel="noopener">CDC</a>) and invalidate affected keys, which works even for writes from other services.</li>
+<li><strong>Versioned keys:</strong> include a version in the key (<code>product:42:v7</code>); old versions simply expire.</li>
+</ul>
+<aside class="callout callout--warning" role="note">
+  <p class="callout__title"><span class="callout__label">Warning</span><span class="callout__heading">The delete-then-write race</span></p>
+  <div class="callout__body"><p>With cache-aside, a reader can miss, read the old value from the database, and write it into the cache <em>after</em> a writer has updated the database and deleted the key. The stale value then lives until the TTL. Mitigations: always set a TTL, delete again shortly after writing (&ldquo;delayed double delete&rdquo;), or use CDC-based invalidation.</p></div>
+</aside><h2 id="eviction-policies">Eviction policies<a class="heading-anchor" href="#eviction-policies" aria-label="Link to this section">#</a></h2>
+<p>When the cache is full, something must go:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Policy</th>
+      <th>Evicts</th>
+      <th>Note</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>LRU</strong> (least recently used)</td>
+      <td>Entry unused for longest</td>
+      <td>Most common default</td>
+    </tr>
+    <tr>
+      <td><strong>LFU</strong> (least frequently used)</td>
+      <td>Entry used least often</td>
+      <td>Better for stable popularity; Redis <code>allkeys-lfu</code></td>
+    </tr>
+    <tr>
+      <td>FIFO</td>
+      <td>Oldest inserted</td>
+      <td>Simple, often worse</td>
+    </tr>
+    <tr>
+      <td>Random</td>
+      <td>Random entry</td>
+      <td>Cheap; surprisingly reasonable</td>
+    </tr>
+    <tr>
+      <td>TTL-based</td>
+      <td>Soonest to expire</td>
+      <td>Redis <code>volatile-ttl</code></td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Caffeine uses <strong>W-TinyLFU</strong>, which combines recency and frequency with very high hit rates.</p>
+<h2 id="failure-modes-and-their-fixes">Failure modes and their fixes<a class="heading-anchor" href="#failure-modes-and-their-fixes" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Problem</th>
+      <th>What happens</th>
+      <th>Fixes</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Cache penetration</strong> (cache miss attack)</td>
+      <td>Requests for keys that exist in neither cache nor DB always hit the DB; attackers can exploit this</td>
+      <td>Cache <strong>null results</strong> with a short TTL; put a <strong>Bloom filter</strong> of existing keys in front so missing keys are rejected without touching cache or DB</td>
+    </tr>
+    <tr>
+      <td><strong>Cache stampede</strong> (thundering herd, dog-piling)</td>
+      <td>A hot key expires and thousands of requests rebuild it at once</td>
+      <td>A per-key lock or single-flight so one request rebuilds; serve stale while revalidating; refresh before expiry</td>
+    </tr>
+    <tr>
+      <td><strong>Cache avalanche</strong></td>
+      <td>Many keys expire at the same moment, or the cache cluster fails</td>
+      <td><strong>Jitter</strong> TTLs; replicate the cache; circuit breakers and rate limits protecting the DB; warm the cache before switching traffic</td>
+    </tr>
+    <tr>
+      <td><strong>Hot key</strong></td>
+      <td>One key gets a huge share of traffic and overloads one cache node</td>
+      <td>Local in-process copy of the hot key; replicate it under several keys</td>
+    </tr>
+    <tr>
+      <td><strong>Big key</strong></td>
+      <td>A huge value (multi-megabyte list) blocks Redis&rsquo; single thread</td>
+      <td>Split it; store large blobs in object storage</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<figure class="diagram" aria-label="Bloom filter in front of the cache stops penetration"><figcaption class="diagram__title">Bloom filter in front of the cache stops penetration</figcaption>
+  <pre class="mermaid">flowchart LR
+    R[Request key] --&gt; BF{Bloom filter:&lt;br/&gt;might exist?}
+    BF -- &#34;definitely not&#34; --&gt; X[Return 404&lt;br/&gt;no cache or DB access]
+    BF -- &#34;maybe&#34; --&gt; C{Cache hit?}
+    C -- yes --&gt; H[Return cached value]
+    C -- no --&gt; DB[(Database)]
+    DB --&gt; F[Populate cache, return]</pre>
+</figure>
+<p>A Bloom filter never gives false negatives, only occasional false positives, which simply fall through to the normal path.</p>
+<h2 id="redis-versus-memcached">Redis versus Memcached<a class="heading-anchor" href="#redis-versus-memcached" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      <th>Redis</th>
+      <th>Memcached</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Data types</td>
+      <td>Strings, hashes, lists, sets, sorted sets, streams, bitmaps, HyperLogLog, geospatial</td>
+      <td>Strings only</td>
+    </tr>
+    <tr>
+      <td>Persistence</td>
+      <td>Snapshots (RDB) and append-only file (AOF)</td>
+      <td>None</td>
+    </tr>
+    <tr>
+      <td>Replication and clustering</td>
+      <td>Built-in replication, Sentinel failover, Redis Cluster sharding</td>
+      <td>Client-side sharding</td>
+    </tr>
+    <tr>
+      <td>Threading</td>
+      <td>Single-threaded command execution (I/O threads optional)</td>
+      <td>Multithreaded</td>
+    </tr>
+    <tr>
+      <td>Extras</td>
+      <td>Pub/sub, Lua scripts, transactions, TTL per key, streams</td>
+      <td>Simple, very fast for plain key-value</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Choose Memcached for a simple, multithreaded, volatile string cache; choose Redis for anything richer (leaderboards with sorted sets, rate limiting counters, distributed locks, queues).</p>
+<h3 id="why-is-redis-so-fast">Why is Redis so fast?<a class="heading-anchor" href="#why-is-redis-so-fast" aria-label="Link to this section">#</a></h3>
+<ul>
+<li><strong>In memory:</strong> RAM access is orders of magnitude faster than disk.</li>
+<li><strong>I/O multiplexing and a single-threaded execution loop:</strong> no lock contention or context switching between commands; epoll handles thousands of connections.</li>
+<li><strong>Efficient data structures:</strong> compact encodings (listpacks, intsets) and structures with good complexity (skip lists for sorted sets).</li>
+</ul>
+<p>The single thread is also why one slow command (<code>KEYS *</code>, a huge <code>SMEMBERS</code>) blocks everyone.</p>
+<h2 id="common-mistakes">Common mistakes<a class="heading-anchor" href="#common-mistakes" aria-label="Link to this section">#</a></h2>
+<aside class="callout callout--mistake" role="note">
+  <p class="callout__title"><span class="callout__label">Common mistake</span><span class="callout__heading">Caching without a TTL</span></p>
+  <div class="callout__body"><p>Entries without expiry live forever when an invalidation is missed. Always set a TTL as a safety net, even with explicit invalidation.</p></div>
+</aside><ul>
+<li><strong>Treating the cache as the source of truth</strong> (write-back without accepting the data-loss risk).</li>
+<li><strong>Caching per-user or rarely reused data</strong> that only evicts useful entries.</li>
+<li><strong>Identical TTLs</strong> for a large batch of keys, inviting an avalanche.</li>
+<li><strong>Serialisation mismatches</strong> after deployments (old cached objects unreadable by new code); version cache keys or formats.</li>
+</ul>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>What is the difference between cache-aside and read-through?</strong>
+In cache-aside, the application loads data into the cache on a miss; in read-through, the cache does it via a configured loader.</p>
+<p><strong>When would you use write-back?</strong>
+When write latency and throughput matter more than the risk of losing recent writes if the cache fails, for example counters and metrics.</p>
+<p><strong>What is cache penetration and how do you prevent it?</strong>
+Repeated requests for keys that do not exist bypass the cache and hit the database. Cache null results with a short TTL or use a Bloom filter of existing keys.</p>
+<p><strong>How do you prevent a cache stampede?</strong>
+Let only one request rebuild an expired hot key (lock or single-flight), serve stale data while refreshing, or refresh proactively.</p>
+<p><strong>Why is Redis fast despite being single-threaded?</strong>
+Data is in memory, an event loop multiplexes I/O without locking or context switches, and its data structures are efficient.</p>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/spring/data/caching/" rel="noopener">Spring Cache and Redis</a></li>
+<li><a href="/system-design/building-blocks/consistent-hashing/">Consistent Hashing</a></li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/stream-processing/" rel="noopener">Stream Processing: change data capture</a></li>
+<li><a href="/system-design/diagram-patterns/#cache-cache-aside">Diagram Building Blocks: cache-aside</a></li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Alex Xu. <em>ByteByteGo System Design Handbook</em>: top cache strategies; cache miss attack; Redis vs Memcached; why is Redis so fast.</li>
+<li>System Design Notes (handwritten, LinkedIn): caching, CDNs, cache invalidation, eviction policies.</li>
+<li><a href="https://github.com/ben-manes/caffeine/wiki/Efficiency" rel="noopener">Caffeine: design of W-TinyLFU</a>.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/consistent-hashing/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Consistent hashing</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/news-feed/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">News Feed</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/dns-and-web-request-lifecycle/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">DNS and the request lifecycle</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/search-autocomplete/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Search Autocomplete</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/flash-sale/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Flash Sale</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/system-design/building-blocks/load-balancing/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Load balancing and proxies</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/system-design/building-blocks/consistent-hashing/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Consistent hashing</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#where-to-cache">Where to cache</a></li>
+    <li><a href="#read-strategies">Read strategies</a></li>
+    <li><a href="#write-strategies">Write strategies</a></li>
+    <li><a href="#invalidation">Invalidation</a></li>
+    <li><a href="#eviction-policies">Eviction policies</a></li>
+    <li><a href="#failure-modes-and-their-fixes">Failure modes and their fixes</a></li>
+    <li><a href="#redis-versus-memcached">Redis versus Memcached</a>
+      <ul>
+        <li><a href="#why-is-redis-so-fast">Why is Redis so fast?</a></li>
+      </ul>
+    </li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">System Design Interview Knowledge Hub</p>
+      <p>Frame the problem. Size it. Defend the design.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/system-design/about/">About &amp; conventions</a></li><li><a href="/system-design/tags/">All tags</a></li>
+      <li><a href="/system-design/index.xml">RSS feed</a></li>
+      <li><a href="/system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/system-design/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+<script src="/system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

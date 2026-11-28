@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>CAP Theorem and PACELC · System Design Interview Knowledge Hub</title>
+<meta name="description" content="What the CAP theorem actually says (and what it does not), why &#39;pick two of three&#39; is misleading, CP versus AP systems during a partition, the latency-consistency trade-off that PACELC adds for normal operation, tunable consistency, and how to use these ideas in a system design discussion.">
+<link rel="canonical" href="https://samirsahoo.github.io/system-design/building-blocks/cap-theorem-and-pacelc/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="System Design Interview Knowledge Hub">
+<meta property="og:title" content="CAP Theorem and PACELC">
+<meta property="og:description" content="What the CAP theorem actually says (and what it does not), why &#39;pick two of three&#39; is misleading, CP versus AP systems during a partition, the latency-consistency trade-off that PACELC adds for normal operation, tunable consistency, and how to use these ideas in a system design discussion.">
+<meta property="og:url" content="https://samirsahoo.github.io/system-design/building-blocks/cap-theorem-and-pacelc/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="CAP Theorem and PACELC">
+<meta name="twitter:description" content="What the CAP theorem actually says (and what it does not), why &#39;pick two of three&#39; is misleading, CP versus AP systems during a partition, the latency-consistency trade-off that PACELC adds for normal operation, tunable consistency, and how to use these ideas in a system design discussion.">
+<meta name="keywords" content="system-design, cap-theorem, consistency, availability, distributed-systems">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"What the CAP theorem actually says (and what it does not), why 'pick two of three' is misleading, CP versus AP systems during a partition, the latency-consistency trade-off that PACELC adds for normal operation, tunable consistency, and how to use these ideas in a system design discussion.","headline":"CAP Theorem and PACELC","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, cap-theorem, consistency, availability, distributed-systems","proficiencyLevel":"Intermediate","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/building-blocks/cap-theorem-and-pacelc/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/","name":"System Design Building Blocks","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/cap-theorem-and-pacelc/","name":"CAP and PACELC","position":3}]}
+</script>
+
+<link rel="icon" href="/system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/system-design/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-building-blocks">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/system-design/" aria-label="System Design Interview Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/system-design/search/" method="get" data-index="/system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/system-design/learning-paths/">Learning paths</a>
+      <a href="/system-design/glossary/">Glossary</a>
+      <a href="/system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/learning-paths/">Learning Paths</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/learning-paths/system-design-interview/">System design interview</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/system-design/building-blocks/">System Design Building Blocks</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/back-of-the-envelope-estimation/">Back-of-the-envelope estimation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/scaling-from-zero-to-millions/">Scaling to millions of users</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/load-balancing/">Load balancing and proxies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/caching-strategies/">Caching strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/consistent-hashing/">Consistent hashing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/cap-theorem-and-pacelc/" aria-current="page">CAP and PACELC</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/choosing-a-database/">Choosing a database</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/unique-id-generation/">Unique ID generation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Queues and delivery semantics</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/real-time-communication/">Real-time communication</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/deployment-strategies/">Deployment strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/security-fundamentals/">Security fundamentals</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/dns-and-web-request-lifecycle/">DNS and the request lifecycle</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/probabilistic-data-structures/">Probabilistic data structures</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/case-studies/">System Design Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/order-management-system/">Order Management System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/url-shortener/">URL Shortener</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/rate-limiter/">Rate Limiter</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/payment-system/">Payment System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/proximity-service/">Proximity Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/chat-system/">Chat System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/news-feed/">News Feed</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/notification-service/">Notification Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/video-streaming/">Video Streaming</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/web-crawler/">Web Crawler</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/search-autocomplete/">Search Autocomplete</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-key-value-store/">Distributed Key-Value Store</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/collaborative-editing/">Collaborative Editing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/stock-exchange/">Stock Exchange</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ride-sharing/">Ride Sharing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/metrics-monitoring/">Metrics and Alerting</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/flash-sale/">Flash Sale</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/file-storage-sync/">File Storage and Sync</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/gaming-leaderboard/">Gaming leaderboard</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/hotel-reservation/">Hotel reservation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/nearby-friends/">Nearby friends</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/maps-and-routing/">Maps and routing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-message-queue/">Distributed message queue</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ad-click-aggregation/">Ad click aggregation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-email/">Distributed email</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/object-storage/">Object storage</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/digital-wallet/">Digital wallet</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/system-design/">Home</a></li>
+    <li><a href="/system-design/building-blocks/">System Design Building Blocks</a></li>
+    <li><span aria-current="page">CAP and PACELC</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">CAP Theorem and PACELC</h1><p class="article__lede" itemprop="description">What the CAP theorem actually says (and what it does not), why &#39;pick two of three&#39; is misleading, CP versus AP systems during a partition, the latency-consistency trade-off that PACELC adds for normal operation, tunable consistency, and how to use these ideas in a system design discussion.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--intermediate">Intermediate</span></li>
+  <li>5 min read</li>
+  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/cap-theorem/">#Cap-Theorem</a><a class="tag" href="/system-design/tags/consistency/">#Consistency</a><a class="tag" href="/system-design/tags/availability/">#Availability</a><a class="tag" href="/system-design/tags/distributed-systems/">#Distributed-Systems</a>
+  </li>
+</ul>
+
+    </header>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#why-pick-two-of-three-is-misleading">Why &ldquo;pick two of three&rdquo; is misleading</a></li>
+    <li><a href="#cp-versus-ap">CP versus AP</a></li>
+    <li><a href="#what-cap-does-not-say">What CAP does not say</a></li>
+    <li><a href="#pacelc-latency-versus-consistency">PACELC: latency versus consistency</a></li>
+    <li><a href="#using-cap-and-pacelc-in-a-design-discussion">Using CAP and PACELC in a design discussion</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="simple-definition">Simple definition<a class="heading-anchor" href="#simple-definition" aria-label="Link to this section">#</a></h2>
+<p>The <strong>CAP theorem</strong> (Eric Brewer, 2000; proved by Gilbert and Lynch, 2002) concerns a distributed data store with replicas. It names three properties:</p>
+<ul>
+<li><strong>Consistency (C):</strong> every read receives the most recent write or an error. Here this means <strong>linearizability</strong>, not the C of ACID.</li>
+<li><strong>Availability (A):</strong> every request to a non-failed node receives a non-error response (without a guarantee that it is the latest write).</li>
+<li><strong>Partition tolerance (P):</strong> the system keeps operating even when the network drops or delays messages between nodes.</li>
+</ul>
+<p>The theorem says: <strong>when a network partition happens, a system must choose between consistency and availability.</strong> It cannot provide both.</p>
+<h2 id="why-pick-two-of-three-is-misleading">Why &ldquo;pick two of three&rdquo; is misleading<a class="heading-anchor" href="#why-pick-two-of-three-is-misleading" aria-label="Link to this section">#</a></h2>
+<p>The popular summary &ldquo;choose two of C, A and P&rdquo; suggests you could choose &ldquo;CA&rdquo; and give up partition tolerance. But partitions are not a choice: networks <em>will</em> fail (see <a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/distributed-systems-faults/" rel="noopener">The Trouble with Distributed Systems</a>). A system that is not partition tolerant simply breaks unpredictably when one occurs.</p>
+<p>The useful reading is:</p>
+<blockquote><p><strong>If there is a Partition, choose Consistency or Availability.</strong> When there is no partition, you can have both.</p>
+</blockquote><figure class="diagram" aria-label="During a partition: refuse (CP) or answer possibly stale (AP)"><figcaption class="diagram__title">During a partition: refuse (CP) or answer possibly stale (AP)</figcaption>
+  <pre class="mermaid">flowchart LR
+    subgraph DC1[&#34;Side 1&#34;]
+        N1[(Replica 1&lt;br/&gt;x = 2, newest)]
+    end
+    subgraph DC2[&#34;Side 2&#34;]
+        N2[(Replica 2&lt;br/&gt;x = 1, stale)]
+    end
+    N1 -. &#34;network partition ✖&#34; .- N2
+    C[Client reads x&lt;br/&gt;from side 2] --&gt; N2
+    N2 --&gt; CP[&#34;CP: return an error / timeout&lt;br/&gt;(cannot confirm latest)&#34;]
+    N2 --&gt; AP[&#34;AP: return x = 1&lt;br/&gt;(available, possibly stale)&#34;]</pre>
+</figure>
+<p>The handwritten notes phrase it well: we cannot build a data store that is continually available, sequentially consistent and tolerant of any partition failure at the same time.</p>
+<h2 id="cp-versus-ap">CP versus AP<a class="heading-anchor" href="#cp-versus-ap" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      <th>CP (consistency over availability)</th>
+      <th>AP (availability over consistency)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>During a partition</td>
+      <td>Some nodes refuse requests (or the minority side stops)</td>
+      <td>All nodes answer; answers may be stale; conflicts reconciled later</td>
+    </tr>
+    <tr>
+      <td>Typical mechanisms</td>
+      <td>Single leader, consensus (Raft/Paxos), majority quorums</td>
+      <td>Leaderless or multi-leader replication, sloppy quorums, last-write-wins or CRDTs</td>
+    </tr>
+    <tr>
+      <td>Examples</td>
+      <td>ZooKeeper, etcd, HBase, Spanner, MongoDB with majority writes and reads</td>
+      <td>Cassandra and DynamoDB (default settings), Riak, CouchDB, DNS</td>
+    </tr>
+    <tr>
+      <td>Good for</td>
+      <td>Locks, leader election, balances, inventory counts, uniqueness</td>
+      <td>Shopping carts, likes, session data, product views, feeds</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Many databases are <strong>tunable</strong>: Cassandra with <code>QUORUM</code> reads and writes behaves more like CP for those operations; with <code>ONE</code> it is AP.</p>
+<h2 id="what-cap-does-not-say">What CAP does not say<a class="heading-anchor" href="#what-cap-does-not-say" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>It considers only <strong>one</strong> kind of fault (network partitions) and one consistency model (linearizability). Real systems face many faults and offer many intermediate guarantees (causal, read-your-writes).</li>
+<li>It says nothing about <strong>latency</strong>, which matters all the time, not only during rare partitions.</li>
+<li>&ldquo;Availability&rdquo; in CAP is a strict, formal definition; a CP system can still be highly available in practice (a Raft cluster loses availability only on the minority side of a partition).</li>
+</ul>
+<p>Because of these limits, Kleppmann suggests CAP is best treated as historically important but too narrow for designing systems. PACELC fixes the biggest gap.</p>
+<h2 id="pacelc-latency-versus-consistency">PACELC: latency versus consistency<a class="heading-anchor" href="#pacelc-latency-versus-consistency" aria-label="Link to this section">#</a></h2>
+<p>Daniel Abadi&rsquo;s <strong>PACELC</strong> extends CAP:</p>
+<blockquote><p>If there is a <strong>P</strong>artition, choose <strong>A</strong>vailability or <strong>C</strong>onsistency; <strong>E</strong>lse (normal operation), choose <strong>L</strong>atency or <strong>C</strong>onsistency.</p>
+</blockquote><p>Even with a perfect network, strong consistency requires coordination between replicas — waiting for a leader, a quorum or synchronous replication — and that costs latency. The same point holds for replication generally: the more replicas must acknowledge before a response, the more consistent and the slower it is.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>System</th>
+      <th>Partition: A or C</th>
+      <th>Else: L or C</th>
+      <th>Class</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Cassandra, DynamoDB, Riak (default)</td>
+      <td>A</td>
+      <td>L</td>
+      <td><strong>PA/EL</strong></td>
+    </tr>
+    <tr>
+      <td>Spanner, etcd, ZooKeeper, HBase</td>
+      <td>C</td>
+      <td>C</td>
+      <td><strong>PC/EC</strong></td>
+    </tr>
+    <tr>
+      <td>MongoDB (default settings)</td>
+      <td>A*</td>
+      <td>C</td>
+      <td>PA/EC</td>
+    </tr>
+    <tr>
+      <td>PNUTS (Yahoo)</td>
+      <td>C</td>
+      <td>L</td>
+      <td>PC/EL</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>* depends on read and write concern settings.</p>
+<h2 id="using-cap-and-pacelc-in-a-design-discussion">Using CAP and PACELC in a design discussion<a class="heading-anchor" href="#using-cap-and-pacelc-in-a-design-discussion" aria-label="Link to this section">#</a></h2>
+<ol>
+<li><strong>Ask what each piece of data needs.</strong> A payment ledger and a &ldquo;likes&rdquo; counter in the same system need different guarantees.</li>
+<li><strong>For data requiring correctness under concurrency</strong> (balances, stock, unique usernames, locks), choose a CP store or a single-leader database with linearizable operations, and accept errors or waits during failures.</li>
+<li><strong>For data where staleness is acceptable</strong> (feeds, recommendations, view counts), choose AP or eventually consistent replicas for latency and availability, and design the UX for staleness.</li>
+<li><strong>State the latency cost</strong> of strong consistency, especially across regions (a cross-continent quorum adds ~100 ms).</li>
+<li><strong>Mention mitigations:</strong> read-your-writes routing, idempotent retries, conflict resolution (CRDTs), and reconciliation jobs.</li>
+</ol>
+<h2 id="common-mistakes">Common mistakes<a class="heading-anchor" href="#common-mistakes" aria-label="Link to this section">#</a></h2>
+<aside class="callout callout--mistake" role="note">
+  <p class="callout__title"><span class="callout__label">Common mistake</span><span class="callout__heading">Claiming a system is &ldquo;CA&rdquo;</span></p>
+  <div class="callout__body"><p>Any system communicating over a network must handle partitions. &ldquo;CA&rdquo; usually means &ldquo;a single-node database&rdquo;, which is not distributed at all.</p></div>
+</aside><ul>
+<li><strong>Equating CAP consistency with ACID consistency.</strong></li>
+<li><strong>Labelling a whole product CP or AP</strong> when behaviour depends on configuration and operation.</li>
+<li><strong>Ignoring latency</strong> and discussing only the rare partition case.</li>
+</ul>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>What does the CAP theorem state?</strong>
+During a network partition, a distributed data store must choose between consistency (linearizability) and availability.</p>
+<p><strong>Why can&rsquo;t you choose CA?</strong>
+Network partitions are unavoidable in distributed systems; partition tolerance is not optional.</p>
+<p><strong>What does PACELC add?</strong>
+The trade-off during normal operation: even without partitions, stronger consistency costs latency.</p>
+<p><strong>Give one CP and one AP example.</strong>
+CP: ZooKeeper or etcd. AP: Cassandra or DynamoDB with default settings.</p>
+<p><strong>Which data in an e-commerce system needs CP behaviour?</strong>
+Inventory decrements, payments and balances, and unique identifiers; product reviews and recommendations can be AP.</p>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/consistency-and-consensus/" rel="noopener">Consistency and Consensus</a></li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/replication/" rel="noopener">Replication</a></li>
+<li><a href="/system-design/building-blocks/choosing-a-database/">Choosing a Database</a></li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/distributed-systems-faults/" rel="noopener">The Trouble with Distributed Systems</a></li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Seth Gilbert, Nancy Lynch. &ldquo;Brewer&rsquo;s Conjecture and the Feasibility of Consistent, Available, Partition-Tolerant Web Services.&rdquo; <em>ACM SIGACT News</em> 33(2), 2002.</li>
+<li>Daniel Abadi. &ldquo;Consistency Tradeoffs in Modern Distributed Database System Design.&rdquo; <em>IEEE Computer</em> 45(2), 2012.</li>
+<li>Martin Kleppmann. <em>Designing Data-Intensive Applications</em>. O&rsquo;Reilly, 2017. Chapter 9 (&ldquo;The cost of linearizability&rdquo;).</li>
+<li>Alex Xu. <em>ByteByteGo System Design Handbook</em>: trade-off between latency and consistency.</li>
+<li>System Design Notes (handwritten, LinkedIn): CAP theorem.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/choosing-a-database/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Choosing a database</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/consistent-hashing/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Consistent hashing</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/distributed-key-value-store/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Distributed Key-Value Store</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/web-crawler/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Web Crawler</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/introduction/">
+        <span class="card__eyebrow">System Design Interview Knowledge Hub</span>
+        <span class="card__title">Introduction</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/system-design/building-blocks/consistent-hashing/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Consistent hashing</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/system-design/building-blocks/choosing-a-database/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Choosing a database</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#why-pick-two-of-three-is-misleading">Why &ldquo;pick two of three&rdquo; is misleading</a></li>
+    <li><a href="#cp-versus-ap">CP versus AP</a></li>
+    <li><a href="#what-cap-does-not-say">What CAP does not say</a></li>
+    <li><a href="#pacelc-latency-versus-consistency">PACELC: latency versus consistency</a></li>
+    <li><a href="#using-cap-and-pacelc-in-a-design-discussion">Using CAP and PACELC in a design discussion</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">System Design Interview Knowledge Hub</p>
+      <p>Frame the problem. Size it. Defend the design.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/system-design/about/">About &amp; conventions</a></li><li><a href="/system-design/tags/">All tags</a></li>
+      <li><a href="/system-design/index.xml">RSS feed</a></li>
+      <li><a href="/system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/system-design/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+<script src="/system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

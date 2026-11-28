@@ -1,0 +1,1012 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Designing an S3-Like Object Storage Service · System Design Interview Knowledge Hub</title>
+<meta name="description" content="Building object storage from disks up: separating metadata from data, why small objects are the hard problem and how a write-ahead log with compaction solves it, erasure coding versus replication, multipart upload, versioning and tombstones, strong read-after-write consistency, and garbage collection.">
+<link rel="canonical" href="https://samirsahoo.github.io/system-design/case-studies/object-storage/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="System Design Interview Knowledge Hub">
+<meta property="og:title" content="Designing an S3-Like Object Storage Service">
+<meta property="og:description" content="Building object storage from disks up: separating metadata from data, why small objects are the hard problem and how a write-ahead log with compaction solves it, erasure coding versus replication, multipart upload, versioning and tombstones, strong read-after-write consistency, and garbage collection.">
+<meta property="og:url" content="https://samirsahoo.github.io/system-design/case-studies/object-storage/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Designing an S3-Like Object Storage Service">
+<meta name="twitter:description" content="Building object storage from disks up: separating metadata from data, why small objects are the hard problem and how a write-ahead log with compaction solves it, erasure coding versus replication, multipart upload, versioning and tombstones, strong read-after-write consistency, and garbage collection.">
+<meta name="keywords" content="system-design, case-study, object-storage, erasure-coding, replication, storage, s3">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"Building object storage from disks up: separating metadata from data, why small objects are the hard problem and how a write-ahead log with compaction solves it, erasure coding versus replication, multipart upload, versioning and tombstones, strong read-after-write consistency, and garbage collection.","headline":"Designing an S3-Like Object Storage Service","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, case-study, object-storage, erasure-coding, replication, storage, s3","proficiencyLevel":"Advanced","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/case-studies/object-storage/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/","name":"System Design Case Studies","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/object-storage/","name":"Object storage","position":3}]}
+</script>
+
+<link rel="icon" href="/system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/system-design/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-case-studies">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/system-design/" aria-label="System Design Interview Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/system-design/search/" method="get" data-index="/system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/system-design/learning-paths/">Learning paths</a>
+      <a href="/system-design/glossary/">Glossary</a>
+      <a href="/system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/learning-paths/">Learning Paths</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/learning-paths/system-design-interview/">System design interview</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/building-blocks/">System Design Building Blocks</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/back-of-the-envelope-estimation/">Back-of-the-envelope estimation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/scaling-from-zero-to-millions/">Scaling to millions of users</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/load-balancing/">Load balancing and proxies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/caching-strategies/">Caching strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/consistent-hashing/">Consistent hashing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/cap-theorem-and-pacelc/">CAP and PACELC</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/choosing-a-database/">Choosing a database</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/unique-id-generation/">Unique ID generation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Queues and delivery semantics</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/real-time-communication/">Real-time communication</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/deployment-strategies/">Deployment strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/security-fundamentals/">Security fundamentals</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/dns-and-web-request-lifecycle/">DNS and the request lifecycle</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/probabilistic-data-structures/">Probabilistic data structures</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/system-design/case-studies/">System Design Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/order-management-system/">Order Management System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/url-shortener/">URL Shortener</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/rate-limiter/">Rate Limiter</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/payment-system/">Payment System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/proximity-service/">Proximity Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/chat-system/">Chat System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/news-feed/">News Feed</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/notification-service/">Notification Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/video-streaming/">Video Streaming</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/web-crawler/">Web Crawler</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/search-autocomplete/">Search Autocomplete</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-key-value-store/">Distributed Key-Value Store</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/collaborative-editing/">Collaborative Editing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/stock-exchange/">Stock Exchange</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ride-sharing/">Ride Sharing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/metrics-monitoring/">Metrics and Alerting</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/flash-sale/">Flash Sale</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/file-storage-sync/">File Storage and Sync</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/gaming-leaderboard/">Gaming leaderboard</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/hotel-reservation/">Hotel reservation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/nearby-friends/">Nearby friends</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/maps-and-routing/">Maps and routing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-message-queue/">Distributed message queue</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ad-click-aggregation/">Ad click aggregation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-email/">Distributed email</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/object-storage/" aria-current="page">Object storage</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/digital-wallet/">Digital wallet</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/system-design/">Home</a></li>
+    <li><a href="/system-design/case-studies/">System Design Case Studies</a></li>
+    <li><span aria-current="page">Object storage</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Designing an S3-Like Object Storage Service</h1><p class="article__lede" itemprop="description">Building object storage from disks up: separating metadata from data, why small objects are the hard problem and how a write-ahead log with compaction solves it, erasure coding versus replication, multipart upload, versioning and tombstones, strong read-after-write consistency, and garbage collection.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--advanced">Advanced</span></li>
+  <li>34 min read</li>
+  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/case-study/">#Case-Study</a><a class="tag" href="/system-design/tags/object-storage/">#Object-Storage</a><a class="tag" href="/system-design/tags/erasure-coding/">#Erasure-Coding</a><a class="tag" href="/system-design/tags/replication/">#Replication</a><a class="tag" href="/system-design/tags/storage/">#Storage</a><a class="tag" href="/system-design/tags/s3/">#S3</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/system-design/introduction/">Introduction</a>, <a href="/system-design/building-blocks/choosing-a-database/">Choosing a database</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#functional-requirements">Functional requirements</a></li>
+    <li><a href="#nonfunctional-requirements">Nonfunctional requirements</a></li>
+    <li><a href="#traffic-and-capacity-estimates">Traffic and capacity estimates</a></li>
+    <li><a href="#api-design">API design</a></li>
+    <li><a href="#architecture-metadata-and-data-are-separate-systems">Architecture: metadata and data are separate systems</a></li>
+    <li><a href="#component-responsibilities">Component responsibilities</a></li>
+    <li><a href="#deep-dive-the-small-object-problem">Deep dive: the small-object problem</a></li>
+    <li><a href="#deep-dive-erasure-coding-versus-replication">Deep dive: erasure coding versus replication</a></li>
+    <li><a href="#deep-dive-strong-read-after-write-consistency">Deep dive: strong read-after-write consistency</a></li>
+    <li><a href="#deep-dive-versioning-deletes-and-garbage-collection">Deep dive: versioning, deletes and garbage collection</a></li>
+    <li><a href="#deep-dive-multipart-upload">Deep dive: multipart upload</a></li>
+    <li><a href="#scaling">Scaling</a></li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#security">Security</a></li>
+    <li><a href="#observability">Observability</a></li>
+    <li><a href="#bottlenecks">Bottlenecks</a></li>
+    <li><a href="#design-alternatives">Design alternatives</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="overview">Overview<a class="heading-anchor" href="#overview" aria-label="Link to this section">#</a></h2>
+<p>Object storage is a flat namespace of immutable blobs addressed by a key within a bucket, with a simple HTTP interface: <code>PUT</code>, <code>GET</code>, <code>DELETE</code>, <code>LIST</code>. The interface is so small that the design question is entirely about what sits behind it — durability of eleven nines, objects from a hundred bytes to five terabytes, and a cost per gigabyte low enough that customers store exabytes.</p>
+<p>Three ideas carry this design. First, <strong>metadata and data are separate systems</strong>: the metadata is small, structured and needs transactions; the data is enormous, unstructured and needs raw throughput. Second, <strong>small objects are the hard problem</strong>, not large ones — a 1 KB object on a filesystem costs far more in metadata and seeks than it does in bytes, and the fix is to stop treating objects as files. Third, <strong>erasure coding, not replication, is what makes the economics work</strong> at scale, and it is not free.</p>
+<p>This design stores 100 petabytes and follows the <a href="/system-design/introduction/">18-step framework</a>.</p>
+<h2 id="functional-requirements">Functional requirements<a class="heading-anchor" href="#functional-requirements" aria-label="Link to this section">#</a></h2>
+<ol>
+<li><strong>Create and delete buckets</strong>, with a globally unique name per bucket.</li>
+<li><strong><code>PUT</code> an object</strong> into a bucket under a key, with user metadata, and <strong><code>GET</code></strong> it back whole or by byte range.</li>
+<li><strong><code>DELETE</code></strong> an object.</li>
+<li><strong><code>LIST</code></strong> objects in a bucket, ordered by key, with a prefix filter and a delimiter for pseudo-directory behaviour.</li>
+<li><strong>Multipart upload</strong> for large objects, with independent, retryable parts.</li>
+<li><strong>Versioning</strong> per bucket: a <code>PUT</code> to an existing key creates a new version rather than overwriting.</li>
+<li><strong>Lifecycle policies</strong>: transition to a colder tier or expire after N days.</li>
+</ol>
+<p>Out of scope: access control policy evaluation beyond the basics, cross-region replication, static website hosting, event notifications, and the billing system.</p>
+<h2 id="nonfunctional-requirements">Nonfunctional requirements<a class="heading-anchor" href="#nonfunctional-requirements" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Durability: 99.999999999%</strong> (eleven nines) for stored objects. This is the headline guarantee and it drives the redundancy scheme.</li>
+<li><strong>Availability: 99.99%</strong> for <code>GET</code>, <strong>99.9%</strong> for <code>PUT</code>. Reads must be more available than writes, because a failed write can be retried by the client and a failed read cannot be worked around.</li>
+<li><strong>Consistency:</strong> <strong>strong read-after-write</strong> for <code>PUT</code> and <code>DELETE</code>. A successful <code>PUT</code> followed by a <code>GET</code> returns the new object; a successful <code>DELETE</code> followed by a <code>GET</code> returns 404. <code>LIST</code> is strongly consistent for the same key.</li>
+<li><strong>Latency:</strong> first byte under <strong>100 ms</strong> at p99 for a small object. Throughput-oriented, not latency-oriented: this is not a database.</li>
+<li><strong>Object size:</strong> 0 bytes to 5 TB.</li>
+<li><strong>Scale:</strong> 100 PB stored, 500 billion objects, growing.</li>
+<li><strong>Cost:</strong> the design must be defensible on cost per usable gigabyte, because that is what the product competes on.</li>
+</ul>
+<h2 id="traffic-and-capacity-estimates">Traffic and capacity estimates<a class="heading-anchor" href="#traffic-and-capacity-estimates" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Assumption</th>
+      <th>Value</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Objects stored</td>
+      <td>500 billion</td>
+    </tr>
+    <tr>
+      <td>Logical data stored</td>
+      <td>100 PB</td>
+    </tr>
+    <tr>
+      <td>Average object size</td>
+      <td>200 KB</td>
+    </tr>
+    <tr>
+      <td>Share of objects under 100 KB</td>
+      <td>80%</td>
+    </tr>
+    <tr>
+      <td>Share of <em>bytes</em> in objects over 10 MB</td>
+      <td>70%</td>
+    </tr>
+    <tr>
+      <td><code>GET</code> requests/s</td>
+      <td>500,000</td>
+    </tr>
+    <tr>
+      <td><code>PUT</code> requests/s</td>
+      <td>50,000</td>
+    </tr>
+    <tr>
+      <td><code>LIST</code> requests/s</td>
+      <td>5,000</td>
+    </tr>
+    <tr>
+      <td>Metadata per object</td>
+      <td>1 KB</td>
+    </tr>
+    <tr>
+      <td>Peak factor</td>
+      <td>2×</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>The size distribution is the key observation.</strong> 80% of objects are small, but 70% of the bytes are in large ones. So the system faces two completely different workloads: hundreds of billions of tiny objects (a metadata and IOPS problem) and a smaller number of huge ones (a bandwidth problem). A design optimised for one fails the other.</p>
+<p><strong>Metadata.</strong> 500 B objects × 1 KB = <strong>500 TB of metadata</strong>. This does not fit on one machine and is itself a large sharded database — a fact that surprises people, since metadata feels like an afterthought.</p>
+<p><strong>Metadata operations.</strong> <code>GET</code> requires a metadata read: 500,000/s, 1 M/s at peak. <code>PUT</code> requires a metadata write: 50,000/s, 100,000/s at peak. <code>LIST</code> is a range scan: 5,000/s. So the metadata store takes <strong>1 million reads and 100,000 writes a second at peak</strong> — a serious database workload before a single byte of object data moves.</p>
+<p><strong>Data throughput.</strong> <code>GET</code> at 500,000/s × 200 KB = <strong>100 GB/s</strong>, 200 GB/s at peak. <code>PUT</code> at 50,000/s × 200 KB = <strong>10 GB/s</strong>, 20 GB/s at peak. Total peak I/O: <strong>220 GB/s ≈ 1.76 Tbps</strong> across the fleet.</p>
+<p><strong>Raw capacity with replication versus erasure coding.</strong></p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Scheme</th>
+      <th>Overhead</th>
+      <th>Raw for 100 PB</th>
+      <th>Durability</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>3× replication</td>
+      <td>200%</td>
+      <td><strong>300 PB</strong></td>
+      <td>~11 nines</td>
+    </tr>
+    <tr>
+      <td>Erasure coding (6 data + 3 parity)</td>
+      <td>50%</td>
+      <td><strong>150 PB</strong></td>
+      <td>~11 nines</td>
+    </tr>
+    <tr>
+      <td>Erasure coding (8 data + 4 parity)</td>
+      <td>50%</td>
+      <td><strong>150 PB</strong></td>
+      <td>~11 nines, better fault tolerance</td>
+    </tr>
+    <tr>
+      <td>Erasure coding (10 data + 4 parity)</td>
+      <td>40%</td>
+      <td><strong>140 PB</strong></td>
+      <td>~11 nines</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>At 18 TB per drive, 300 PB needs <strong>16,700 drives</strong>; 150 PB needs <strong>8,350</strong>. At a few hundred dollars a drive plus the servers, racks, power and cooling to hold them, <strong>erasure coding halves the hardware bill</strong> for the same durability. That is the number that decides the storage layer.</p>
+<p><strong>Small-object overhead, if objects were files.</strong> A filesystem inode is typically 256 bytes plus a 4 KB minimum allocation unit. For 400 billion objects under 100 KB, naive file-per-object storage wastes:</p>
+<p>400 B × 4 KB minimum = <strong>1.6 PB of slack</strong> in the worst case, plus 400 billion inodes — far beyond what any filesystem handles well. Directory lookups on billions of entries are their own disaster.</p>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">Three numbers that shape everything</span></p>
+  <div class="callout__body"><p><strong>500 TB of metadata</strong> for 500 billion objects — the metadata store is a large distributed database in its own right. <strong>2× hardware difference</strong> between replication and erasure coding at identical durability. <strong>400 billion small objects</strong> that cannot be files, which forces the log-structured data layer described below.</p></div>
+</aside><h2 id="api-design">API design<a class="heading-anchor" href="#api-design" aria-label="Link to this section">#</a></h2>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-http" data-lang="http"><span class="line"><span class="cl"><span class="nf">PUT</span> <span class="nn">/photos-eu/2026/11/sunset.jpg</span> <span class="kr">HTTP</span><span class="o">/</span><span class="m">1.1</span>
+</span></span><span class="line"><span class="cl"><span class="n">Host</span><span class="o">:</span> <span class="l">objects.example.com</span>
+</span></span><span class="line"><span class="cl"><span class="n">Content-Length</span><span class="o">:</span> <span class="l">2418304</span>
+</span></span><span class="line"><span class="cl"><span class="n">Content-Type</span><span class="o">:</span> <span class="l">image/jpeg</span>
+</span></span><span class="line"><span class="cl"><span class="n">x-amz-meta-camera</span><span class="o">:</span> <span class="l">Pixel</span>
+</span></span><span class="line"><span class="cl"><span class="n">Authorization</span><span class="o">:</span> <span class="l">&lt;signed&gt;</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">200 OK
+</span></span><span class="line"><span class="cl">ETag: &#34;9f86d081884c7d659a2feaa0c55ad015&#34;
+</span></span><span class="line"><span class="cl">x-version-id: v-0199f2a1
+</span></span></code></pre></div><div class="highlight"><pre tabindex="0" class="chroma"><code class="language-http" data-lang="http"><span class="line"><span class="cl"><span class="err">GET /photos-eu/2026/11/sunset.jpg
+</span></span></span><span class="line"><span class="cl"><span class="err">Range: bytes=0-65535
+</span></span></span><span class="line"><span class="cl"><span class="err">
+</span></span></span><span class="line"><span class="cl"><span class="err">206 Partial Content
+</span></span></span><span class="line"><span class="cl"><span class="err">Content-Range: bytes 0-65535/2418304
+</span></span></span><span class="line"><span class="cl"><span class="err">ETag: &#34;9f86d081884c7d659a2feaa0c55ad015&#34;
+</span></span></span></code></pre></div><div class="highlight"><pre tabindex="0" class="chroma"><code class="language-http" data-lang="http"><span class="line"><span class="cl"><span class="err">GET /photos-eu?list-type=2&amp;prefix=2026/11/&amp;delimiter=/&amp;max-keys=1000
+</span></span></span><span class="line"><span class="cl"><span class="err">
+</span></span></span><span class="line"><span class="cl"><span class="err">200 OK
+</span></span></span><span class="line"><span class="cl"><span class="err">{
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;prefix&#34;: &#34;2026/11/&#34;,
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;commonPrefixes&#34;: [&#34;2026/11/raw/&#34;],
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;contents&#34;: [
+</span></span></span><span class="line"><span class="cl"><span class="err">    { &#34;key&#34;: &#34;2026/11/sunset.jpg&#34;, &#34;size&#34;: 2418304,
+</span></span></span><span class="line"><span class="cl"><span class="err">      &#34;lastModified&#34;: &#34;2026-11-28T09:14:02Z&#34;,
+</span></span></span><span class="line"><span class="cl"><span class="err">      &#34;etag&#34;: &#34;9f86d081884c7d659a2feaa0c55ad015&#34;, &#34;storageClass&#34;: &#34;STANDARD&#34; }
+</span></span></span><span class="line"><span class="cl"><span class="err">  ],
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;isTruncated&#34;: true,
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;nextContinuationToken&#34;: &#34;eyJrIjoiMjAyNi8xMS9zdW5zZXQuanBnIn0&#34;
+</span></span></span><span class="line"><span class="cl"><span class="err">}
+</span></span></span></code></pre></div><p>Multipart upload, for a 5 TB object:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-http" data-lang="http"><span class="line"><span class="cl"><span class="err">POST /backups-eu/db-2026-11-28.tar?uploads
+</span></span></span><span class="line"><span class="cl"><span class="err">  -&gt; { &#34;uploadId&#34;: &#34;u-7781c9&#34; }
+</span></span></span><span class="line"><span class="cl"><span class="err">
+</span></span></span><span class="line"><span class="cl"><span class="err">PUT /backups-eu/db-2026-11-28.tar?partNumber=1&amp;uploadId=u-7781c9
+</span></span></span><span class="line"><span class="cl"><span class="err">Content-Length: 134217728
+</span></span></span><span class="line"><span class="cl"><span class="err">  -&gt; ETag: &#34;part-1-etag&#34;
+</span></span></span><span class="line"><span class="cl"><span class="err">
+</span></span></span><span class="line"><span class="cl"><span class="err">... parts 2..N, in parallel, each independently retryable ...
+</span></span></span><span class="line"><span class="cl"><span class="err">
+</span></span></span><span class="line"><span class="cl"><span class="err">POST /backups-eu/db-2026-11-28.tar?uploadId=u-7781c9
+</span></span></span><span class="line"><span class="cl"><span class="err">{ &#34;parts&#34;: [ {&#34;partNumber&#34;:1,&#34;etag&#34;:&#34;part-1-etag&#34;}, ... ] }
+</span></span></span><span class="line"><span class="cl"><span class="err">  -&gt; 200 OK, ETag: &#34;&lt;composite&gt;-N&#34;
+</span></span></span></code></pre></div><p>Four API properties worth defending:</p>
+<ul>
+<li><strong>The namespace is flat.</strong> <code>2026/11/sunset.jpg</code> is one key containing slashes, not a path through directories. <code>LIST</code> with a <code>delimiter</code> synthesises directory-like behaviour by collapsing everything after the next delimiter into a <code>commonPrefix</code>. This is the single most consequential simplification: there are no directories to rename, no inode trees to traverse, and <code>LIST</code> is a range scan over sorted keys.</li>
+<li><strong>Objects are immutable.</strong> There is no append and no partial write. A <code>PUT</code> replaces (or versions) the whole object. Immutability is what makes caching trivial, erasure coding practical, and the data layer append-only.</li>
+<li><strong><code>ETag</code> is the content identity</strong>, and for a single-part upload it is the MD5 of the content, which lets a client verify integrity end to end. For multipart it is a composite with a part-count suffix, which is why multipart ETags are not content hashes — a detail that regularly surprises people.</li>
+<li><strong><code>LIST</code> is paginated by an opaque continuation token</strong>, not an offset. The token encodes the last key returned, so pagination is a range scan resumption that stays correct as objects are added and removed.</li>
+</ul>
+<h2 id="architecture-metadata-and-data-are-separate-systems">Architecture: metadata and data are separate systems<a class="heading-anchor" href="#architecture-metadata-and-data-are-separate-systems" aria-label="Link to this section">#</a></h2>
+<p class="interactive-diagram">
+  <a class="button" href="/system-design/diagrams/object-storage.html">Open the interactive diagram: Object storage architecture</a>
+  <span class="interactive-diagram__note">Standalone page with zoom, light/dark themes and SVG/PNG export, generated with Archify.</span>
+</p>
+
+<figure class="diagram" aria-label="Object storage architecture"><figcaption class="diagram__title">Object storage architecture</figcaption>
+  <pre class="mermaid">flowchart LR
+    C((Clients)) --&gt; LB[Load balancer]
+    LB --&gt; API[API service&lt;br/&gt;auth, routing, ranges]
+    API --&gt; IAM[Identity and policy]
+    API --&gt; MD[(Metadata store&lt;br/&gt;sharded by bucket+key&lt;br/&gt;500 TB)]
+    API --&gt; DS[Data service]
+    DS --&gt; EC[Erasure coder&lt;br/&gt;split and reconstruct]
+    EC --&gt; SN1[(Storage node&lt;br/&gt;log-structured volumes)]
+    EC --&gt; SN2[(Storage node)]
+    EC --&gt; SNn[(Storage node)]
+    PL[Placement service] --&gt; EC
+    GC[Garbage collector] --&gt; MD
+    GC --&gt; SN1
+    REP[Repair / scrubber] --&gt; SN1
+    REP --&gt; MD
+    LC[Lifecycle engine] --&gt; MD
+    LC --&gt; DS</pre>
+</figure>
+<p>The split is the first architectural decision and the most important one:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      <th>Metadata store</th>
+      <th>Data layer</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Size</td>
+      <td>500 TB</td>
+      <td>150 PB raw</td>
+    </tr>
+    <tr>
+      <td>Record</td>
+      <td>1 KB, structured</td>
+      <td>200 KB average, opaque bytes</td>
+    </tr>
+    <tr>
+      <td>Operations</td>
+      <td>1 M reads, 100 K writes/s</td>
+      <td>220 GB/s</td>
+    </tr>
+    <tr>
+      <td>Needs</td>
+      <td>Transactions, ordered scans for <code>LIST</code>, strong consistency</td>
+      <td>Sequential throughput, cheap capacity, erasure coding</td>
+    </tr>
+    <tr>
+      <td>Technology</td>
+      <td>Sharded, replicated, ordered key-value store</td>
+      <td>Custom log-structured volumes on raw disks</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Trying to serve both from one system fails in both directions: a database that can hold 150 PB cheaply cannot do 1 million consistent reads a second, and a database that can do that cannot hold 150 PB affordably.</p>
+<h2 id="component-responsibilities">Component responsibilities<a class="heading-anchor" href="#component-responsibilities" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>API service</strong> — authenticates and authorises, parses the request, resolves the bucket, reads or writes metadata, and streams data to or from the data service. Stateless. Handles range requests by translating a byte range into the relevant chunks.</li>
+<li><strong>Identity and policy</strong> — evaluates bucket policies and credentials; cached aggressively because it is on every request.</li>
+<li><strong>Metadata store</strong> — maps <code>(bucket, key, version)</code> to the object&rsquo;s size, checksum, user metadata, storage class, and the list of chunks and their placement. Sharded by a hash of bucket plus key prefix, replicated, ordered within a shard so <code>LIST</code> is a range scan.</li>
+<li><strong>Data service</strong> — accepts an object&rsquo;s bytes, chunks them, erasure-codes each chunk, and writes fragments to storage nodes; reverses this on read.</li>
+<li><strong>Placement service</strong> — decides which storage nodes hold the fragments of a chunk, spreading them across failure domains (node, rack, power zone) and balancing free capacity.</li>
+<li><strong>Storage nodes</strong> — own disks directly, writing into append-only log-structured volumes. The level at which the small-object problem is solved.</li>
+<li><strong>Garbage collector</strong> — reclaims space from deleted and overwritten objects, which are not removed synchronously.</li>
+<li><strong>Repair and scrubber</strong> — continuously reads fragments, verifies checksums, and reconstructs anything lost or corrupted. The component that actually delivers eleven nines.</li>
+<li><strong>Lifecycle engine</strong> — applies per-bucket rules to transition storage class or expire objects.</li>
+</ul>
+<h2 id="deep-dive-the-small-object-problem">Deep dive: the small-object problem<a class="heading-anchor" href="#deep-dive-the-small-object-problem" aria-label="Link to this section">#</a></h2>
+<p>Four hundred billion objects under 100 KB. If each were a file, the system would die of metadata and seeks before it ran out of capacity.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Problem with file-per-object</th>
+      <th>Consequence</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>One inode per object</td>
+      <td>400 billion inodes; no filesystem handles this</td>
+    </tr>
+    <tr>
+      <td>4 KB minimum allocation</td>
+      <td>Up to 1.6 PB wasted on a 1 KB object population</td>
+    </tr>
+    <tr>
+      <td>Directory entries</td>
+      <td>Lookups over billions of entries per directory</td>
+    </tr>
+    <tr>
+      <td>One random write per <code>PUT</code></td>
+      <td>Seek-bound at 50,000 <code>PUT</code>/s rather than bandwidth-bound</td>
+    </tr>
+    <tr>
+      <td>One random read per <code>GET</code></td>
+      <td>A 1 KB read costs a full seek — ~100 µs on SSD, 5 ms on HDD</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The solution is to stop treating an object as a file and treat the disk as a <strong>log</strong>.</p>
+<p><strong>Append many objects into large, immutable volumes.</strong> Each storage node manages a set of volumes, each a large file (say 100 GB) on raw disk. A write appends the object&rsquo;s bytes to the current open volume and returns the (volume id, offset, length). When a volume reaches its size limit it is <strong>sealed</strong> and becomes read-only forever.</p>
+<figure class="diagram" aria-label="Log-structured volume: many objects, one file"><figcaption class="diagram__title">Log-structured volume: many objects, one file</figcaption>
+  <pre class="mermaid">flowchart LR
+    subgraph V[&#34;Volume 8294 — 100 GB, sealed&#34;]
+        O1[&#34;obj A&lt;br/&gt;off 0&lt;br/&gt;len 1 KB&#34;] --&gt; O2[&#34;obj B&lt;br/&gt;off 1 024&lt;br/&gt;len 48 KB&#34;] --&gt; O3[&#34;obj C&lt;br/&gt;off 50 176&lt;br/&gt;len 2 MB&#34;] --&gt; O4[&#34;obj D (deleted)&lt;br/&gt;off 2 147 328&#34;] --&gt; O5[&#34;obj E&lt;br/&gt;...&#34;]
+    end
+    IDX[(&#34;In-memory index&lt;br/&gt;object id -&gt; offset, length&#34;)] -.-&gt; V
+    NEXT[&#34;Volume 8295 — open, appending&#34;]</pre>
+</figure>
+<p>What this buys:</p>
+<ul>
+<li><strong>Writes are sequential.</strong> 50,000 <code>PUT</code>/s across a node&rsquo;s open volumes is append throughput, not seek throughput — one to two orders of magnitude better on spinning disks, and still materially better on SSD.</li>
+<li><strong>No filesystem metadata per object.</strong> One file per 100 GB instead of one per 1 KB. The mapping from object to (volume, offset, length) lives in the metadata store and in a compact in-memory index on the node.</li>
+<li><strong>No allocation slack.</strong> Objects are packed byte-adjacent, so a 1 KB object costs 1 KB plus a small header.</li>
+<li><strong>A read is one seek.</strong> Given (volume, offset, length) the node issues a single positioned read. No directory traversal, no inode lookup.</li>
+<li><strong>Sealed volumes are immutable</strong>, which makes them trivially safe to replicate, erasure-code, verify and move.</li>
+</ul>
+<p>What it costs:</p>
+<ul>
+<li><strong>Deletes cannot free space immediately.</strong> Deleting object D above would require rewriting the volume. Instead the delete marks it dead in the index, and space is reclaimed later by compaction — copying the live objects of a volume into a new one and dropping the old. This is the same mechanism as a log-structured merge tree&rsquo;s compaction, and it has the same trade: write amplification in exchange for sequential writes.</li>
+<li><strong>Compaction must be scheduled</strong>, because it competes with serving traffic for I/O. Pick volumes by dead-space ratio — a volume that is 80% dead gives back 80 GB for 20 GB of copying.</li>
+<li><strong>The in-memory index must fit.</strong> For objects on one node: 18 TB per drive, say 12 drives, 216 TB per node; at 200 KB average that is ~1 billion objects per node, and even a 32-byte index entry is 32 GB. That is why the authoritative mapping lives in the metadata store, and the node-local index is often restricted to the open volumes plus a cache, with sealed-volume lookups going through the metadata store.</li>
+</ul>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">The small-object insight</span></p>
+  <div class="callout__body"><p>An object store is not a filesystem with an HTTP interface. Objects are packed into large append-only volumes and addressed by (volume, offset, length), so the per-object cost is bytes rather than inodes and seeks. Deletes become marks, and space is reclaimed by compaction.</p></div>
+</aside><h2 id="deep-dive-erasure-coding-versus-replication">Deep dive: erasure coding versus replication<a class="heading-anchor" href="#deep-dive-erasure-coding-versus-replication" aria-label="Link to this section">#</a></h2>
+<p>Both achieve eleven nines of durability. They differ in cost, failure behaviour and recovery, and the trade is worth laying out precisely.</p>
+<p><strong>Replication</strong> stores N identical copies. With 3 copies across 3 failure domains, data is lost only if all 3 are lost before any is repaired.</p>
+<p><strong>Erasure coding</strong> splits a chunk into <em>k</em> data fragments and computes <em>m</em> parity fragments with Reed–Solomon coding, storing all <em>k + m</em> on distinct failure domains. Any <em>k</em> of the <em>k + m</em> fragments reconstruct the original. Storage overhead is <code>(k+m)/k</code>.</p>
+<figure class="diagram" aria-label="Erasure coding: 6 data &#43; 3 parity"><figcaption class="diagram__title">Erasure coding: 6 data &#43; 3 parity</figcaption>
+  <pre class="mermaid">flowchart LR
+    CH[&#34;Chunk&lt;br/&gt;64 MB&#34;] --&gt; SPL[&#34;Split into 6 fragments&lt;br/&gt;~10.7 MB each&#34;]
+    SPL --&gt; D1[d1] &amp; D2[d2] &amp; D3[d3] &amp; D4[d4] &amp; D5[d5] &amp; D6[d6]
+    SPL --&gt; ENC[&#34;Reed-Solomon encode&#34;]
+    ENC --&gt; P1[p1] &amp; P2[p2] &amp; P3[p3]
+    D1 --&gt; N1[(node 1 / rack A)]
+    D2 --&gt; N2[(node 2 / rack B)]
+    D3 --&gt; N3[(node 3 / rack C)]
+    D4 --&gt; N4[(node 4 / rack D)]
+    D5 --&gt; N5[(node 5 / rack E)]
+    D6 --&gt; N6[(node 6 / rack F)]
+    P1 --&gt; N7[(node 7 / rack G)]
+    P2 --&gt; N8[(node 8 / rack H)]
+    P3 --&gt; N9[(node 9 / rack I)]</pre>
+</figure>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Property</th>
+      <th>3× replication</th>
+      <th>EC(6,3)</th>
+      <th>EC(10,4)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Storage overhead</td>
+      <td>200%</td>
+      <td>50%</td>
+      <td>40%</td>
+    </tr>
+    <tr>
+      <td>Raw capacity for 100 PB</td>
+      <td>300 PB</td>
+      <td>150 PB</td>
+      <td>140 PB</td>
+    </tr>
+    <tr>
+      <td>Simultaneous failures tolerated</td>
+      <td>2</td>
+      <td>3</td>
+      <td>4</td>
+    </tr>
+    <tr>
+      <td>Nodes touched per write</td>
+      <td>3</td>
+      <td>9</td>
+      <td>14</td>
+    </tr>
+    <tr>
+      <td>Nodes touched per normal read</td>
+      <td>1</td>
+      <td>1 (the fragment is a byte range)</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <td>Nodes touched per <strong>degraded</strong> read</td>
+      <td>1</td>
+      <td>6</td>
+      <td>10</td>
+    </tr>
+    <tr>
+      <td>Data read to repair one lost fragment</td>
+      <td>1× the fragment</td>
+      <td><strong>6× the fragment</strong></td>
+      <td><strong>10× the fragment</strong></td>
+    </tr>
+    <tr>
+      <td>CPU on write</td>
+      <td>none</td>
+      <td>encode</td>
+      <td>encode</td>
+    </tr>
+    <tr>
+      <td>Small-object suitability</td>
+      <td>good</td>
+      <td><strong>poor</strong></td>
+      <td>poor</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Four consequences that matter operationally:</p>
+<p><strong>1. Repair is expensive.</strong> Losing one fragment of EC(6,3) requires reading six fragments from six nodes to reconstruct one. With 8,350 drives and a realistic annual failure rate of 2%, that is ~170 drive failures a year, each triggering the reconstruction of 18 TB at a 6× read amplification — <strong>108 TB read per drive failure</strong>. Repair bandwidth must be budgeted and throttled, because unthrottled repair starves customer traffic and throttled-too-far repair extends the window in which a second failure causes loss. This tension is the real operational heart of a large storage system.</p>
+<p><strong>2. Degraded reads are slow.</strong> When a fragment&rsquo;s node is down, a read must fetch <em>k</em> fragments and reconstruct. Latency goes from one node&rsquo;s response to the slowest of six, plus decode. Mitigations: request <em>k + 1</em> fragments and use the first <em>k</em> to arrive, and keep a replicated cache of hot objects.</p>
+<p><strong>3. Small objects fit erasure coding badly.</strong> Splitting a 1 KB object into 6 fragments gives 170-byte fragments, and the per-fragment overhead — headers, checksums, placement metadata, and the minimum useful I/O size — swamps the data. So the design <strong>erasure-codes volumes, not objects</strong>: small objects are packed into a 100 GB volume, and the <em>volume</em> (or large chunks of it) is erasure-coded. A read of one small object becomes a byte-range read inside one fragment, which is a single positioned read on one node. This is the point where the small-object solution and the redundancy scheme fit together, and it is the part most designs miss.</p>
+<p><strong>4. Choose the scheme by object class.</strong> Replicate what is small, hot or latency-sensitive; erasure-code what is large, cold or capacity-dominant.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Class</th>
+      <th>Scheme</th>
+      <th>Why</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Small objects (packed in volumes)</td>
+      <td>EC over the volume</td>
+      <td>Per-object overhead disappears</td>
+    </tr>
+    <tr>
+      <td>Large objects, warm</td>
+      <td>EC(6,3) or EC(10,4)</td>
+      <td>Capacity dominates; reads are already multi-chunk</td>
+    </tr>
+    <tr>
+      <td>Hot objects</td>
+      <td>3× replication, or a replicated cache</td>
+      <td>Single-node reads, no decode on failure</td>
+    </tr>
+    <tr>
+      <td>Archive tier</td>
+      <td>EC(10,4) or wider, across more failure domains</td>
+      <td>Lowest cost; slow degraded reads acceptable</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h2 id="deep-dive-strong-read-after-write-consistency">Deep dive: strong read-after-write consistency<a class="heading-anchor" href="#deep-dive-strong-read-after-write-consistency" aria-label="Link to this section">#</a></h2>
+<p>A <code>PUT</code> writes data fragments to many nodes and then a metadata record. The order of those two operations determines the consistency model, and getting it backwards produces the classic eventually-consistent object store.</p>
+<p><strong>The rule: data first, metadata last, and the metadata commit is the atomic point.</strong></p>
+<figure class="diagram" aria-label="PUT: data first, metadata as the commit point"><figcaption class="diagram__title">PUT: data first, metadata as the commit point</figcaption>
+  <pre class="mermaid">sequenceDiagram
+    participant C as Client
+    participant A as API service
+    participant D as Data service
+    participant S as Storage nodes
+    participant M as Metadata store
+    C-&gt;&gt;A: PUT /bucket/key, bytes
+    A-&gt;&gt;D: stream bytes
+    D-&gt;&gt;D: chunk, erasure-code
+    D-&gt;&gt;S: write fragments (k+m nodes)
+    S--&gt;&gt;D: durable acks
+    D--&gt;&gt;A: chunk list, checksums
+    A-&gt;&gt;M: commit (bucket, key, version) -&gt; chunks
+    Note over M: this write is the atomic commit;&lt;br/&gt;until it lands, the object does not exist
+    M--&gt;&gt;A: committed
+    A--&gt;&gt;C: 200 OK, ETag</pre>
+</figure>
+<p>Properties this gives:</p>
+<ul>
+<li><strong>A <code>GET</code> after a successful <code>PUT</code> sees the new object</strong>, because the metadata commit happened before the <code>200</code> and metadata reads are strongly consistent within a shard.</li>
+<li><strong>A failed <code>PUT</code> leaves no visible object</strong>, because without the metadata record the fragments are unreachable. They are orphans, and garbage collection removes them.</li>
+<li><strong>Concurrent <code>PUT</code>s to the same key</strong> are resolved by the metadata store&rsquo;s own concurrency control — the last commit wins, or with versioning enabled each creates a distinct version. The data of the loser is orphaned, not interleaved, because objects are immutable and never partially overwritten.</li>
+</ul>
+<p><strong>Why older object stores were eventually consistent:</strong> if metadata is itself replicated asynchronously across regions or shards, a read served by a lagging replica misses the commit. Strong read-after-write requires that a read for a key goes to a replica set that has the commit — achieved by routing reads for a key to its metadata shard&rsquo;s leader, or by quorum reads. That costs cross-replica coordination on the read path, which is exactly the latency that earlier designs traded away. Making it strong is a decision to pay that cost.</p>
+<p><strong><code>LIST</code> is harder than <code>GET</code>.</strong> A <code>LIST</code> is a range scan over a shard&rsquo;s ordered keys, so it is strongly consistent <em>within</em> a shard. If a bucket&rsquo;s keys span many shards, a <code>LIST</code> must merge results from all of them, and a scan that reads shard A before an object is committed and shard B afterwards produces a result that reflects no single point in time. Practical resolutions: shard by key prefix so a <code>LIST</code> with a prefix hits one shard; and define <code>LIST</code> consistency narrowly — strongly consistent for a single key&rsquo;s presence, with no snapshot guarantee across the whole bucket. Being precise about this in an interview is worth more than claiming full linearizability.</p>
+<h2 id="deep-dive-versioning-deletes-and-garbage-collection">Deep dive: versioning, deletes and garbage collection<a class="heading-anchor" href="#deep-dive-versioning-deletes-and-garbage-collection" aria-label="Link to this section">#</a></h2>
+<p><strong>Versioning.</strong> With versioning enabled, the metadata key becomes <code>(bucket, key, version)</code> with versions ordered newest first, so a plain <code>GET</code> reads the first entry in the range. A <code>PUT</code> inserts a new version; the old one remains addressable by its version id. No data is overwritten, which is consistent with object immutability.</p>
+<p><strong>Deletes.</strong> A <code>DELETE</code> on a versioned bucket inserts a <strong>delete marker</strong> — a version with no data. A <code>GET</code> then finds the marker first and returns 404, while prior versions remain retrievable. Deleting the marker restores the object, which is how &ldquo;undelete&rdquo; works. On a non-versioned bucket, the delete marks the current version for collection.</p>
+<figure class="diagram" aria-label="Versions and delete markers for one key"><figcaption class="diagram__title">Versions and delete markers for one key</figcaption>
+  <pre class="mermaid">flowchart TB
+    V4[&#34;version v4 — DELETE MARKER&lt;br/&gt;(newest; GET returns 404)&#34;]
+    V3[&#34;version v3 — 2.4 MB&#34;]
+    V2[&#34;version v2 — 2.1 MB&#34;]
+    V1[&#34;version v1 — 1.9 MB&#34;]
+    V4 --&gt; V3 --&gt; V2 --&gt; V1
+    LC[&#34;Lifecycle: expire noncurrent after 30 d&#34;] -.-&gt;|&#34;marks v1, v2 dead&#34;| V1
+    LC -.-&gt; V2</pre>
+</figure>
+<p><strong>Nothing is deleted synchronously</strong>, and this is deliberate:</p>
+<ul>
+<li>Fragments live inside sealed, immutable volumes; removing one would mean rewriting a 100 GB volume.</li>
+<li>A synchronous multi-node delete across <em>k + m</em> nodes would make <code>DELETE</code> as slow and failure-prone as <code>PUT</code>, for an operation users expect to be instant.</li>
+<li>A delete that partially failed would leave inconsistent redundancy.</li>
+</ul>
+<p>So <strong>garbage collection</strong> is a background pipeline with three jobs:</p>
+<ol>
+<li><strong>Reclaim dead versions.</strong> Scan metadata for versions marked dead (by lifecycle rules or explicit delete), record their (volume, offset, length) in a per-volume dead-space tally, and remove the metadata record.</li>
+<li><strong>Compact volumes.</strong> When a volume&rsquo;s dead-space ratio crosses a threshold, copy its live objects into a new volume, update their metadata to the new location, and delete the old volume. Pick high-ratio volumes first: compacting a volume that is 80% dead reclaims 80 GB for 20 GB of copying.</li>
+<li><strong>Remove orphans.</strong> Fragments written by a <code>PUT</code> that never committed, and parts of a multipart upload that was never completed or aborted. Orphan detection compares what storage nodes hold against what metadata references — a full cross-check at 500 billion objects is itself a large batch job, run incrementally per volume.</li>
+</ol>
+<p>Two safety rules that matter more than the mechanism. <strong>Metadata is the authority</strong>: a fragment is live if and only if metadata references it, and the collector must never delete based on a storage node&rsquo;s own view. And <strong>collection must be delayed</strong>: deleting an orphan too eagerly races with an in-flight <code>PUT</code> whose metadata commit has not landed yet, so orphans are only collected after an age threshold comfortably longer than the maximum <code>PUT</code> duration.</p>
+<h2 id="deep-dive-multipart-upload">Deep dive: multipart upload<a class="heading-anchor" href="#deep-dive-multipart-upload" aria-label="Link to this section">#</a></h2>
+<p>A 5 TB object cannot be a single HTTP request. A connection drop at 4.9 TB would be catastrophic, and no sane client buffers it.</p>
+<p>Multipart upload splits it into independently handled parts:</p>
+<ol>
+<li><strong>Initiate</strong> returns an <code>uploadId</code>, creating a staging record in metadata.</li>
+<li><strong>Upload parts</strong> — each part (5 MB to 5 GB) is a separate request, uploaded in parallel across many connections, erasure-coded and written on arrival, returning a per-part <code>ETag</code>. A failed part is retried alone.</li>
+<li><strong>Complete</strong> supplies the ordered list of part numbers and ETags. The service validates the list, assembles the <strong>metadata</strong> — a chunk list that is the concatenation of the parts&rsquo; chunk lists — and commits.</li>
+</ol>
+<p>The important property: <strong>completing an upload moves no data.</strong> The parts are already written where they will stay; assembly is a metadata operation. That is only possible because the object is addressed through a chunk list rather than stored contiguously, and it is why <code>complete</code> returns in milliseconds for a 5 TB object.</p>
+<p>Consequences worth mentioning:</p>
+<ul>
+<li><strong>Parallelism is the throughput story.</strong> 5 TB over one connection at 100 MB/s is 14 hours; over 100 parallel connections it is under 9 minutes, limited by the client&rsquo;s uplink.</li>
+<li><strong>Parts are the retry unit.</strong> A 134 MB part that fails costs 134 MB of re-upload, not 5 TB.</li>
+<li><strong>Incomplete uploads leak space.</strong> Parts of an abandoned upload are written but unreferenced by any object. A lifecycle rule to abort incomplete multipart uploads after N days is not optional — without it, a client that crashes mid-upload every night silently consumes petabytes.</li>
+<li><strong>The composite ETag is not a content hash.</strong> It is a hash of the part hashes with a part-count suffix, so clients cannot use it to verify whole-object integrity. Supply a separate full-object checksum if end-to-end verification matters.</li>
+</ul>
+<h2 id="scaling">Scaling<a class="heading-anchor" href="#scaling" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>API tier</strong> — stateless, scaled on request rate. 1.1 M peak requests/s across the fleet; the tier is mostly streaming bytes, so it scales on network rather than CPU.</li>
+<li><strong>Metadata store</strong> — the component most likely to be the limit. Shard by a hash of bucket plus key prefix: hashing spreads load, and keeping a prefix intact means a prefixed <code>LIST</code> hits one shard. 500 TB across, say, 1,000 shards is 500 GB each with 1,000 reads and 100 writes a second per shard — comfortable, and it means a thousand-node metadata fleet exists purely for metadata.</li>
+<li><strong>Hot shard risk in metadata.</strong> A single bucket taking a large share of traffic concentrates on its shards. Split by key range within the bucket, and for pathological cases cache the hot keys&rsquo; metadata.</li>
+<li><strong>Storage capacity</strong> scales by adding nodes; the placement service steers new writes toward nodes with free capacity, so the cluster fills evenly without rebalancing existing data. This is a major advantage of immutable volumes: <strong>new capacity takes new writes</strong>, and old data need not move.</li>
+<li><strong>Throughput per object</strong> for very large objects comes from chunking: a 5 TB object is thousands of chunks across hundreds of nodes, so a single reader can pull from many disks at once.</li>
+<li><strong>Hot object reads</strong> are served by a replicated cache tier, or by CDN in front for publicly readable objects. One object taking 100,000 reads a second cannot be served from a handful of fragments.</li>
+<li><strong>Repair bandwidth</strong> must scale with drive count, because failures scale with drive count. Budget a fixed share of cluster I/O for repair and scrubbing, and treat it as non-negotiable capacity rather than spare capacity.</li>
+</ul>
+<h2 id="failure-handling">Failure handling<a class="heading-anchor" href="#failure-handling" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Failure</th>
+      <th>Behaviour</th>
+      <th>Recovery</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>One storage node down</td>
+      <td>Reads needing its fragments become degraded reads</td>
+      <td>Reconstruct from <em>k</em> fragments. Repair re-creates the missing fragments elsewhere once the node is declared lost</td>
+    </tr>
+    <tr>
+      <td>Drive fails</td>
+      <td>Its fragments lost</td>
+      <td>Reconstruct. ~108 TB read per 18 TB drive at EC(6,3) — this is the cost that must be budgeted</td>
+    </tr>
+    <tr>
+      <td>Rack loses power</td>
+      <td>Up to one fragment per chunk lost, <strong>if placement spread them correctly</strong></td>
+      <td>Placement across failure domains is what makes a rack loss survivable. Getting placement wrong turns a rack failure into data loss</td>
+    </tr>
+    <tr>
+      <td>Metadata shard leader fails</td>
+      <td>Writes to that shard pause seconds; reads from the leader pause</td>
+      <td>Elect a new leader from in-sync replicas</td>
+    </tr>
+    <tr>
+      <td>Metadata shard loses majority</td>
+      <td>That key range is unavailable</td>
+      <td><strong>This is the most serious failure in the system</strong>: without metadata, the data is unreachable even though every byte is intact. Metadata needs at least the durability of the data it describes, which is why it is replicated and backed up independently</td>
+    </tr>
+    <tr>
+      <td><code>PUT</code> fails after fragments written</td>
+      <td>No metadata commit, so the object does not exist</td>
+      <td>Client retries; orphan fragments collected after the age threshold</td>
+    </tr>
+    <tr>
+      <td><code>PUT</code> fails mid-stream</td>
+      <td>Partial data, no commit</td>
+      <td>Same: invisible, then collected</td>
+    </tr>
+    <tr>
+      <td>Silent bit rot</td>
+      <td>A fragment is corrupt but present</td>
+      <td>Per-fragment checksums verified on every read and by the background scrubber; corrupt fragments are treated as missing and reconstructed</td>
+    </tr>
+    <tr>
+      <td>Compaction interrupted</td>
+      <td>New volume partially written, old still present</td>
+      <td>Compaction commits by updating metadata to the new locations; until then the old volume is authoritative. Idempotent and safe to restart</td>
+    </tr>
+    <tr>
+      <td>Repair saturates the network</td>
+      <td>Customer latency rises</td>
+      <td>Throttle repair. The tension between repair speed and serving latency is permanent and must be an explicit, tuned policy</td>
+    </tr>
+    <tr>
+      <td>Region loss</td>
+      <td>Everything in that region unavailable</td>
+      <td>Out of scope here, and the reason cross-region replication exists as a product feature</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--warning" role="note">
+  <p class="callout__title"><span class="callout__label">Warning</span><span class="callout__heading">Metadata durability must exceed data durability</span></p>
+  <div class="callout__body"><p>Eleven nines on the bytes is worthless if the 500 TB of metadata describing them is less durable. Losing a metadata shard makes its objects unreachable even though every fragment survives. Metadata needs its own replication, its own backups, and its own restore drills — and it is the part of an object store most likely to be under-engineered.</p></div>
+</aside><h2 id="security">Security<a class="heading-anchor" href="#security" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Authenticate every request</strong> with request signing (HMAC over a canonical form of the request including a timestamp), which gives integrity and replay resistance without TLS-terminating secrets at the edge.</li>
+<li><strong>Authorise at bucket and object level</strong>, denying by default. Bucket policy evaluation is on the hot path, so it is cached — with a short TTL, because a policy change that revokes public access must take effect in seconds, not minutes.</li>
+<li><strong>Public buckets are the dominant real-world failure.</strong> The design should make public access an explicit, auditable, account-level opt-in with a visible warning, and should surface which buckets are public. This is a design responsibility, not a documentation one.</li>
+<li><strong>Encrypt at rest</strong> with per-object data keys wrapped by a customer-selectable master key. Per-object keys make crypto-shredding possible: destroying the key makes the object unrecoverable without rewriting volumes — which matters precisely because deletion is deferred and compaction is slow.</li>
+<li><strong>Encrypt in transit</strong>, and verify checksums end to end so corruption anywhere in the path is detected rather than stored.</li>
+<li><strong>Object Lock / WORM.</strong> A retention mode preventing deletion until a date, including by the account owner, for regulatory retention and ransomware resistance. It must be enforced below the delete API, in the metadata layer.</li>
+<li><strong>Pre-signed URLs</strong> for delegated, time-bounded access, so applications never hand out credentials. Their expiry must be enforced server-side on every use.</li>
+<li><strong>Access logging.</strong> Who read what, when. This is itself a large write stream and typically lands in another bucket, which must not be the same bucket (an obvious and surprisingly common loop).</li>
+<li><strong>Isolate tenants&rsquo; capacity.</strong> Per-account quotas and request-rate limits, or one noisy tenant degrades the shared I/O every other tenant depends on.</li>
+</ul>
+<h2 id="observability">Observability<a class="heading-anchor" href="#observability" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Request rate, error rate and latency by operation (<code>GET</code>, <code>PUT</code>, <code>LIST</code>, <code>DELETE</code>) and by object-size bucket. A single latency number across 1 KB and 5 TB objects is meaningless.</li>
+<li><strong>Durability risk metrics</strong>: the number of chunks below their target redundancy, and the age of the oldest under-replicated chunk. These, not request latency, are the metrics that predict data loss.</li>
+<li>Repair queue depth and repair throughput, against drive-failure rate.</li>
+<li>Scrubber coverage: the time to verify every fragment once. If a full scrub takes longer than the mean time between correlated failures, bit rot can accumulate undetected.</li>
+<li>Degraded-read rate and the latency penalty it incurs.</li>
+<li>Per-volume dead-space ratio distribution, and compaction backlog. A growing backlog means capacity is being consumed by deleted data.</li>
+<li>Orphan fragment count and age.</li>
+<li>Incomplete multipart uploads by age and total bytes — the most common silent space leak.</li>
+<li>Metadata shard health: size, request rate, leader stability, replication lag.</li>
+<li>Capacity: free space per node and per failure domain, with enough headroom that a node loss can be repaired into the remaining space.</li>
+</ul>
+<h2 id="bottlenecks">Bottlenecks<a class="heading-anchor" href="#bottlenecks" aria-label="Link to this section">#</a></h2>
+<p>The binding constraint is <strong>repair bandwidth versus serving bandwidth</strong>. At 8,350 drives and ~170 failures a year, with EC(6,3) read amplification of 6×, repair is a continuous background load measured in tens of gigabytes a second. Throttle it too hard and the window of reduced redundancy lengthens, which is the direct input to the durability calculation; throttle it too little and customer latency suffers. There is no setting that is free, which is why this is the permanent operational tension of a large storage system.</p>
+<p>The second bottleneck is the <strong>metadata store</strong>, at 1 million reads a second over 500 TB with strong consistency and ordered scans. It is a harder database problem than the data layer is a storage problem, and it is where hot shards appear.</p>
+<p>The third is <strong>compaction I/O</strong>, which competes with both serving and repair for the same disks. All three want the same device, and prioritising them is a scheduling problem with no elegant answer.</p>
+<h2 id="design-alternatives">Design alternatives<a class="heading-anchor" href="#design-alternatives" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Replication everywhere.</strong> Simpler, no decode, fast degraded reads (any surviving copy serves directly), and cheap repair (copy one replica). Costs 2× the hardware at the same durability. For a small or latency-critical store, it is the right call; at 100 PB the cost difference is decisive.</li>
+<li><strong>Objects as files on a distributed filesystem</strong> (HDFS, Ceph&rsquo;s filesystem layer). Much less to build, and it inherits per-file metadata costs that fail at 500 billion small objects. Viable for a store of large objects only.</li>
+<li><strong>Metadata in a single consensus group</strong> rather than sharded. Simple and strongly consistent; caps out well below 500 TB and 1 million reads a second.</li>
+<li><strong>Consistent hashing for placement</strong> instead of a placement service. No placement metadata — a fragment&rsquo;s location is computed from its id. Elegant, and it makes capacity-aware, failure-domain-aware placement hard, and makes adding nodes move existing data. An explicit placement service costs metadata and buys control.</li>
+<li><strong>Local SSD cache tier</strong> in front of the erasure-coded store for hot objects, which is the usual answer to the degraded-read and hot-object problems and is effectively replication applied selectively.</li>
+<li><strong>Append-only objects.</strong> Allowing appends would suit log ingestion and would break immutability, which is the assumption under caching, erasure coding and sealed volumes. Modern designs instead expose it as &ldquo;write many small objects and compact them later&rdquo; — pushing the problem to the client, deliberately.</li>
+</ul>
+<h2 id="trade-offs">Trade-offs<a class="heading-anchor" href="#trade-offs" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Separating metadata from data</strong> lets each use the right technology, and makes every operation a distributed transaction between two systems. The ordering rule — data first, metadata as the commit point — is what keeps that manageable.</li>
+<li><strong>Erasure coding halves hardware cost at equal durability</strong> and costs encode CPU, <em>k</em>-node reads when degraded, and a <em>k</em>× read amplification on repair. Erasure-coding volumes rather than objects is what makes it work for small objects.</li>
+<li><strong>Log-structured volumes</strong> turn random writes into sequential ones and eliminate per-object filesystem overhead, at the cost of deferred deletes, compaction write amplification, and a background pipeline that must keep up.</li>
+<li><strong>Strong read-after-write</strong> requires routing reads to a metadata replica known to have the commit, which costs read latency and coordination. Eventual consistency is faster and pushes a genuinely difficult problem onto every application built on it.</li>
+<li><strong>Flat namespace</strong> makes <code>LIST</code> a range scan and removes directory operations entirely; it also means there is no atomic &ldquo;rename a directory&rdquo;, because renaming a prefix is a copy of every object under it.</li>
+<li><strong>Deferred deletion</strong> keeps <code>DELETE</code> fast and cheap and means deleted data occupies space, and billing, until compaction runs. It also makes crypto-shredding the only immediate way to render data unrecoverable.</li>
+<li><strong>Immutability</strong> is the assumption everything else leans on. It makes caching, replication, verification and erasure coding straightforward, and it means a one-byte change rewrites the whole object.</li>
+</ul>
+<h2 id="interview-follow-up-questions">Interview follow-up questions<a class="heading-anchor" href="#interview-follow-up-questions" aria-label="Link to this section">#</a></h2>
+<p><strong>&ldquo;Why separate metadata from data?&rdquo;</strong> Because they are different problems at different scales. 500 TB of structured metadata needs transactions, ordered scans and 1 million consistent reads a second; 150 PB of opaque bytes needs cheap sequential throughput and erasure coding. No single system does both well, and attempting it compromises each.</p>
+<p><strong>&ldquo;How do you store 400 billion 1 KB objects?&rdquo;</strong> Not as files. Pack them byte-adjacent into large append-only volumes and address each by (volume, offset, length). That removes per-object inodes and allocation slack, makes writes sequential and reads a single positioned read, and shifts deletion to a background compaction.</p>
+<p><strong>&ldquo;When is replication better than erasure coding?&rdquo;</strong> For small, hot or latency-sensitive data. Replication serves a read from one node with no decode, survives failures without degraded reads, and repairs by copying one replica instead of reading <em>k</em>. Erasure coding wins where capacity cost dominates — which, at 100 PB, is most of the bytes.</p>
+<p><strong>&ldquo;A drive fails. What exactly happens?&rdquo;</strong> Its fragments are now missing, so chunks that used it drop below target redundancy and reads for them become degraded. The repair pipeline reads <em>k</em> surviving fragments per affected chunk, reconstructs the missing fragment, and writes it to a node in a different failure domain. At EC(6,3) and an 18 TB drive, that is around 108 TB of reads, which is why repair bandwidth is budgeted and throttled.</p>
+<p><strong>&ldquo;How do you give strong read-after-write when data is spread over nine nodes?&rdquo;</strong> By making the metadata commit the single atomic point. Fragments are written first and are invisible without a metadata record; the <code>200</code> is returned only after the metadata commit; and reads for a key are served by a metadata replica guaranteed to have that commit. A failed <code>PUT</code> leaves orphans, not a partial object.</p>
+<p><strong>&ldquo;Completing a 5 TB multipart upload returns in milliseconds. How?&rdquo;</strong> Because no data moves. The parts were erasure-coded and written as they arrived, and <code>complete</code> only assembles the object&rsquo;s chunk list in metadata from the parts&rsquo; chunk lists. Addressing an object through a chunk list rather than contiguous storage is what makes this possible.</p>
+<p><strong>&ldquo;Deleting an object is instant but the space is not freed. Explain.&rdquo;</strong> The object&rsquo;s fragments live inside sealed, immutable volumes, so freeing one would mean rewriting a 100 GB file. The delete removes (or marks) the metadata record and records dead space against the volume; a compaction job later copies the volume&rsquo;s live objects elsewhere and drops it. The user-visible delete is the metadata operation.</p>
+<p><strong>&ldquo;What is the worst failure this system can have?&rdquo;</strong> Losing a metadata shard. Every byte of every fragment can survive and the objects are still unreachable, because nothing knows where they are. Metadata therefore needs durability at least as strong as the data, with independent backups and tested restores — and it is the piece most often under-engineered.</p>
+<p><strong>&ldquo;How do you prevent an abandoned upload from leaking petabytes?&rdquo;</strong> A lifecycle rule that aborts incomplete multipart uploads after a fixed age, plus monitoring of incomplete uploads by age and total bytes. Without it, a client that crashes mid-upload repeatedly writes data that no object references and nothing ever collects.</p>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>What are the two systems inside an object store, and how do their sizes compare?</strong> A metadata store of ~500 TB serving 1 million strongly consistent reads a second with ordered scans, and a data layer of ~150 PB raw optimised for sequential throughput and erasure coding. Metadata feels incidental and is a large distributed database in its own right.</p>
+<p><strong>Why can&rsquo;t small objects be files?</strong> 400 billion inodes exceed what any filesystem handles, a 4 KB minimum allocation wastes more space than the objects contain, directory lookups over billions of entries are hopeless, and every <code>PUT</code> and <code>GET</code> becomes a seek. Packing objects into large append-only volumes replaces all of that with bytes plus a small header.</p>
+<p><strong>Erasure coding (6,3) versus 3× replication: give the numbers.</strong> Both reach roughly eleven nines. Replication costs 200% overhead — 300 PB raw for 100 PB — and repairs by copying one replica. EC(6,3) costs 50% — 150 PB raw — tolerates three simultaneous failures instead of two, and repairs by reading six fragments to rebuild one, a 6× read amplification.</p>
+<p><strong>Why erasure-code volumes rather than individual objects?</strong> Because splitting a 1 KB object into six fragments produces 170-byte fragments whose per-fragment overhead exceeds the data. Coding a 100 GB volume instead means a small object&rsquo;s read is a byte range inside one fragment on one node — a single positioned read.</p>
+<p><strong>What makes a <code>PUT</code> atomic across nine storage nodes?</strong> Nothing at the storage layer. The metadata commit is the atomic point: fragments are written first and are unreachable without a metadata record, so an interrupted <code>PUT</code> leaves invisible orphans rather than a partial object, and the <code>200</code> is returned only after the commit lands.</p>
+<p><strong>Why is deletion deferred, and what are the two safety rules for the collector?</strong> Because fragments sit inside sealed immutable volumes that cannot be edited in place. The collector must treat <strong>metadata as the sole authority</strong> on what is live, and must only collect orphans <strong>older than the longest possible in-flight <code>PUT</code></strong>, or it will delete fragments whose metadata commit has not yet landed.</p>
+<h2 id="summary">Summary<a class="heading-anchor" href="#summary" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Metadata and data are two systems.</strong> 500 TB of transactional, ordered metadata; 150 PB of erasure-coded opaque bytes. Each needs different technology.</li>
+<li>The <strong>flat namespace</strong> and <strong>object immutability</strong> are the simplifications everything else rests on: <code>LIST</code> is a range scan, there are no directory operations, and caching, coding and verification are all straightforward.</li>
+<li><strong>Small objects are the hard problem.</strong> Pack them into large append-only volumes addressed by (volume, offset, length) — no inodes, no allocation slack, sequential writes, one seek per read.</li>
+<li><strong>Erasure code the volumes, not the objects.</strong> EC(6,3) halves hardware cost against 3× replication at equal durability; coding at volume granularity is what makes it viable for 1 KB objects.</li>
+<li>Repair is the hidden cost: <strong>a 6× read amplification</strong> per lost fragment, ~108 TB per failed drive, in permanent tension with serving latency.</li>
+<li><strong>Strong read-after-write</strong> comes from one rule: write data first, make the <strong>metadata commit the atomic point</strong>, and serve reads from a replica that has it.</li>
+<li><strong>Multipart upload</strong> makes a 5 TB object tractable by making parts the unit of parallelism and retry, and <code>complete</code> a metadata-only operation.</li>
+<li><strong>Deletion is deferred.</strong> Delete markers and versions in metadata, dead-space accounting per volume, compaction to reclaim, and orphan collection with an age threshold — with metadata as the only authority on liveness.</li>
+<li><strong>Metadata durability must exceed data durability.</strong> Losing a metadata shard makes intact bytes unreachable.</li>
+</ul>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/system-design/case-studies/file-storage-sync/">Designing a File Storage and Sync Service</a> — the client-facing layer above a store like this</li>
+<li><a href="/system-design/case-studies/distributed-key-value-store/">Designing a Distributed Key-Value Store</a> — quorum replication and consistency from the metadata side</li>
+<li><a href="/system-design/case-studies/video-streaming/">Designing a Video Streaming Service</a> — a major consumer of object storage</li>
+<li><a href="/system-design/building-blocks/choosing-a-database/">Choosing a Database</a></li>
+<li><a href="/system-design/building-blocks/consistent-hashing/">Consistent Hashing</a></li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Alex Xu and Sahn Lam. <em>System Design Interview — An Insider&rsquo;s Guide, Volume 2</em>. Chapter on an S3-like object storage service.</li>
+<li>Sanjay Ghemawat, Howard Gobioff and Shun-Tak Leung. <em>The Google File System</em> (SOSP 2003) — chunking, placement and the metadata/data split.</li>
+<li>Doug Beaver et al. <em>Finding a Needle in Haystack: Facebook&rsquo;s Photo Storage</em> (OSDI 2010) — the canonical treatment of the small-object problem with log-structured volumes.</li>
+<li>Cheng Huang et al. <em>Erasure Coding in Windows Azure Storage</em> (USENIX ATC 2012) — local reconstruction codes designed to reduce repair amplification.</li>
+<li>Sage Weil et al. <em>Ceph: A Scalable, High-Performance Distributed File System</em> (OSDI 2006) — CRUSH placement as the consistent-hashing alternative discussed above.</li>
+<li>Irving Reed and Gustave Solomon. <em>Polynomial Codes over Certain Finite Fields</em> (1960) — the coding scheme itself.</li>
+<li>Amazon S3 documentation: strong read-after-write consistency, multipart upload limits, versioning and delete markers, and lifecycle configuration.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/file-storage-sync/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">File Storage and Sync</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/distributed-key-value-store/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Distributed Key-Value Store</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/video-streaming/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Video Streaming</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/distributed-email/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Distributed email</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/distributed-message-queue/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Distributed message queue</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/system-design/case-studies/distributed-email/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Distributed email</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/system-design/case-studies/digital-wallet/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Digital wallet</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#functional-requirements">Functional requirements</a></li>
+    <li><a href="#nonfunctional-requirements">Nonfunctional requirements</a></li>
+    <li><a href="#traffic-and-capacity-estimates">Traffic and capacity estimates</a></li>
+    <li><a href="#api-design">API design</a></li>
+    <li><a href="#architecture-metadata-and-data-are-separate-systems">Architecture: metadata and data are separate systems</a></li>
+    <li><a href="#component-responsibilities">Component responsibilities</a></li>
+    <li><a href="#deep-dive-the-small-object-problem">Deep dive: the small-object problem</a></li>
+    <li><a href="#deep-dive-erasure-coding-versus-replication">Deep dive: erasure coding versus replication</a></li>
+    <li><a href="#deep-dive-strong-read-after-write-consistency">Deep dive: strong read-after-write consistency</a></li>
+    <li><a href="#deep-dive-versioning-deletes-and-garbage-collection">Deep dive: versioning, deletes and garbage collection</a></li>
+    <li><a href="#deep-dive-multipart-upload">Deep dive: multipart upload</a></li>
+    <li><a href="#scaling">Scaling</a></li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#security">Security</a></li>
+    <li><a href="#observability">Observability</a></li>
+    <li><a href="#bottlenecks">Bottlenecks</a></li>
+    <li><a href="#design-alternatives">Design alternatives</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">System Design Interview Knowledge Hub</p>
+      <p>Frame the problem. Size it. Defend the design.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/system-design/about/">About &amp; conventions</a></li><li><a href="/system-design/tags/">All tags</a></li>
+      <li><a href="/system-design/index.xml">RSS feed</a></li>
+      <li><a href="/system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/system-design/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+<script src="/system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

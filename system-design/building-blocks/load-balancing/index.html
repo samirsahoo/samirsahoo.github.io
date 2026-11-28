@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Load Balancing and Proxies · System Design Interview Knowledge Hub</title>
+<meta name="description" content="How traffic is spread across servers: where load balancers sit, layer 4 versus layer 7, algorithms (round robin, weighted, least connections, least response time, IP hash, consistent hashing), health checks, smart clients versus hardware and software balancers like HAProxy, redundant balancers, and forward versus reverse proxies.">
+<link rel="canonical" href="https://samirsahoo.github.io/system-design/building-blocks/load-balancing/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="System Design Interview Knowledge Hub">
+<meta property="og:title" content="Load Balancing and Proxies">
+<meta property="og:description" content="How traffic is spread across servers: where load balancers sit, layer 4 versus layer 7, algorithms (round robin, weighted, least connections, least response time, IP hash, consistent hashing), health checks, smart clients versus hardware and software balancers like HAProxy, redundant balancers, and forward versus reverse proxies.">
+<meta property="og:url" content="https://samirsahoo.github.io/system-design/building-blocks/load-balancing/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Load Balancing and Proxies">
+<meta name="twitter:description" content="How traffic is spread across servers: where load balancers sit, layer 4 versus layer 7, algorithms (round robin, weighted, least connections, least response time, IP hash, consistent hashing), health checks, smart clients versus hardware and software balancers like HAProxy, redundant balancers, and forward versus reverse proxies.">
+<meta name="keywords" content="system-design, load-balancing, networking, proxies, scalability">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"How traffic is spread across servers: where load balancers sit, layer 4 versus layer 7, algorithms (round robin, weighted, least connections, least response time, IP hash, consistent hashing), health checks, smart clients versus hardware and software balancers like HAProxy, redundant balancers, and forward versus reverse proxies.","headline":"Load Balancing and Proxies","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, load-balancing, networking, proxies, scalability","proficiencyLevel":"Beginner","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/building-blocks/load-balancing/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/","name":"System Design Building Blocks","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/load-balancing/","name":"Load balancing and proxies","position":3}]}
+</script>
+
+<link rel="icon" href="/system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/system-design/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-building-blocks">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/system-design/" aria-label="System Design Interview Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/system-design/search/" method="get" data-index="/system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/system-design/learning-paths/">Learning paths</a>
+      <a href="/system-design/glossary/">Glossary</a>
+      <a href="/system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/learning-paths/">Learning Paths</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/learning-paths/system-design-interview/">System design interview</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/system-design/building-blocks/">System Design Building Blocks</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/back-of-the-envelope-estimation/">Back-of-the-envelope estimation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/scaling-from-zero-to-millions/">Scaling to millions of users</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/load-balancing/" aria-current="page">Load balancing and proxies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/caching-strategies/">Caching strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/consistent-hashing/">Consistent hashing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/cap-theorem-and-pacelc/">CAP and PACELC</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/choosing-a-database/">Choosing a database</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/unique-id-generation/">Unique ID generation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Queues and delivery semantics</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/real-time-communication/">Real-time communication</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/deployment-strategies/">Deployment strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/security-fundamentals/">Security fundamentals</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/dns-and-web-request-lifecycle/">DNS and the request lifecycle</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/probabilistic-data-structures/">Probabilistic data structures</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/case-studies/">System Design Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/order-management-system/">Order Management System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/url-shortener/">URL Shortener</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/rate-limiter/">Rate Limiter</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/payment-system/">Payment System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/proximity-service/">Proximity Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/chat-system/">Chat System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/news-feed/">News Feed</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/notification-service/">Notification Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/video-streaming/">Video Streaming</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/web-crawler/">Web Crawler</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/search-autocomplete/">Search Autocomplete</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-key-value-store/">Distributed Key-Value Store</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/collaborative-editing/">Collaborative Editing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/stock-exchange/">Stock Exchange</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ride-sharing/">Ride Sharing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/metrics-monitoring/">Metrics and Alerting</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/flash-sale/">Flash Sale</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/file-storage-sync/">File Storage and Sync</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/gaming-leaderboard/">Gaming leaderboard</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/hotel-reservation/">Hotel reservation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/nearby-friends/">Nearby friends</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/maps-and-routing/">Maps and routing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-message-queue/">Distributed message queue</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ad-click-aggregation/">Ad click aggregation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-email/">Distributed email</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/object-storage/">Object storage</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/digital-wallet/">Digital wallet</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/system-design/">Home</a></li>
+    <li><a href="/system-design/building-blocks/">System Design Building Blocks</a></li>
+    <li><span aria-current="page">Load balancing and proxies</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Load Balancing and Proxies</h1><p class="article__lede" itemprop="description">How traffic is spread across servers: where load balancers sit, layer 4 versus layer 7, algorithms (round robin, weighted, least connections, least response time, IP hash, consistent hashing), health checks, smart clients versus hardware and software balancers like HAProxy, redundant balancers, and forward versus reverse proxies.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--beginner">Beginner</span></li>
+  <li>5 min read</li>
+  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/load-balancing/">#Load-Balancing</a><a class="tag" href="/system-design/tags/networking/">#Networking</a><a class="tag" href="/system-design/tags/proxies/">#Proxies</a><a class="tag" href="/system-design/tags/scalability/">#Scalability</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/system-design/building-blocks/scaling-from-zero-to-millions/">Scaling to millions of users</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#where-load-balancers-sit">Where load balancers sit</a></li>
+    <li><a href="#layer-4-versus-layer-7">Layer 4 versus layer 7</a></li>
+    <li><a href="#algorithms">Algorithms</a></li>
+    <li><a href="#health-checks">Health checks</a></li>
+    <li><a href="#kinds-of-load-balancer">Kinds of load balancer</a></li>
+    <li><a href="#avoiding-a-single-point-of-failure">Avoiding a single point of failure</a></li>
+    <li><a href="#forward-and-reverse-proxies">Forward and reverse proxies</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="simple-definition">Simple definition<a class="heading-anchor" href="#simple-definition" aria-label="Link to this section">#</a></h2>
+<p>A <strong>load balancer (LB)</strong> spreads incoming requests across a group of servers so that no single server is overloaded, and stops sending traffic to servers that are unhealthy. It improves <strong>scalability</strong> (add servers behind it), <strong>availability</strong> (route around failures) and <strong>responsiveness</strong>.</p>
+<p>It is also a <strong>proxy</strong>: clients talk to the balancer, not to the servers.</p>
+<h2 id="where-load-balancers-sit">Where load balancers sit<a class="heading-anchor" href="#where-load-balancers-sit" aria-label="Link to this section">#</a></h2>
+<p>To get full scalability and redundancy, balance load at each tier:</p>
+<figure class="diagram" aria-label="Load balancers between tiers"><figcaption class="diagram__title">Load balancers between tiers</figcaption>
+  <pre class="mermaid">flowchart LR
+    U((Users)) --&gt; LB1[LB]
+    LB1 --&gt; W1[Web server]
+    LB1 --&gt; W2[Web server]
+    W1 --&gt; LB2[LB]
+    W2 --&gt; LB2
+    LB2 --&gt; A1[App / internal service]
+    LB2 --&gt; A2[App / internal service]
+    A1 --&gt; LB3[LB]
+    A2 --&gt; LB3
+    LB3 --&gt; D1[(DB / cache)]
+    LB3 --&gt; D2[(DB / cache)]</pre>
+</figure>
+<ol>
+<li>Between users and web servers.</li>
+<li>Between web servers and internal application or platform services (and caches).</li>
+<li>Between the application tier and databases (for read replicas).</li>
+</ol>
+<h2 id="layer-4-versus-layer-7">Layer 4 versus layer 7<a class="heading-anchor" href="#layer-4-versus-layer-7" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      <th>Layer 4 (transport)</th>
+      <th>Layer 7 (application)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Decides using</td>
+      <td>IP addresses and ports (TCP/UDP)</td>
+      <td>HTTP method, path, headers, cookies, host</td>
+    </tr>
+    <tr>
+      <td>Sees content</td>
+      <td>No (can pass TLS through)</td>
+      <td>Yes (terminates TLS)</td>
+    </tr>
+    <tr>
+      <td>Can do</td>
+      <td>Fast connection-level forwarding</td>
+      <td>Path-based routing, header rewriting, caching, compression, auth, rate limiting</td>
+    </tr>
+    <tr>
+      <td>Cost</td>
+      <td>Cheaper, faster</td>
+      <td>More CPU per request</td>
+    </tr>
+    <tr>
+      <td>Examples</td>
+      <td>AWS NLB, IPVS, HAProxy TCP mode</td>
+      <td>AWS ALB, NGINX, Envoy, HAProxy HTTP mode, Spring Cloud Gateway</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h2 id="algorithms">Algorithms<a class="heading-anchor" href="#algorithms" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Algorithm</th>
+      <th>How</th>
+      <th>Good for</th>
+      <th>Weakness</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Round robin</strong></td>
+      <td>Each server in turn</td>
+      <td>Identical servers, similar requests</td>
+      <td>Ignores current load</td>
+    </tr>
+    <tr>
+      <td><strong>Weighted round robin</strong></td>
+      <td>Proportional to configured weights (CPU, memory)</td>
+      <td>Mixed server sizes</td>
+      <td>Static weights</td>
+    </tr>
+    <tr>
+      <td><strong>Random</strong></td>
+      <td>Random server (optionally weighted)</td>
+      <td>Simple, stateless balancers</td>
+      <td>Uneven in small samples</td>
+    </tr>
+    <tr>
+      <td><strong>Least connections</strong></td>
+      <td>Server with fewest active connections</td>
+      <td>Long-lived or variable-length requests</td>
+      <td>Connections ≠ load</td>
+    </tr>
+    <tr>
+      <td><strong>Least response time</strong></td>
+      <td>Fastest recent responses and fewest connections</td>
+      <td>Heterogeneous latency</td>
+      <td>Needs measurement</td>
+    </tr>
+    <tr>
+      <td><strong>Power of two choices</strong></td>
+      <td>Pick two at random, choose the less loaded</td>
+      <td>Large fleets; avoids herding</td>
+      <td>—</td>
+    </tr>
+    <tr>
+      <td><strong>IP hash / consistent hashing</strong></td>
+      <td>Hash of client IP or a key picks the server</td>
+      <td>Session affinity, cache locality</td>
+      <td>Uneven if keys are skewed</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Sticky sessions</strong> (affinity by cookie or IP hash) send a user to the same server. They are a workaround for stateful servers and reduce the balancer&rsquo;s freedom; prefer a <a href="/system-design/building-blocks/scaling-from-zero-to-millions/#7-a-stateless-web-tier">stateless web tier</a>.</p>
+<h2 id="health-checks">Health checks<a class="heading-anchor" href="#health-checks" aria-label="Link to this section">#</a></h2>
+<p>A balancer periodically probes each server (TCP connect, or <code>GET /health</code>). Servers failing several checks are removed from the pool, and added back when they recover. Distinguish <strong>liveness</strong> (process up) from <strong>readiness</strong> (able to serve: warmed up, dependencies reachable); route only to ready instances. Spring Boot exposes both through <a href="https://samirsahoo.github.io/design-patterns-hub/spring/boot/actuator-and-custom-endpoints/" rel="noopener">Actuator</a>.</p>
+<h2 id="kinds-of-load-balancer">Kinds of load balancer<a class="heading-anchor" href="#kinds-of-load-balancer" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Kind</th>
+      <th>How</th>
+      <th>Pros</th>
+      <th>Cons</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Smart client</strong></td>
+      <td>The client library holds the server list, detects unresponsive hosts, picks one</td>
+      <td>No extra hop; attractive for small systems and internal calls</td>
+      <td>Logic in every client and language</td>
+    </tr>
+    <tr>
+      <td><strong>Hardware</strong></td>
+      <td>Dedicated appliances (e.g. Citrix NetScaler, F5)</td>
+      <td>Very high performance</td>
+      <td>Expensive, not trivial to configure</td>
+    </tr>
+    <tr>
+      <td><strong>Software</strong></td>
+      <td>HAProxy, NGINX, Envoy on commodity machines or as a managed cloud service</td>
+      <td>Cheap, flexible, programmable</td>
+      <td>You operate it (unless managed)</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>A <strong>hybrid</strong> is common: large companies use hardware or cloud balancers at the edge as the first point of contact, and smart clients or software balancers internally. HAProxy can run <strong>on each client machine</strong> (the app talks to <code>localhost:9000</code>, HAProxy forwards to the pool) or <strong>on intermediate servers</strong> shared by many clients; either way it handles health checks and adds or removes machines.</p>
+<p>In Java microservices, Spring Cloud LoadBalancer with a <a href="https://samirsahoo.github.io/design-patterns-hub/microservices/fundamentals/service-discovery/" rel="noopener">service registry</a> is a smart-client balancer, and a service mesh (Envoy sidecars) moves the logic out of the application.</p>
+<h2 id="avoiding-a-single-point-of-failure">Avoiding a single point of failure<a class="heading-anchor" href="#avoiding-a-single-point-of-failure" aria-label="Link to this section">#</a></h2>
+<p>A single load balancer is itself a single point of failure. Run a pair:</p>
+<ul>
+<li><strong>Active–passive:</strong> the passive node monitors the active one (heartbeat) and takes over its virtual IP if it fails (VRRP, keepalived).</li>
+<li><strong>Active–active:</strong> both serve traffic, with DNS or anycast spreading load between them.</li>
+</ul>
+<p>Managed cloud balancers are already redundant across zones.</p>
+<h2 id="forward-and-reverse-proxies">Forward and reverse proxies<a class="heading-anchor" href="#forward-and-reverse-proxies" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      <th>Forward proxy</th>
+      <th>Reverse proxy</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Acts on behalf of</td>
+      <td><strong>Clients</strong></td>
+      <td><strong>Servers</strong></td>
+    </tr>
+    <tr>
+      <td>Hides</td>
+      <td>Client identity from servers</td>
+      <td>Server topology from clients</td>
+    </tr>
+    <tr>
+      <td>Uses</td>
+      <td>Corporate egress filtering, anonymity, client-side caching</td>
+      <td>Load balancing, TLS termination, caching, compression, WAF, rate limiting</td>
+    </tr>
+    <tr>
+      <td>Examples</td>
+      <td>Squid, corporate proxies</td>
+      <td>NGINX, HAProxy, Envoy, CDNs, <a href="https://samirsahoo.github.io/design-patterns-hub/microservices/fundamentals/api-gateway/" rel="noopener">API gateways</a></td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The handwritten notes add a useful use of proxies: <strong>collapsed forwarding</strong>. A proxy that receives many identical requests (the same object) at once can forward one request and share the response, or combine requests for nearby data into one, reducing load on the origin — especially useful when caching is limited.</p>
+<h2 id="common-mistakes">Common mistakes<a class="heading-anchor" href="#common-mistakes" aria-label="Link to this section">#</a></h2>
+<aside class="callout callout--mistake" role="note">
+  <p class="callout__title"><span class="callout__label">Common mistake</span><span class="callout__heading">Health checks that check too much</span></p>
+  <div class="callout__body"><p>A <code>/health</code> endpoint that fails when a downstream dependency is slow can make <em>every</em> instance unhealthy at once, removing all capacity. Readiness should reflect the instance&rsquo;s ability to serve; let circuit breakers handle dependencies.</p></div>
+</aside><ul>
+<li><strong>One balancer, no redundancy.</strong></li>
+<li><strong>Round robin with very different request costs</strong>, overloading some servers.</li>
+<li><strong>Relying on sticky sessions</strong> instead of externalising state.</li>
+<li><strong>No connection draining</strong> during deployments, dropping in-flight requests.</li>
+</ul>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>What is the difference between layer 4 and layer 7 load balancing?</strong>
+Layer 4 routes by IP and port without reading content; layer 7 reads HTTP and can route by path, header or cookie.</p>
+<p><strong>When is least connections better than round robin?</strong>
+When requests vary in duration or connections are long-lived, so the number of active connections reflects load better than a fixed rotation.</p>
+<p><strong>What is a smart client?</strong>
+A client library that load-balances itself: it holds the server list, detects unhealthy hosts and picks a server.</p>
+<p><strong>How do you make the load balancer highly available?</strong>
+Run a redundant pair (active-passive with a floating IP, or active-active), or use a managed multi-zone balancer.</p>
+<p><strong>Forward versus reverse proxy?</strong>
+A forward proxy represents clients to servers; a reverse proxy represents servers to clients.</p>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/microservices/fundamentals/api-gateway/" rel="noopener">API Gateway with Spring Cloud Gateway</a></li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/microservices/fundamentals/service-discovery/" rel="noopener">Service Discovery</a></li>
+<li><a href="/system-design/building-blocks/consistent-hashing/">Consistent Hashing</a></li>
+<li><a href="/system-design/diagram-patterns/#load-balancer">Diagram Building Blocks: load balancer</a></li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>System Design Notes (handwritten, LinkedIn): load balancing, smart clients, hardware and software load balancers, proxies.</li>
+<li>Alex Xu. <em>ByteByteGo System Design Handbook</em>: how to scale a website.</li>
+<li><a href="https://docs.haproxy.org/" rel="noopener">HAProxy documentation</a>.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/consistent-hashing/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Consistent hashing</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/dns-and-web-request-lifecycle/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">DNS and the request lifecycle</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/diagram-patterns/">
+        <span class="card__eyebrow">System Design Interview Knowledge Hub</span>
+        <span class="card__title">Diagram Building Blocks</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/introduction/">
+        <span class="card__eyebrow">System Design Interview Knowledge Hub</span>
+        <span class="card__title">Introduction</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/real-time-communication/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Real-time communication</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/system-design/building-blocks/scaling-from-zero-to-millions/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Scaling to millions of users</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/system-design/building-blocks/caching-strategies/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Caching strategies</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#where-load-balancers-sit">Where load balancers sit</a></li>
+    <li><a href="#layer-4-versus-layer-7">Layer 4 versus layer 7</a></li>
+    <li><a href="#algorithms">Algorithms</a></li>
+    <li><a href="#health-checks">Health checks</a></li>
+    <li><a href="#kinds-of-load-balancer">Kinds of load balancer</a></li>
+    <li><a href="#avoiding-a-single-point-of-failure">Avoiding a single point of failure</a></li>
+    <li><a href="#forward-and-reverse-proxies">Forward and reverse proxies</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">System Design Interview Knowledge Hub</p>
+      <p>Frame the problem. Size it. Defend the design.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/system-design/about/">About &amp; conventions</a></li><li><a href="/system-design/tags/">All tags</a></li>
+      <li><a href="/system-design/index.xml">RSS feed</a></li>
+      <li><a href="/system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/system-design/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+<script src="/system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

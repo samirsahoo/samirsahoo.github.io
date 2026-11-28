@@ -1,0 +1,1158 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Designing a Distributed Email Service · System Design Interview Knowledge Hub</title>
+<meta name="description" content="An email service for a billion users: SMTP, IMAP and the protocols you do not control, the per-user metadata store versus blob storage for message bodies, deduplicating attachments, building a search index over 200 PB of mail, outbound delivery queues and retries, and spam filtering as an architectural constraint.">
+<link rel="canonical" href="https://samirsahoo.github.io/system-design/case-studies/distributed-email/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="System Design Interview Knowledge Hub">
+<meta property="og:title" content="Designing a Distributed Email Service">
+<meta property="og:description" content="An email service for a billion users: SMTP, IMAP and the protocols you do not control, the per-user metadata store versus blob storage for message bodies, deduplicating attachments, building a search index over 200 PB of mail, outbound delivery queues and retries, and spam filtering as an architectural constraint.">
+<meta property="og:url" content="https://samirsahoo.github.io/system-design/case-studies/distributed-email/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Designing a Distributed Email Service">
+<meta name="twitter:description" content="An email service for a billion users: SMTP, IMAP and the protocols you do not control, the per-user metadata store versus blob storage for message bodies, deduplicating attachments, building a search index over 200 PB of mail, outbound delivery queues and retries, and spam filtering as an architectural constraint.">
+<meta name="keywords" content="system-design, case-study, email, smtp, search, storage, queueing">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"An email service for a billion users: SMTP, IMAP and the protocols you do not control, the per-user metadata store versus blob storage for message bodies, deduplicating attachments, building a search index over 200 PB of mail, outbound delivery queues and retries, and spam filtering as an architectural constraint.","headline":"Designing a Distributed Email Service","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, case-study, email, smtp, search, storage, queueing","proficiencyLevel":"Advanced","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/case-studies/distributed-email/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/","name":"System Design Case Studies","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/distributed-email/","name":"Distributed email","position":3}]}
+</script>
+
+<link rel="icon" href="/system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/system-design/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-case-studies">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/system-design/" aria-label="System Design Interview Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/system-design/search/" method="get" data-index="/system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/system-design/learning-paths/">Learning paths</a>
+      <a href="/system-design/glossary/">Glossary</a>
+      <a href="/system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/learning-paths/">Learning Paths</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/learning-paths/system-design-interview/">System design interview</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/building-blocks/">System Design Building Blocks</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/back-of-the-envelope-estimation/">Back-of-the-envelope estimation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/scaling-from-zero-to-millions/">Scaling to millions of users</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/load-balancing/">Load balancing and proxies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/caching-strategies/">Caching strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/consistent-hashing/">Consistent hashing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/cap-theorem-and-pacelc/">CAP and PACELC</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/choosing-a-database/">Choosing a database</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/unique-id-generation/">Unique ID generation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Queues and delivery semantics</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/real-time-communication/">Real-time communication</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/deployment-strategies/">Deployment strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/security-fundamentals/">Security fundamentals</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/dns-and-web-request-lifecycle/">DNS and the request lifecycle</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/probabilistic-data-structures/">Probabilistic data structures</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/system-design/case-studies/">System Design Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/order-management-system/">Order Management System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/url-shortener/">URL Shortener</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/rate-limiter/">Rate Limiter</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/payment-system/">Payment System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/proximity-service/">Proximity Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/chat-system/">Chat System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/news-feed/">News Feed</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/notification-service/">Notification Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/video-streaming/">Video Streaming</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/web-crawler/">Web Crawler</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/search-autocomplete/">Search Autocomplete</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-key-value-store/">Distributed Key-Value Store</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/collaborative-editing/">Collaborative Editing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/stock-exchange/">Stock Exchange</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ride-sharing/">Ride Sharing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/metrics-monitoring/">Metrics and Alerting</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/flash-sale/">Flash Sale</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/file-storage-sync/">File Storage and Sync</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/gaming-leaderboard/">Gaming leaderboard</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/hotel-reservation/">Hotel reservation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/nearby-friends/">Nearby friends</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/maps-and-routing/">Maps and routing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-message-queue/">Distributed message queue</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ad-click-aggregation/">Ad click aggregation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-email/" aria-current="page">Distributed email</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/object-storage/">Object storage</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/digital-wallet/">Digital wallet</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/system-design/">Home</a></li>
+    <li><a href="/system-design/case-studies/">System Design Case Studies</a></li>
+    <li><span aria-current="page">Distributed email</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Designing a Distributed Email Service</h1><p class="article__lede" itemprop="description">An email service for a billion users: SMTP, IMAP and the protocols you do not control, the per-user metadata store versus blob storage for message bodies, deduplicating attachments, building a search index over 200 PB of mail, outbound delivery queues and retries, and spam filtering as an architectural constraint.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--advanced">Advanced</span></li>
+  <li>36 min read</li>
+  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/case-study/">#Case-Study</a><a class="tag" href="/system-design/tags/email/">#Email</a><a class="tag" href="/system-design/tags/smtp/">#Smtp</a><a class="tag" href="/system-design/tags/search/">#Search</a><a class="tag" href="/system-design/tags/storage/">#Storage</a><a class="tag" href="/system-design/tags/queueing/">#Queueing</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/system-design/introduction/">Introduction</a>, <a href="/system-design/case-studies/object-storage/">Object storage</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#functional-requirements">Functional requirements</a></li>
+    <li><a href="#nonfunctional-requirements">Nonfunctional requirements</a></li>
+    <li><a href="#traffic-and-capacity-estimates">Traffic and capacity estimates</a></li>
+    <li><a href="#the-protocols-you-do-not-control">The protocols you do not control</a></li>
+    <li><a href="#api-design">API design</a></li>
+    <li><a href="#data-model-metadata-bodies-and-blobs-are-three-stores">Data model: metadata, bodies and blobs are three stores</a></li>
+    <li><a href="#deep-dive-fan-out-and-the-storage-asymmetry">Deep dive: fan-out and the storage asymmetry</a>
+      <ul>
+        <li><a href="#option-a-a-copy-per-recipient">Option A: a copy per recipient</a></li>
+        <li><a href="#option-b-one-body-many-metadata-rows-chosen">Option B: one body, many metadata rows (chosen)</a></li>
+        <li><a href="#attachment-deduplication">Attachment deduplication</a></li>
+      </ul>
+    </li>
+    <li><a href="#deep-dive-search-over-200-petabytes">Deep dive: search over 200 petabytes</a></li>
+    <li><a href="#deep-dive-outbound-delivery">Deep dive: outbound delivery</a></li>
+    <li><a href="#deep-dive-spam-filtering-as-an-architectural-constraint">Deep dive: spam filtering as an architectural constraint</a></li>
+    <li><a href="#high-level-architecture">High-level architecture</a></li>
+    <li><a href="#component-responsibilities">Component responsibilities</a></li>
+    <li><a href="#data-flow">Data flow</a></li>
+    <li><a href="#scaling">Scaling</a></li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#security">Security</a></li>
+    <li><a href="#observability">Observability</a></li>
+    <li><a href="#bottlenecks">Bottlenecks</a></li>
+    <li><a href="#design-alternatives">Design alternatives</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="overview">Overview<a class="heading-anchor" href="#overview" aria-label="Link to this section">#</a></h2>
+<p>Email is the oldest system in this collection and the one with the least design freedom. SMTP, IMAP and MIME are fixed: a new email service must interoperate with servers written thirty years ago, accept mail from anyone on the internet, and work with clients it does not control. You cannot change the protocol, so every design decision has to be made behind it.</p>
+<p>Three things make it hard at scale. The <strong>storage asymmetry</strong>: one email sent to a thousand recipients is one body and a thousand mailbox entries, so metadata and content must be stored separately and the body deduplicated. The <strong>search problem</strong>: users expect to find any message by any word across a decade of mail, which is a per-user full-text index over hundreds of petabytes. And <strong>outbound delivery</strong>, which is the only system here whose success depends on servers belonging to other people — a problem of queues, retries and reputation rather than of computation.</p>
+<p>This design serves one billion users and follows the <a href="/system-design/introduction/">18-step framework</a>.</p>
+<h2 id="functional-requirements">Functional requirements<a class="heading-anchor" href="#functional-requirements" aria-label="Link to this section">#</a></h2>
+<ol>
+<li><strong>Receive</strong> mail from the internet over SMTP and deliver it to the right mailbox.</li>
+<li><strong>Send</strong> mail to internal and external recipients, with retries until delivered or permanently failed.</li>
+<li><strong>Read</strong> a mailbox: list folders, list messages in a folder, fetch a message and its attachments.</li>
+<li><strong>Manage</strong> mail: mark read or unread, star, move between folders, apply labels, delete.</li>
+<li><strong>Search</strong> across all of a user&rsquo;s mail by sender, recipient, subject, body text, attachment name and date.</li>
+<li><strong>Threading</strong>: group a conversation&rsquo;s messages together.</li>
+<li>Support <strong>IMAP and SMTP clients</strong> as well as a first-party web and mobile interface.</li>
+</ol>
+<p>Out of scope: calendar and contacts, encryption at the message level (PGP/S-MIME, which is a client concern), mailing-list management, and the anti-abuse machine learning itself — though its architectural requirements are in scope, because they constrain the delivery path.</p>
+<h2 id="nonfunctional-requirements">Nonfunctional requirements<a class="heading-anchor" href="#nonfunctional-requirements" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Durability:</strong> an accepted message is never lost. Once the SMTP server returns <code>250 OK</code>, the sending server believes the message is delivered and will not retry — so that acknowledgement is a durability commitment, and it is the single most important constraint in the design.</li>
+<li><strong>Availability 99.99%</strong> for reading and sending. Inbound SMTP can be less available than reading, because sending servers retry for days; a brief inbound outage is invisible to users.</li>
+<li><strong>Latency:</strong> mailbox list p99 under <strong>200 ms</strong>; message fetch under <strong>300 ms</strong>; search under <strong>500 ms</strong>.</li>
+<li><strong>Delivery speed:</strong> internal mail visible in under <strong>5 seconds</strong>; external mail handed to the recipient&rsquo;s server within <strong>1 minute</strong> under normal conditions.</li>
+<li><strong>Consistency:</strong> a user&rsquo;s own actions are <strong>read-your-writes</strong> — marking a message read must be immediately visible on the same device and quickly on others. Cross-device convergence within seconds.</li>
+<li><strong>Scale:</strong> 1 billion users, 100 billion messages a day globally received, 200 PB stored.</li>
+<li><strong>Retention:</strong> indefinite by default. Users do not delete mail, which makes this a storage-dominated system.</li>
+</ul>
+<h2 id="traffic-and-capacity-estimates">Traffic and capacity estimates<a class="heading-anchor" href="#traffic-and-capacity-estimates" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Assumption</th>
+      <th>Value</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Users</td>
+      <td>1 billion</td>
+    </tr>
+    <tr>
+      <td>Daily active users</td>
+      <td>400 million</td>
+    </tr>
+    <tr>
+      <td>Messages received per user per day</td>
+      <td>40</td>
+    </tr>
+    <tr>
+      <td>Messages sent per user per day</td>
+      <td>5</td>
+    </tr>
+    <tr>
+      <td>Average message size (body only)</td>
+      <td>50 KB</td>
+    </tr>
+    <tr>
+      <td>Share of messages with attachments</td>
+      <td>20%</td>
+    </tr>
+    <tr>
+      <td>Average attachment size</td>
+      <td>500 KB</td>
+    </tr>
+    <tr>
+      <td>Metadata per message</td>
+      <td>1 KB</td>
+    </tr>
+    <tr>
+      <td>Mailbox opens per active user per day</td>
+      <td>20</td>
+    </tr>
+    <tr>
+      <td>Searches per active user per day</td>
+      <td>2</td>
+    </tr>
+    <tr>
+      <td>Peak factor</td>
+      <td>3×</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Inbound.</strong> 1 B × 40 = <strong>40 billion messages a day</strong>. Using one day ≈ 10⁵ s: <strong>400,000 messages/s</strong> average, <strong>1.2 million/s</strong> at peak. A large share of that is spam — typically more than half, and often far more — which is rejected before it is stored, so the figure that matters for storage is lower and the figure that matters for the SMTP tier is this one.</p>
+<p><strong>Outbound.</strong> 400 M × 5 = 2 billion a day = <strong>20,000/s</strong>, 60,000/s at peak. Twenty times less than inbound, which is why the receiving side dominates the design.</p>
+<p><strong>Storage, bodies.</strong> 40 B/day × 50 KB = <strong>2 PB a day</strong> of message bodies, before deduplication. Over a year: 730 PB. The stated 200 PB total implies aggressive deduplication and the fact that most mail is spam and never stored.</p>
+<p><strong>Storage, attachments.</strong> 40 B × 20% × 500 KB = <strong>4 PB a day</strong> — twice the bodies. Attachments dominate, and they are the most duplicated content in the system: one document mailed to a company of 10,000 people is one file, not 10,000.</p>
+<p><strong>Storage, metadata.</strong> 40 B × 1 KB = <strong>40 TB a day</strong>, <strong>14 PB a year</strong>. Metadata is 2% of total volume and carries almost all of the query load, which is the clearest possible argument for separating the two.</p>
+<p><strong>Metadata operations.</strong> A mailbox open reads a page of message headers: 400 M × 20 = 8 billion a day = <strong>80,000/s</strong>, 240,000/s at peak, each reading perhaps 50 rows. Writes — new mail, flag changes, moves — run at roughly the inbound rate plus user actions: call it <strong>500,000 metadata writes/s</strong> at peak.</p>
+<p><strong>Fan-out asymmetry.</strong> One message sent to 1,000 recipients is <strong>one body</strong> and <strong>1,000 metadata rows</strong>. A mailing list to 100,000 subscribers is one body and 100,000 rows. So metadata write volume is driven by recipients, not by messages, and a single send can generate a hundred thousand writes.</p>
+<p><strong>Search index.</strong> A full-text index typically runs 20–30% of the indexed text size. For bodies only: 0.25 × 730 PB/year is not viable to keep forever, which is why search is tiered — recent mail fully indexed, older mail indexed on a reduced field set.</p>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">The three numbers that shape the design</span></p>
+  <div class="callout__body"><p><strong>Metadata is 2% of the bytes and 100% of the queries</strong> — so it is a separate, sharded database, not a column in a blob store. <strong>Attachments are twice the volume of bodies</strong> and are massively duplicated, so content-addressed deduplication is where the storage savings are. <strong>One send can produce 100,000 metadata writes</strong>, so fan-out, not message count, sizes the write path.</p></div>
+</aside><h2 id="the-protocols-you-do-not-control">The protocols you do not control<a class="heading-anchor" href="#the-protocols-you-do-not-control" aria-label="Link to this section">#</a></h2>
+<p>Worth stating early, because it eliminates a class of answers.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Protocol</th>
+      <th>Role</th>
+      <th>What it forces on you</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>SMTP</strong></td>
+      <td>Transfer between servers, and client submission</td>
+      <td>A synchronous <code>250 OK</code> that commits you to durability; a text protocol with no batching; retries driven by the <em>sender&rsquo;s</em> schedule, not yours</td>
+    </tr>
+    <tr>
+      <td><strong>IMAP</strong></td>
+      <td>Client reads and syncs a mailbox</td>
+      <td>Stateful sessions, server-side folders and flags, per-message UIDs that must be stable and monotonic forever</td>
+    </tr>
+    <tr>
+      <td><strong>POP3</strong></td>
+      <td>Legacy download-and-delete</td>
+      <td>Minimal, still in use</td>
+    </tr>
+    <tr>
+      <td><strong>MIME</strong></td>
+      <td>Message structure</td>
+      <td>Nested multipart bodies, encodings, attachments — parsing is non-trivial and a security surface</td>
+    </tr>
+    <tr>
+      <td><strong>SPF, DKIM, DMARC</strong></td>
+      <td>Sender authentication</td>
+      <td>You must validate inbound and sign outbound, or your mail is spam to everyone else</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Two consequences shape everything downstream.</p>
+<p><strong>The <code>250 OK</code> is a durability promise.</strong> When your SMTP server accepts a message, the sending server deletes its copy. There is no second chance. So acceptance must happen only after the message is durably stored on multiple nodes — which puts a write to replicated storage on the synchronous path of 1.2 million operations a second. The alternative, accepting into memory and persisting later, loses mail on a crash and is not acceptable.</p>
+<p><strong>IMAP UIDs are forever.</strong> IMAP requires that each message in a folder has a UID that is unique within that folder, monotonically increasing, and stable for the lifetime of the folder. A client that has seen UID 4,812 will ask for &ldquo;everything above 4,812&rdquo; months later and must get a correct answer. This rules out any scheme where message identifiers are reassigned, reused, or derived from a sharding function that might change — a surprisingly sharp constraint on the metadata design.</p>
+<h2 id="api-design">API design<a class="heading-anchor" href="#api-design" aria-label="Link to this section">#</a></h2>
+<p>Internally, a service API sits behind the protocol adapters:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-http" data-lang="http"><span class="line"><span class="cl"><span class="err">GET /api/v1/mailboxes/me/folders/INBOX/messages?limit=50&amp;cursor=eyJ1aWQiOjQ4MTJ9
+</span></span></span><span class="line"><span class="cl"><span class="err">
+</span></span></span><span class="line"><span class="cl"><span class="err">200 OK
+</span></span></span><span class="line"><span class="cl"><span class="err">{
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;folder&#34;: &#34;INBOX&#34;,
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;unread&#34;: 14,
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;messages&#34;: [
+</span></span></span><span class="line"><span class="cl"><span class="err">    { &#34;messageId&#34;: &#34;m-99f2a1&#34;, &#34;uid&#34;: 4812, &#34;threadId&#34;: &#34;t-7781&#34;,
+</span></span></span><span class="line"><span class="cl"><span class="err">      &#34;from&#34;: { &#34;name&#34;: &#34;A. Mercier&#34;, &#34;address&#34;: &#34;a.mercier@example.com&#34; },
+</span></span></span><span class="line"><span class="cl"><span class="err">      &#34;subject&#34;: &#34;Re: quarterly review&#34;,
+</span></span></span><span class="line"><span class="cl"><span class="err">      &#34;snippet&#34;: &#34;Thanks - I have attached the revised deck...&#34;,
+</span></span></span><span class="line"><span class="cl"><span class="err">      &#34;date&#34;: &#34;2026-11-28T09:14:02Z&#34;,
+</span></span></span><span class="line"><span class="cl"><span class="err">      &#34;flags&#34;: [&#34;\\Seen&#34;], &#34;labels&#34;: [&#34;work&#34;],
+</span></span></span><span class="line"><span class="cl"><span class="err">      &#34;hasAttachments&#34;: true, &#34;sizeBytes&#34;: 2418304 }
+</span></span></span><span class="line"><span class="cl"><span class="err">  ],
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;nextCursor&#34;: &#34;eyJ1aWQiOjQ3NjJ9&#34;
+</span></span></span><span class="line"><span class="cl"><span class="err">}
+</span></span></span></code></pre></div><div class="highlight"><pre tabindex="0" class="chroma"><code class="language-http" data-lang="http"><span class="line"><span class="cl"><span class="err">GET /api/v1/messages/m-99f2a1?parts=body,headers
+</span></span></span><span class="line"><span class="cl"><span class="err">
+</span></span></span><span class="line"><span class="cl"><span class="err">200 OK
+</span></span></span><span class="line"><span class="cl"><span class="err">{ &#34;messageId&#34;: &#34;m-99f2a1&#34;, &#34;threadId&#34;: &#34;t-7781&#34;,
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;headers&#34;: { ... },
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;body&#34;: { &#34;mimeType&#34;: &#34;text/html&#34;, &#34;contentUrl&#34;: &#34;/api/v1/blobs/b-8294&#34; },
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;attachments&#34;: [
+</span></span></span><span class="line"><span class="cl"><span class="err">    { &#34;filename&#34;: &#34;deck-v3.pdf&#34;, &#34;mimeType&#34;: &#34;application/pdf&#34;,
+</span></span></span><span class="line"><span class="cl"><span class="err">      &#34;sizeBytes&#34;: 2284000, &#34;blobId&#34;: &#34;sha256-9f86d081...&#34; }
+</span></span></span><span class="line"><span class="cl"><span class="err">  ] }
+</span></span></span></code></pre></div><div class="highlight"><pre tabindex="0" class="chroma"><code class="language-http" data-lang="http"><span class="line"><span class="cl"><span class="err">POST /api/v1/messages/batch-modify
+</span></span></span><span class="line"><span class="cl"><span class="err">{ &#34;messageIds&#34;: [&#34;m-99f2a1&#34;, &#34;m-99f2a2&#34;],
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;addFlags&#34;: [&#34;\\Seen&#34;], &#34;removeLabels&#34;: [&#34;unread-digest&#34;] }
+</span></span></span><span class="line"><span class="cl"><span class="err">
+</span></span></span><span class="line"><span class="cl"><span class="err">200 OK
+</span></span></span><span class="line"><span class="cl"><span class="err">{ &#34;modified&#34;: 2, &#34;mailboxVersion&#34;: 88214 }
+</span></span></span></code></pre></div><div class="highlight"><pre tabindex="0" class="chroma"><code class="language-http" data-lang="http"><span class="line"><span class="cl"><span class="err">GET /api/v1/search?q=from:mercier has:attachment deck after:2026-10-01&amp;limit=20
+</span></span></span><span class="line"><span class="cl"><span class="err">
+</span></span></span><span class="line"><span class="cl"><span class="err">200 OK
+</span></span></span><span class="line"><span class="cl"><span class="err">{ &#34;total&#34;: 7, &#34;results&#34;: [ { &#34;messageId&#34;: &#34;m-99f2a1&#34;, &#34;score&#34;: 0.91,
+</span></span></span><span class="line"><span class="cl"><span class="err">    &#34;highlights&#34;: [&#34;...revised &lt;em&gt;deck&lt;/em&gt; attached...&#34;] } ] }
+</span></span></span></code></pre></div><div class="highlight"><pre tabindex="0" class="chroma"><code class="language-http" data-lang="http"><span class="line"><span class="cl"><span class="err">POST /api/v1/messages/send
+</span></span></span><span class="line"><span class="cl"><span class="err">Idempotency-Key: 7f21c9e4-...
+</span></span></span><span class="line"><span class="cl"><span class="err">{ &#34;to&#34;: [&#34;b@partner.example&#34;], &#34;cc&#34;: [], &#34;subject&#34;: &#34;...&#34;,
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;body&#34;: { &#34;mimeType&#34;: &#34;text/html&#34;, &#34;content&#34;: &#34;...&#34; },
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;attachments&#34;: [ { &#34;blobId&#34;: &#34;sha256-9f86d081...&#34;, &#34;filename&#34;: &#34;deck-v3.pdf&#34; } ] }
+</span></span></span><span class="line"><span class="cl"><span class="err">
+</span></span></span><span class="line"><span class="cl"><span class="err">202 Accepted
+</span></span></span><span class="line"><span class="cl"><span class="err">{ &#34;messageId&#34;: &#34;m-99f2a3&#34;, &#34;status&#34;: &#34;QUEUED&#34; }
+</span></span></span></code></pre></div><p>Five decisions worth defending:</p>
+<ul>
+<li><strong>Attachments are referenced by a content hash</strong>, not uploaded with the message. The client uploads the blob first, gets <code>sha256-...</code>, and references it. If that content already exists anywhere in the system, the upload is a no-op — which is where attachment deduplication begins, at the API rather than as a background job.</li>
+<li><strong>Bodies are fetched separately from headers.</strong> A mailbox list needs sender, subject, date, flags and a snippet — about 1 KB. Returning 50 full bodies would be 2.5 MB for a screen that displays none of them.</li>
+<li><strong>A <code>mailboxVersion</code> on every mutation.</strong> Clients sync by asking &ldquo;what changed since version N&rdquo;, which is both an IMAP requirement and the only efficient way to synchronise across devices.</li>
+<li><strong>Modifications are batched.</strong> Selecting 200 messages and marking them read must be one request, or mobile clients generate request storms on a flaky connection.</li>
+<li><strong>Send is <code>202 Accepted</code>, not <code>200</code>.</strong> Delivery to an external server can take minutes or days of retrying. Pretending it is synchronous is a lie the protocol will not support.</li>
+</ul>
+<h2 id="data-model-metadata-bodies-and-blobs-are-three-stores">Data model: metadata, bodies and blobs are three stores<a class="heading-anchor" href="#data-model-metadata-bodies-and-blobs-are-three-stores" aria-label="Link to this section">#</a></h2>
+<figure class="diagram" aria-label="Three stores, three jobs"><figcaption class="diagram__title">Three stores, three jobs</figcaption>
+  <pre class="mermaid">flowchart LR
+    subgraph MD[&#34;Metadata store — 14 PB/yr&#34;]
+        M1[&#34;message_meta&lt;br/&gt;per user, per message&lt;br/&gt;flags, labels, UID&#34;]
+        M2[&#34;folder, thread, user&#34;]
+    end
+    subgraph BD[&#34;Body store — 2 PB/day&#34;]
+        B1[&#34;message bodies&lt;br/&gt;content-addressed&lt;br/&gt;compressed&#34;]
+    end
+    subgraph BL[&#34;Blob store — 4 PB/day&#34;]
+        A1[&#34;attachments&lt;br/&gt;content-addressed&lt;br/&gt;deduplicated&#34;]
+    end
+    MD --&gt;|&#34;bodyId&#34;| BD
+    MD --&gt;|&#34;blobId (sha256)&#34;| BL</pre>
+</figure>
+<p><strong><code>message_meta</code></strong> — the hot table, one row per (user, message):</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Column</th>
+      <th>Type</th>
+      <th>Note</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>user_id</code></td>
+      <td>bigint</td>
+      <td>Shard key</td>
+    </tr>
+    <tr>
+      <td><code>message_id</code></td>
+      <td>bigint</td>
+      <td>Internal id</td>
+    </tr>
+    <tr>
+      <td><code>folder_id</code></td>
+      <td>int</td>
+      <td></td>
+    </tr>
+    <tr>
+      <td><code>uid</code></td>
+      <td>bigint</td>
+      <td><strong>Per-folder, monotonic, immutable</strong> — IMAP&rsquo;s requirement</td>
+    </tr>
+    <tr>
+      <td><code>thread_id</code></td>
+      <td>bigint</td>
+      <td></td>
+    </tr>
+    <tr>
+      <td><code>from_addr</code>, <code>to_addrs</code></td>
+      <td>text</td>
+      <td>Denormalised for display and filtering</td>
+    </tr>
+    <tr>
+      <td><code>subject</code>, <code>snippet</code></td>
+      <td>text</td>
+      <td>Denormalised so a list needs no body fetch</td>
+    </tr>
+    <tr>
+      <td><code>date</code></td>
+      <td>timestamp</td>
+      <td></td>
+    </tr>
+    <tr>
+      <td><code>flags</code></td>
+      <td>int</td>
+      <td>Bitmask: seen, answered, flagged, draft, deleted</td>
+    </tr>
+    <tr>
+      <td><code>labels</code></td>
+      <td>int[]</td>
+      <td></td>
+    </tr>
+    <tr>
+      <td><code>body_id</code></td>
+      <td>bytea</td>
+      <td>Reference into the body store</td>
+    </tr>
+    <tr>
+      <td><code>attachment_ids</code></td>
+      <td>bytea[]</td>
+      <td>Content hashes into the blob store</td>
+    </tr>
+    <tr>
+      <td><code>size_bytes</code></td>
+      <td>int</td>
+      <td></td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Sharded by <code>user_id</code></strong>, which is the decision everything else depends on. Every read a user makes — list a folder, fetch a message, search, sync — is then a single-shard operation. The cost is that a message sent to 1,000 recipients writes to up to 1,000 shards, which is examined under fan-out below.</p>
+<p><strong><code>folder</code></strong> — per user: name, UID-next counter, message count, unread count. The counters are denormalised because <code>SELECT COUNT(*) WHERE unread</code> on a folder with 200,000 messages is not a per-page operation.</p>
+<p><strong><code>thread</code></strong> — per user: thread id, subject, participant list, last message date, message count. Threading is per user because two users see different subsets of a conversation.</p>
+<p><strong>Body store.</strong> Message bodies, content-addressed by a hash of the canonical body, compressed. Immutable. Stored in an <a href="/system-design/case-studies/object-storage/">object store</a> or a purpose-built blob store with the same log-structured volume approach — bodies average 50 KB, which is squarely in the &ldquo;too small to be a file&rdquo; range.</p>
+<p><strong>Blob store.</strong> Attachments, content-addressed by SHA-256, deduplicated globally, with a reference count or a mark-and-sweep collector.</p>
+<h2 id="deep-dive-fan-out-and-the-storage-asymmetry">Deep dive: fan-out and the storage asymmetry<a class="heading-anchor" href="#deep-dive-fan-out-and-the-storage-asymmetry" aria-label="Link to this section">#</a></h2>
+<p>One message, many recipients. How that is stored is the central modelling question.</p>
+<h3 id="option-a-a-copy-per-recipient">Option A: a copy per recipient<a class="heading-anchor" href="#option-a-a-copy-per-recipient" aria-label="Link to this section">#</a></h3>
+<p>Store the full message, body and attachments, once per recipient. Simple, perfectly isolated — one user&rsquo;s delete cannot affect another&rsquo;s copy.</p>
+<p>Cost: a 2 MB message to a 10,000-person list is <strong>20 GB</strong>. For a company-wide attachment this is absurd, and mailing lists are a large share of real traffic.</p>
+<h3 id="option-b-one-body-many-metadata-rows-chosen">Option B: one body, many metadata rows (chosen)<a class="heading-anchor" href="#option-b-one-body-many-metadata-rows-chosen" aria-label="Link to this section">#</a></h3>
+<p>Store the body once, content-addressed, and write one <code>message_meta</code> row per recipient pointing at it.</p>
+<p>A 2 MB message to 10,000 recipients: <strong>2 MB of body plus 10,000 × 1 KB = 10 MB of metadata</strong> — a 1,000× reduction.</p>
+<figure class="diagram" aria-label="Fan-out: one body, one metadata row per recipient"><figcaption class="diagram__title">Fan-out: one body, one metadata row per recipient</figcaption>
+  <pre class="mermaid">flowchart LR
+    IN[&#34;Inbound message&lt;br/&gt;2 MB, 10 000 recipients&#34;] --&gt; PB[&#34;Store body once&lt;br/&gt;content-addressed&#34;]
+    PB --&gt; BODY[(&#34;Body store&lt;br/&gt;2 MB&#34;)]
+    IN --&gt; FO[&#34;Fan-out writer&#34;]
+    FO --&gt; S1[&#34;shard 3: meta row for user A&#34;]
+    FO --&gt; S2[&#34;shard 47: meta row for user B&#34;]
+    FO --&gt; SN[&#34;... 10 000 rows across shards&#34;]
+    S1 -.-&gt;|body_id| BODY
+    S2 -.-&gt;|body_id| BODY
+    SN -.-&gt;|body_id| BODY</pre>
+</figure>
+<p>Three consequences that must be designed for:</p>
+<p><strong>1. Deletion becomes reference-counted.</strong> A user deleting their copy removes their metadata row; the body survives while any row references it. Reference counting at this scale is unreliable (a lost decrement leaks forever, a lost increment deletes live data), so the practical approach is <strong>mark and sweep</strong>: periodically scan metadata for referenced body and blob ids, and collect anything unreferenced and older than a safety threshold. Expensive, run incrementally, and far more robust than counters.</p>
+<p><strong>2. Fan-out is the write bottleneck.</strong> 10,000 rows across up to 10,000 shards is 10,000 writes for one message. At 1.2 million inbound messages a second with an average of a few recipients, plus the occasional very large list, the metadata write path is the busiest component in the system. Mitigations: batch rows destined for the same shard into one write; process large fan-outs asynchronously through a queue so one mailing list cannot delay ordinary mail; and rate-limit per-sender fan-out so a single abusive list cannot saturate the writer.</p>
+<p><strong>3. Large fan-outs must be asynchronous and resumable.</strong> A 100,000-recipient delivery takes seconds to minutes. It is checkpointed — &ldquo;recipients 0 to 40,000 done&rdquo; — so a crash resumes rather than restarting, and partial completion means some recipients have the mail and others do not yet, which is both acceptable and exactly how email has always behaved.</p>
+<h3 id="attachment-deduplication">Attachment deduplication<a class="heading-anchor" href="#attachment-deduplication" aria-label="Link to this section">#</a></h3>
+<p>Attachments are twice the volume of bodies and are the most duplicated content in the system. Content addressing by SHA-256 gives global deduplication almost free:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Scenario</th>
+      <th>Naive</th>
+      <th>Deduplicated</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>2 MB deck to 10,000 colleagues</td>
+      <td>20 GB</td>
+      <td>2 MB</td>
+    </tr>
+    <tr>
+      <td>A popular chain-letter image across 1 million mailboxes</td>
+      <td>500 GB</td>
+      <td>500 KB</td>
+    </tr>
+    <tr>
+      <td>The same invoice template mailed monthly for 5 years</td>
+      <td>60 copies</td>
+      <td>1</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The mechanics: the client (or the inbound SMTP processor) hashes the attachment, checks whether the hash exists, and uploads only if it does not. The metadata row stores the hash.</p>
+<p>Three caveats worth raising unprompted:</p>
+<ul>
+<li><strong>A hash collision would cross a privacy boundary</strong>, serving one user&rsquo;s file to another. SHA-256 makes this negligible, and the choice of a cryptographically strong hash is therefore a <em>security</em> decision, not a performance one. Never use a fast non-cryptographic hash for content addressing in a multi-tenant store.</li>
+<li><strong>Deduplication leaks existence information.</strong> If an upload is instant when the content already exists, a user can test whether a specific file is present somewhere in the system. For a known file this is a real information leak. Mitigation: always accept the upload bytes and deduplicate server-side, rather than short-circuiting on the client&rsquo;s hash claim.</li>
+<li><strong>Encrypted attachments do not deduplicate.</strong> If each user&rsquo;s copy is encrypted with their own key, the ciphertexts differ and the saving disappears. Convergent encryption — deriving the key from the content — restores deduplication and reintroduces the existence leak. This is a genuine, unresolved tension, and the usual answer is to encrypt the store rather than the object.</li>
+</ul>
+<h2 id="deep-dive-search-over-200-petabytes">Deep dive: search over 200 petabytes<a class="heading-anchor" href="#deep-dive-search-over-200-petabytes" aria-label="Link to this section">#</a></h2>
+<p>Users expect to type a word and find a message from 2019. This is a per-user full-text search problem, and it is the hardest part of the system after delivery.</p>
+<p><strong>Why not one global index?</strong> An inverted index over 200 PB would be enormous, and every query would have to be filtered by user afterwards — scanning postings lists dominated by other people&rsquo;s mail to find the handful belonging to the searcher. A query for &ldquo;invoice&rdquo; would touch billions of postings to return five results.</p>
+<p><strong>Per-user indexes.</strong> Each user gets their own index, co-located with their metadata shard. A query reads one index, so cost scales with the <em>user&rsquo;s</em> mail rather than everyone&rsquo;s.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Property</th>
+      <th>Global index</th>
+      <th>Per-user index</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Query cost</td>
+      <td>Scales with total corpus</td>
+      <td>Scales with one user&rsquo;s mail</td>
+    </tr>
+    <tr>
+      <td>Postings list length</td>
+      <td>Billions</td>
+      <td>Thousands</td>
+    </tr>
+    <tr>
+      <td>Privacy isolation</td>
+      <td>Filter after the fact</td>
+      <td>Structural</td>
+    </tr>
+    <tr>
+      <td>Index count</td>
+      <td>1</td>
+      <td>1 billion</td>
+    </tr>
+    <tr>
+      <td>Small-index overhead</td>
+      <td>none</td>
+      <td>Significant for 1 billion mostly-tiny indexes</td>
+    </tr>
+    <tr>
+      <td>Cross-user search</td>
+      <td>Possible</td>
+      <td>Impossible (and that is correct)</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The problem becomes a <strong>small-index problem</strong>, which mirrors the small-object problem in <a href="/system-design/case-studies/object-storage/">object storage</a>: a billion tiny indexes each with their own files, segments and open descriptors is unmanageable. The resolution is the same in spirit — pack many users&rsquo; indexes into shared physical index files, partitioned by user so a query reads only its own segment ranges.</p>
+<p><strong>Index content and tiering.</strong> Indexing every word of a decade of mail is the expensive choice. A practical tiering:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Tier</th>
+      <th>Mail age</th>
+      <th>Indexed</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Hot</td>
+      <td>0–30 days</td>
+      <td>Full body text, all headers, attachment filenames, attachment text extraction</td>
+    </tr>
+    <tr>
+      <td>Warm</td>
+      <td>30 days – 2 years</td>
+      <td>Full body text, headers, filenames</td>
+    </tr>
+    <tr>
+      <td>Cold</td>
+      <td>Over 2 years</td>
+      <td>Headers, subject, participants, filenames; body text searchable via a slower path</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Searching cold mail by body text then becomes a scan-and-match over the archived bodies for that user — slow (seconds), rare, and acceptable if the interface says it is searching older mail.</p>
+<p><strong>Indexing is asynchronous.</strong> A message must be <em>delivered</em> durably before <code>250 OK</code>; it need not be <em>indexed</em>. Indexing happens from the event stream a second or two later. The user-visible consequence — a message arriives in the inbox slightly before it becomes searchable — is almost never noticed, and making indexing synchronous would put a second write amplification on the critical delivery path.</p>
+<p><strong>Query structure.</strong> Email search is overwhelmingly <em>structured</em>: <code>from:</code>, <code>to:</code>, <code>has:attachment</code>, <code>after:</code>, <code>in:folder</code>, <code>label:</code>. These are far cheaper to evaluate than free text, so the query planner should apply them first to reduce the candidate set before scoring text. A query of <code>from:mercier deck</code> should become &ldquo;find the few hundred messages from Mercier, then match &lsquo;deck&rsquo;&rdquo;, not &ldquo;find every message containing &lsquo;deck&rsquo;, then filter&rdquo;.</p>
+<h2 id="deep-dive-outbound-delivery">Deep dive: outbound delivery<a class="heading-anchor" href="#deep-dive-outbound-delivery" aria-label="Link to this section">#</a></h2>
+<p>This is the only system in this hub whose success depends on other people&rsquo;s servers. It is a queueing and reputation problem.</p>
+<figure class="diagram" aria-label="Outbound delivery with per-destination queues"><figcaption class="diagram__title">Outbound delivery with per-destination queues</figcaption>
+  <pre class="mermaid">flowchart LR
+    SEND[&#34;Send API&#34;] --&gt; OB[(Outbound queue)]
+    OB --&gt; ROUTE[&#34;Router&lt;br/&gt;group by destination domain&#34;]
+    ROUTE --&gt; Q1[(queue: partner.example)]
+    ROUTE --&gt; Q2[(queue: bigmail.example)]
+    ROUTE --&gt; QN[(queue: ...)]
+    Q1 --&gt; W1[&#34;Delivery worker&lt;br/&gt;MX lookup, SMTP, DKIM sign&#34;]
+    Q2 --&gt; W2[&#34;Delivery worker&#34;]
+    QN --&gt; WN[&#34;Delivery worker&#34;]
+    W1 --&gt;|&#34;4xx temporary&#34;| RT[&#34;Retry with backoff&#34;]
+    RT --&gt; Q1
+    W1 --&gt;|&#34;5xx permanent&#34;| BNC[&#34;Bounce: deliver DSN to sender&#34;]
+    W1 --&gt;|&#34;250 OK&#34;| DONE[&#34;Delivered&#34;]
+    W1 -.-&gt;|&#34;rate limited&#34;| TH[&#34;Throttle this domain&#34;]</pre>
+</figure>
+<p><strong>Per-destination queues</strong> are the key structural choice. A single global outbound queue means one slow or unreachable destination blocks everything behind it — head-of-line blocking that takes down delivery to healthy domains. Partitioning by recipient domain isolates failures and allows per-domain rate limiting, which large receivers require.</p>
+<p><strong>Retry schedule.</strong> SMTP distinguishes temporary failures (4xx) from permanent ones (5xx). Temporary failures are retried on an exponential schedule over several days — conventionally up to about five days — because the recipient&rsquo;s server may be down for maintenance, over quota, or throttling you. The schedule matters: retrying a 4xx every minute for five days is abusive and will get you blocked, while retrying too slowly delays legitimate mail.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Attempt</th>
+      <th>Delay after previous</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>1</td>
+      <td>immediate</td>
+    </tr>
+    <tr>
+      <td>2</td>
+      <td>1 minute</td>
+    </tr>
+    <tr>
+      <td>3</td>
+      <td>5 minutes</td>
+    </tr>
+    <tr>
+      <td>4</td>
+      <td>15 minutes</td>
+    </tr>
+    <tr>
+      <td>5</td>
+      <td>1 hour</td>
+    </tr>
+    <tr>
+      <td>6+</td>
+      <td>4 hours, up to ~5 days total</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Permanent failure produces a bounce</strong> — a delivery status notification mailed back to the sender. Bounces are themselves email, generated by your system, and they are a classic abuse vector: a forged sender address turns your server into a tool for mailing someone else (a &ldquo;backscatter&rdquo; attack). So bounces are rate-limited, suppressed for messages that failed sender authentication, and never include the full original message.</p>
+<p><strong>Reputation is a design constraint, not an operational detail.</strong> Large receivers accept or reject your mail based on your IP and domain reputation. That means:</p>
+<ul>
+<li><strong>Outbound IPs are warmed</strong> gradually and segmented by traffic type, so transactional mail is not damaged by a marketing campaign&rsquo;s complaint rate.</li>
+<li><strong>DKIM signing and SPF/DMARC alignment</strong> are mandatory, not optional. Unsigned mail from a large sender is treated as suspicious by default.</li>
+<li><strong>Outbound spam detection is as important as inbound.</strong> A compromised account sending a million messages destroys the reputation that every other user&rsquo;s mail depends on. Per-account outbound rate limits and content scoring are therefore a shared-fate protection, which is an unusual property: one user&rsquo;s behaviour degrades service for everyone.</li>
+<li><strong>Feedback loops</strong> from major receivers report complaints, and must be consumed and acted on automatically.</li>
+</ul>
+<h2 id="deep-dive-spam-filtering-as-an-architectural-constraint">Deep dive: spam filtering as an architectural constraint<a class="heading-anchor" href="#deep-dive-spam-filtering-as-an-architectural-constraint" aria-label="Link to this section">#</a></h2>
+<p>More than half of inbound mail is spam. Where filtering happens changes the whole system&rsquo;s cost.</p>
+<p>Filtering in layers, cheapest first, and the ordering is the design:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Layer</th>
+      <th>When</th>
+      <th>Cost</th>
+      <th>Rejects</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Connection reputation (IP blocklists, rate)</td>
+      <td>At TCP connect</td>
+      <td>~0</td>
+      <td>The bulk of it</td>
+    </tr>
+    <tr>
+      <td>Protocol checks (greylisting, bad HELO, no reverse DNS)</td>
+      <td>During SMTP handshake</td>
+      <td>negligible</td>
+      <td>Crude bots</td>
+    </tr>
+    <tr>
+      <td>Sender authentication (SPF, DKIM, DMARC)</td>
+      <td>After <code>MAIL FROM</code>/headers</td>
+      <td>low</td>
+      <td>Spoofing</td>
+    </tr>
+    <tr>
+      <td>Content heuristics and URL blocklists</td>
+      <td>After <code>DATA</code></td>
+      <td>medium</td>
+      <td>Known campaigns</td>
+    </tr>
+    <tr>
+      <td>Machine-learned classification</td>
+      <td>After <code>DATA</code></td>
+      <td>high</td>
+      <td>Novel spam</td>
+    </tr>
+    <tr>
+      <td>Per-user rules and learning</td>
+      <td>After acceptance</td>
+      <td>high</td>
+      <td>Personalised</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The architectural point: <strong>reject before <code>DATA</code></strong> wherever possible. A connection refused at TCP connect costs nothing; a message rejected after the body has been transferred has already consumed bandwidth, parsing CPU and possibly storage. Pushing the majority of rejections to the cheapest layer is what makes 1.2 million inbound connections a second affordable.</p>
+<p>Two further constraints:</p>
+<ul>
+<li><strong>Reject, do not accept-then-delete.</strong> If you accept a message with <code>250 OK</code> and then decide it is spam and discard it silently, the sender believes it was delivered and the recipient never sees it — mail disappears with no trace, which is the worst possible outcome. Either reject during the SMTP session (so the sender gets a <code>5xx</code> and can tell their user), or accept and file it in a spam folder the user can inspect. Never accept and discard.</li>
+<li><strong>Greylisting trades latency for effectiveness.</strong> Temporarily rejecting a first-time sender with a <code>4xx</code> defeats bots that never retry, at the cost of delaying legitimate first contact by minutes. A real trade-off, usually applied selectively by reputation rather than universally.</li>
+</ul>
+<h2 id="high-level-architecture">High-level architecture<a class="heading-anchor" href="#high-level-architecture" aria-label="Link to this section">#</a></h2>
+<p class="interactive-diagram">
+  <a class="button" href="/system-design/diagrams/distributed-email.html">Open the interactive diagram: Email service architecture</a>
+  <span class="interactive-diagram__note">Standalone page with zoom, light/dark themes and SVG/PNG export, generated with Archify.</span>
+</p>
+
+<figure class="diagram" aria-label="Email service architecture"><figcaption class="diagram__title">Email service architecture</figcaption>
+  <pre class="mermaid">flowchart LR
+    NET((Internet)) --&gt; MX[&#34;Inbound SMTP (MX)&lt;br/&gt;reputation, SPF/DKIM&#34;]
+    MX --&gt; ASM[&#34;Anti-spam / anti-virus&#34;]
+    ASM --&gt; ING[&#34;Delivery processor&lt;br/&gt;MIME parse, store body + blobs&#34;]
+    ING --&gt; BODY[(&#34;Body store&#34;)]
+    ING --&gt; BLOB[(&#34;Blob store&lt;br/&gt;content-addressed&#34;)]
+    ING --&gt; FO[&#34;Fan-out writer&#34;]
+    FO --&gt; MDS[(&#34;Metadata shards&lt;br/&gt;by user_id&#34;)]
+    ING -.-&gt; K[(&#34;Event stream&#34;)]
+    K --&gt; IDX[&#34;Indexer&#34;]
+    IDX --&gt; SI[(&#34;Per-user search index&#34;)]
+    K --&gt; PUSH[&#34;Push notifier&#34;]
+    C((Clients)) --&gt; GW[&#34;API gateway&#34;]
+    IMAPC((IMAP clients)) --&gt; IMAPS[&#34;IMAP server&#34;]
+    GW --&gt; MAIL[&#34;Mailbox service&#34;]
+    IMAPS --&gt; MAIL
+    MAIL --&gt; MDS
+    MAIL --&gt; BODY
+    MAIL --&gt; BLOB
+    GW --&gt; SRCH[&#34;Search service&#34;]
+    SRCH --&gt; SI
+    GW --&gt; SND[&#34;Send service&#34;]
+    SND --&gt; OBQ[(&#34;Outbound queues&lt;br/&gt;per destination domain&#34;)]
+    OBQ --&gt; SMTPO[&#34;Outbound SMTP workers&lt;br/&gt;DKIM sign, retry&#34;]
+    SMTPO --&gt; NET
+    GC[&#34;Mark-and-sweep collector&#34;] --&gt; MDS
+    GC --&gt; BODY
+    GC --&gt; BLOB</pre>
+</figure>
+<h2 id="component-responsibilities">Component responsibilities<a class="heading-anchor" href="#component-responsibilities" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Inbound SMTP (MX)</strong> — accepts connections, applies reputation and protocol checks, validates sender authentication, and is the component that issues the <code>250 OK</code> durability commitment. Must be the most carefully written code in the system.</li>
+<li><strong>Anti-spam / anti-virus</strong> — layered classification, positioned to reject as early as possible.</li>
+<li><strong>Delivery processor</strong> — parses MIME, extracts and stores the body and attachments, resolves recipients to internal user ids, and hands off to fan-out. Returns control to SMTP only once the body and blobs are durably stored.</li>
+<li><strong>Fan-out writer</strong> — writes one metadata row per recipient, batching by shard, checkpointing large fan-outs, and queueing very large ones.</li>
+<li><strong>Metadata shards</strong> — the hot store, sharded by user id, replicated synchronously. Owns UID allocation per folder.</li>
+<li><strong>Body and blob stores</strong> — immutable, content-addressed, log-structured. See <a href="/system-design/case-studies/object-storage/">object storage</a>.</li>
+<li><strong>Mailbox service</strong> — all read and mutate operations on metadata. Serves both the first-party API and the IMAP server, so there is one implementation of folder and flag semantics.</li>
+<li><strong>IMAP server</strong> — protocol adaptation and session state. Deliberately a thin layer over the mailbox service, because reimplementing flag and UID semantics twice guarantees they will diverge.</li>
+<li><strong>Indexer</strong> — consumes the event stream and maintains per-user search indexes.</li>
+<li><strong>Send service and outbound queues</strong> — accepts submissions, scores them for outbound abuse, and queues per destination domain.</li>
+<li><strong>Mark-and-sweep collector</strong> — reclaims unreferenced bodies and blobs.</li>
+</ul>
+<h2 id="data-flow">Data flow<a class="heading-anchor" href="#data-flow" aria-label="Link to this section">#</a></h2>
+<p><strong>Receiving a message.</strong></p>
+<figure class="diagram" aria-label="Inbound: durability before 250 OK"><figcaption class="diagram__title">Inbound: durability before 250 OK</figcaption>
+  <pre class="mermaid">sequenceDiagram
+    participant S as Sending server
+    participant MX as Inbound SMTP
+    participant AS as Anti-spam
+    participant DP as Delivery processor
+    participant B as Body / blob store
+    participant F as Fan-out writer
+    participant M as Metadata shards
+    S-&gt;&gt;MX: connect, HELO, MAIL FROM, RCPT TO
+    MX-&gt;&gt;AS: reputation and protocol checks
+    alt rejected
+        MX--&gt;&gt;S: 5xx reject (sender informed)
+    else accepted
+        S-&gt;&gt;MX: DATA, message bytes
+        MX-&gt;&gt;AS: content classification
+        MX-&gt;&gt;DP: parse MIME
+        DP-&gt;&gt;B: store body + attachments (replicated)
+        B--&gt;&gt;DP: durable
+        DP-&gt;&gt;F: fan out to recipients
+        F-&gt;&gt;M: metadata rows (batched per shard)
+        M--&gt;&gt;F: committed
+        F--&gt;&gt;MX: delivered
+        MX--&gt;&gt;S: 250 OK
+    end</pre>
+</figure>
+<p>The ordering is the whole point: body stored durably, metadata rows committed, <em>then</em> <code>250 OK</code>. For a very large fan-out, the commitment can be narrowed — accept once the body is durable and the fan-out task is itself durably queued, since the queue guarantees eventual delivery to every recipient. That is a legitimate weakening, and it must be a deliberate decision rather than an accident.</p>
+<p><strong>Reading a mailbox.</strong> One shard read for a page of <code>message_meta</code>, 50 rows, returning denormalised sender, subject, snippet and flags. No body fetch, no join. This is why the snippet is denormalised into the metadata row: it is the difference between a 50 KB response and a 2.5 MB one.</p>
+<p><strong>Opening a message.</strong> One metadata read, then a body fetch by <code>body_id</code>, then attachment metadata. Attachments are fetched lazily, by the client, when the user asks.</p>
+<p><strong>Marking as read.</strong> A single-shard update to the flags bitmask and the folder&rsquo;s unread counter, in one transaction, plus a bump of <code>mailboxVersion</code>. Other devices discover it on their next sync, or via a push notification.</p>
+<p><strong>Sending.</strong> Validate, score for outbound abuse, store the body and blobs once, write a metadata row into the sender&rsquo;s Sent folder, fan out to internal recipients directly, and queue external recipients per destination domain. Respond <code>202</code>.</p>
+<h2 id="scaling">Scaling<a class="heading-anchor" href="#scaling" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Inbound SMTP</strong> — stateless, scaled on connection count. 1.2 million messages a second at peak across a fleet; connections are short-lived, and the heavy work (parsing, storing) is downstream.</li>
+<li><strong>Metadata shards</strong> — the component that sizes the system. 500,000 writes and 240,000 reads a second over 14 PB a year. With 10,000 shards, that is 50 writes and 24 reads a second per shard over 1.4 TB — comfortable, and it means a very large shard fleet exists purely for metadata.</li>
+<li><strong>Shard by user, always.</strong> Every user-facing operation is then single-shard. Resharding is the painful operation, so allocate generously and use a directory (user → shard) rather than a hash function, so individual users can be moved without rehashing everyone. A directory also lets a heavy user be isolated onto their own shard.</li>
+<li><strong>Heavy mailboxes.</strong> A user with 2 million messages makes folder listing, counting and search expensive. Denormalised counters, cursor pagination on UID, and per-user index tiering all exist for this case. The top percentile of mailboxes is orders of magnitude larger than the median, so design for the tail.</li>
+<li><strong>Body and blob stores</strong> scale as object storage does: add nodes, direct new writes to them, never move old data.</li>
+<li><strong>Search indexes</strong> scale with the metadata shards they sit beside, which keeps a query single-shard and keeps the index close to the authority on what the user owns.</li>
+<li><strong>Outbound workers</strong> scale per destination domain, with concurrency caps per domain set by what that receiver tolerates. Scaling outbound is as much about negotiated rate limits as about machines.</li>
+</ul>
+<h2 id="failure-handling">Failure handling<a class="heading-anchor" href="#failure-handling" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Failure</th>
+      <th>Behaviour</th>
+      <th>Recovery</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Inbound SMTP node fails mid-session</td>
+      <td>No <code>250 OK</code> was sent</td>
+      <td>Sending server retries, per SMTP. <strong>This is why inbound can be less available than reading</strong></td>
+    </tr>
+    <tr>
+      <td>Body store write fails</td>
+      <td>Cannot commit to durability</td>
+      <td>Return <code>4xx</code> so the sender retries. Never <code>250 OK</code> without durable storage</td>
+    </tr>
+    <tr>
+      <td>Fan-out partially completes</td>
+      <td>Some recipients have the mail, others do not</td>
+      <td>Checkpointed and resumed from the queue. Partial delivery is normal email behaviour and is acceptable</td>
+    </tr>
+    <tr>
+      <td>Metadata shard down</td>
+      <td>Those users cannot read mail; inbound for them queues</td>
+      <td>Failover to a synchronous replica. Inbound is deferred by returning <code>4xx</code>, not lost</td>
+    </tr>
+    <tr>
+      <td>Duplicate inbound message</td>
+      <td>Sender retried after a lost <code>250 OK</code></td>
+      <td>Deduplicate on <code>Message-ID</code> plus recipient, within a window. Without this, a lost acknowledgement produces a duplicate in the user&rsquo;s inbox — a very common real-world artefact</td>
+    </tr>
+    <tr>
+      <td>Indexer falls behind</td>
+      <td>Recent mail not yet searchable</td>
+      <td>Mail is readable; search catches up. Degrades a feature, not the product</td>
+    </tr>
+    <tr>
+      <td>Outbound destination unreachable</td>
+      <td>Mail stays in that domain&rsquo;s queue</td>
+      <td>Retry schedule up to ~5 days, then bounce. Per-domain queues keep other destinations unaffected</td>
+    </tr>
+    <tr>
+      <td>Outbound IP blocklisted</td>
+      <td>Delivery to that receiver fails broadly</td>
+      <td>Rotate to another IP pool, investigate the cause, and treat it as an incident — reputation damage is slow to repair</td>
+    </tr>
+    <tr>
+      <td>Compromised account sends spam</td>
+      <td>Reputation damage affecting <strong>all</strong> users</td>
+      <td>Outbound rate limits and content scoring per account, with automatic suspension. Shared fate makes this a platform-level risk</td>
+    </tr>
+    <tr>
+      <td>Blob collector deletes a referenced blob</td>
+      <td><strong>Data loss</strong>: an attachment disappears from a user&rsquo;s mail</td>
+      <td>Mark-and-sweep only after a long safety threshold, with a dry-run mode and an alert on unexpectedly large collections. This is the most dangerous background job in the system</td>
+    </tr>
+    <tr>
+      <td>MIME parsing bug on hostile input</td>
+      <td>Crash or, worse, code execution</td>
+      <td>Parse in a sandboxed process with strict limits on nesting depth, part count and size. MIME is a hostile input format and must be treated as one</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--warning" role="note">
+  <p class="callout__title"><span class="callout__label">Warning</span><span class="callout__heading">Two rules that protect mail from the system itself</span></p>
+  <div class="callout__body"><p><strong>Never return <code>250 OK</code> before the message is durably stored</strong> — the sender deletes its copy on that acknowledgement, and there is no second chance. <strong>Never accept and silently discard</strong> — a message judged to be spam is either rejected in-session, so the sender&rsquo;s user is told, or filed where the recipient can find it. Mail that vanishes without a trace is the one failure users cannot work around.</p></div>
+</aside><h2 id="security">Security<a class="heading-anchor" href="#security" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>MIME parsing is the primary attack surface.</strong> Deeply nested multiparts, malformed encodings and enormous part counts are standard attacks. Parse in an isolated process with hard limits, and never execute or interpret content during parsing.</li>
+<li><strong>Attachments must be scanned and never trusted.</strong> Serve them with <code>Content-Disposition: attachment</code>, a restrictive <code>Content-Type</code>, and from a <strong>separate origin</strong> so a malicious HTML attachment cannot run in the mail application&rsquo;s security context.</li>
+<li><strong>Sanitise HTML bodies aggressively</strong>: strip scripts, event handlers, forms and external resource loads by default. Remote images are a tracking vector as well as a security one, which is why blocking them by default is both a privacy and a security decision.</li>
+<li><strong>Content addressing must use a cryptographic hash.</strong> A collision in a deduplicated multi-tenant store means serving one user&rsquo;s file to another. This is why SHA-256 rather than a fast hash, and the reasoning is security, not performance.</li>
+<li><strong>Do not short-circuit uploads on a client-claimed hash</strong>, or deduplication becomes an oracle for testing whether a specific file exists in the system.</li>
+<li><strong>Authorise every message and blob access against the requesting user.</strong> A blob id is a content hash, so it is guessable only by someone who already has the content — but an attachment URL must still be authorised and time-bounded, never a permanent public link.</li>
+<li><strong>Validate inbound SPF, DKIM and DMARC</strong> and surface the result to the user interface, because sender spoofing is the mechanism behind most phishing.</li>
+<li><strong>Sign all outbound mail with DKIM</strong> and publish SPF and DMARC. Required for deliverability and for not being impersonated.</li>
+<li><strong>Rate-limit outbound per account</strong> on both count and recipient fan-out. A compromised account is the main threat to the platform&rsquo;s shared reputation.</li>
+<li><strong>Encrypt at rest and in transit</strong>, including between internal services. Mailbox content is among the most sensitive data a provider holds.</li>
+<li><strong>Deletion must actually delete.</strong> A user deleting their account requires removing their metadata rows and allowing mark-and-sweep to collect bodies and blobs they alone referenced. With global deduplication, a blob is only collectable when no row anywhere references it — so &ldquo;delete my data&rdquo; has a defined, auditable meaning that must be designed rather than assumed.</li>
+</ul>
+<h2 id="observability">Observability<a class="heading-anchor" href="#observability" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Inbound connection rate, acceptance rate, and rejection rate by layer. A shift in the rejection mix is the earliest sign of a new spam campaign or a broken filter.</li>
+<li><code>250 OK</code> latency at p99 — the time to durable storage, which is the sender-visible measure of the system&rsquo;s health.</li>
+<li>Fan-out queue depth and the age of the oldest pending fan-out. A growing age means some recipients are not getting mail.</li>
+<li>Metadata write and read rates per shard, with a skew metric to catch heavy mailboxes.</li>
+<li><strong>Duplicate-delivery rate</strong> from the <code>Message-ID</code> deduplication, which measures how often acknowledgements are being lost.</li>
+<li>Indexer lag — the time from delivery to searchability.</li>
+<li>Outbound queue depth and age <strong>per destination domain</strong>, which is how a single receiver&rsquo;s throttling is detected before users complain.</li>
+<li>Delivery outcome mix: delivered, deferred, bounced, by domain. A rising deferral rate for one large receiver is a reputation signal.</li>
+<li>Bounce rate and complaint rate from feedback loops, per outbound IP pool.</li>
+<li>Mark-and-sweep volumes, with an <strong>alert on an unexpectedly large collection</strong> — the signature of a referencing bug about to destroy data.</li>
+<li>Storage growth against the deduplication ratio, which tells you whether deduplication is still working.</li>
+</ul>
+<h2 id="bottlenecks">Bottlenecks<a class="heading-anchor" href="#bottlenecks" aria-label="Link to this section">#</a></h2>
+<p>The binding constraint is <strong>metadata write throughput under fan-out</strong>. 500,000 writes a second is driven by recipients, not messages, and it is spiky: a single large mailing list can generate 100,000 writes in a burst. Batching per shard, queueing large fan-outs, and rate-limiting per sender are the three levers, and all three are necessary.</p>
+<p>The second bottleneck is <strong>search index maintenance</strong>, which is a second full write of the message content into a different structure. Tiering what is indexed by age is what keeps it affordable, and it is the first thing to relax under pressure because degraded search is survivable while degraded delivery is not.</p>
+<p>The third is <strong>outbound concurrency per destination</strong>, which is not a capacity limit you control at all — it is set by the receiving provider. No amount of added hardware delivers mail faster to a receiver that is throttling you, which makes reputation management a more effective lever than scaling.</p>
+<h2 id="design-alternatives">Design alternatives<a class="heading-anchor" href="#design-alternatives" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>A copy per recipient.</strong> Simple, perfectly isolated, trivially deletable, and 1,000× the storage for a large mailing list. Viable for a small or enterprise-scale service where mailing lists are bounded.</li>
+<li><strong>One global search index</strong> with post-filtering by user. One index to operate instead of a billion, and query cost scales with the whole corpus rather than one mailbox, plus a privacy boundary enforced by a filter rather than by structure.</li>
+<li><strong>Metadata in a wide-column store</strong> (one row per user, messages as columns) rather than a sharded relational database. Excellent for append and range scans by user, and weaker for the transactional updates that flag changes and UID allocation need.</li>
+<li><strong>No IMAP.</strong> Supporting only a first-party protocol removes stateful sessions and the permanent UID constraint, and cuts the service off from every third-party mail client. Rarely acceptable for a general service.</li>
+<li><strong>Accept-then-filter</strong> instead of rejecting during the SMTP session. Simplifies the inbound path and means spam has already consumed bandwidth and storage, and silent discards become possible — which is why rejecting early is both cheaper and safer.</li>
+<li><strong>Client-side search.</strong> Sync mail to the device and index it locally. Removes the server-side index entirely and works only for the subset of mail the device holds, which for a decade-old mailbox is a small fraction.</li>
+<li><strong>End-to-end encryption.</strong> The provider cannot read bodies, so server-side search, spam filtering and deduplication all become impossible or severely limited. A genuine product decision, not an engineering one, and it changes this design fundamentally.</li>
+</ul>
+<h2 id="trade-offs">Trade-offs<a class="heading-anchor" href="#trade-offs" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>One body with many metadata rows</strong> saves three orders of magnitude of storage on fan-out and makes deletion a reference problem solved by mark and sweep — the most dangerous background job in the system.</li>
+<li><strong>Content-addressed deduplication</strong> is the single largest storage saving, and it creates an existence-disclosure channel and makes per-user encryption incompatible with the saving.</li>
+<li><strong>Sharding by user</strong> makes every read single-shard and makes every multi-recipient write a multi-shard fan-out. The read path is far hotter than the write path for users, so this is the right direction, and the fan-out cost is real.</li>
+<li><strong>Per-user search indexes</strong> give structural privacy isolation and query cost proportional to the user&rsquo;s own mail, at the price of a billion small indexes that must be packed into shared physical files.</li>
+<li><strong>Asynchronous indexing</strong> keeps the delivery path short and means a message is briefly readable but not searchable.</li>
+<li><strong>Rejecting spam before <code>DATA</code></strong> is dramatically cheaper and risks rejecting legitimate mail, where the sender at least learns about it — which is why reject-in-session is acceptable and accept-then-discard is not.</li>
+<li><strong>Denormalising sender, subject and snippet</strong> into the metadata row makes a mailbox list one cheap read and means a change to how snippets are generated requires rewriting metadata rather than regenerating a view.</li>
+<li><strong><code>250 OK</code> as a durability commitment</strong> forces a replicated write onto the synchronous inbound path, which is the single largest cost in receiving mail — and the alternative is losing mail, so it is not really a choice.</li>
+</ul>
+<h2 id="interview-follow-up-questions">Interview follow-up questions<a class="heading-anchor" href="#interview-follow-up-questions" aria-label="Link to this section">#</a></h2>
+<p><strong>&ldquo;Why separate metadata from message bodies?&rdquo;</strong> Because metadata is 2% of the bytes and carries essentially all of the query load. Mailbox listing, flag changes, search filtering and IMAP synchronisation all touch metadata and never touch bodies, so metadata belongs in a fast sharded transactional store while bodies belong in cheap immutable blob storage.</p>
+<p><strong>&ldquo;A message goes to 10,000 recipients. What do you store?&rdquo;</strong> One body, content-addressed, and 10,000 metadata rows of about 1 KB each — 2 MB plus 10 MB rather than 20 GB. The rows are batched per shard, the fan-out is checkpointed so it can resume, and very large fan-outs are queued so they cannot delay ordinary mail.</p>
+<p><strong>&ldquo;What happens when a user deletes a message whose body is shared?&rdquo;</strong> Their metadata row is removed. The body and attachments survive while any row anywhere still references them, and unreferenced content is collected later by mark and sweep — not by reference counting, because a single lost decrement leaks forever and a lost increment destroys live data.</p>
+<p><strong>&ldquo;Why not one search index for everything?&rdquo;</strong> Because every query would scan postings lists dominated by other users&rsquo; mail and then filter, so a search for a common word would touch billions of entries to return five results. Per-user indexes make query cost proportional to the user&rsquo;s own mail and make privacy isolation structural rather than a filter you can forget to apply.</p>
+<p><strong>&ldquo;You cannot return <code>250 OK</code> until the message is stored. What does that cost you?&rdquo;</strong> A synchronous replicated write on the inbound path at 1.2 million messages a second — the largest single cost in receiving mail. It is not optional: the sending server deletes its copy on that acknowledgement, so anything less loses mail on a crash.</p>
+<p><strong>&ldquo;A sending server retries because your <code>250 OK</code> was lost. What does the user see?&rdquo;</strong> Two copies, unless you deduplicate. Dedupe on <code>Message-ID</code> plus recipient within a window at the delivery processor. This is the mechanism behind one of the most common real-world email artefacts, and it is worth raising unprompted.</p>
+<p><strong>&ldquo;Why per-destination outbound queues?&rdquo;</strong> Because one unreachable or throttling destination in a single global queue blocks every message behind it, including mail to healthy domains. Partitioning by recipient domain isolates failures and allows the per-domain rate limits that large receivers require.</p>
+<p><strong>&ldquo;How do you handle a compromised account sending a million spam messages?&rdquo;</strong> Per-account outbound rate limits on both message count and recipient fan-out, content scoring on the outbound path, and automatic suspension. It matters more than it looks: outbound spam damages the IP and domain reputation that <em>every</em> user&rsquo;s deliverability depends on, so one account&rsquo;s behaviour degrades service for all of them.</p>
+<p><strong>&ldquo;What is the most dangerous background job in this system?&rdquo;</strong> The mark-and-sweep collector. A bug in reference detection deletes bodies or attachments that users still have in their mailboxes — silent, permanent data loss. It needs a long safety threshold, a dry-run mode, and an alert when a collection run is unexpectedly large.</p>
+<p><strong>&ldquo;Attachment deduplication saves a lot. What does it leak?&rdquo;</strong> Whether a given file already exists in the system. If an upload completes instantly when the hash is known, a user can test for the presence of a specific file. The mitigation is to accept the bytes and deduplicate server-side rather than trusting a client-supplied hash — which costs bandwidth and closes the oracle.</p>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>What is the storage asymmetry in email, and how do you exploit it?</strong> One message to N recipients is one body and N mailbox entries. Store the body once, content-addressed, and write one small metadata row per recipient — turning 20 GB into 12 MB for a 10,000-recipient message. Deletion then becomes a reference problem, resolved by mark and sweep rather than counters.</p>
+<p><strong>Why is <code>250 OK</code> the most consequential line of code in the system?</strong> Because the sending server deletes its copy of the message when it receives it. Returning it before the message is durably stored on multiple nodes means the message is gone on a crash, with no retry and no trace.</p>
+<p><strong>Why are per-user search indexes preferred over one global index?</strong> Query cost scales with the searcher&rsquo;s own mail rather than the entire corpus, so a common word matches thousands of postings instead of billions, and the privacy boundary is structural rather than a post-filter. The price is a billion small indexes, which must be packed into shared physical files for the same reason small objects must be packed into volumes.</p>
+<p><strong>Why reject spam during the SMTP session rather than accepting and deleting it?</strong> Because accepting commits you to delivery: the sender believes the message arrived, so a silent discard makes mail vanish with no trace for either party. Rejecting in-session returns a <code>5xx</code> that the sending system reports to its user, and rejecting early also avoids paying for bandwidth, parsing and storage.</p>
+<p><strong>What does an IMAP UID force on your data model?</strong> A per-folder identifier that is unique, monotonically increasing and stable forever, because a client that last saw UID 4,812 will later ask for everything above it and must get a correct answer. That rules out reusing or recomputing identifiers, and makes UID allocation a transactional per-folder operation.</p>
+<p><strong>Why per-destination outbound queues rather than one queue?</strong> To prevent head-of-line blocking: a single unreachable or throttling receiver in a shared queue stalls delivery to every other domain. Per-domain queues also provide the natural place to enforce the per-receiver concurrency and rate limits that large providers demand.</p>
+<h2 id="summary">Summary<a class="heading-anchor" href="#summary" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Email&rsquo;s protocols are <strong>fixed</strong>, and the <code>250 OK</code> is a <strong>durability commitment</strong> — the sender deletes its copy, so acceptance must follow a replicated write.</li>
+<li><strong>Metadata, bodies and attachments are three stores.</strong> Metadata is 2% of the bytes and 100% of the queries; bodies and attachments are immutable, content-addressed blobs.</li>
+<li>Exploit the <strong>fan-out asymmetry</strong>: one body, one metadata row per recipient. A 2 MB message to 10,000 people costs 12 MB, not 20 GB.</li>
+<li><strong>Content-addressed attachment deduplication</strong> is the largest storage saving, and it requires a cryptographic hash and server-side deduplication to avoid an existence-disclosure oracle.</li>
+<li><strong>Shard metadata by user</strong> so every user-facing read is single-shard, and accept that multi-recipient writes fan out across shards — batched, checkpointed and queued when large.</li>
+<li><strong>Per-user search indexes</strong>, tiered by mail age, with asynchronous indexing off the delivery path. Structured predicates (<code>from:</code>, <code>has:</code>) are evaluated before free text.</li>
+<li><strong>Outbound is a queueing and reputation problem</strong>: per-destination queues, an exponential retry schedule over days, bounces as real mail, DKIM signing, and outbound abuse controls that protect every user&rsquo;s deliverability.</li>
+<li><strong>Filter spam as early and as cheaply as possible</strong>, reject in-session, and <strong>never accept and silently discard</strong>.</li>
+<li><strong>Deletion is reference-based</strong> via mark and sweep, which is the most dangerous job in the system and needs safety thresholds, dry runs and alerts.</li>
+</ul>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/system-design/case-studies/object-storage/">Designing an S3-Like Object Storage Service</a> — the body and blob layer</li>
+<li><a href="/system-design/case-studies/search-autocomplete/">Designing a Search Autocomplete System</a> — inverted indexes and query handling</li>
+<li><a href="/system-design/case-studies/notification-service/">Designing a Notification System</a> — the other large fan-out delivery problem</li>
+<li><a href="/system-design/case-studies/file-storage-sync/">Designing a File Storage and Sync Service</a> — content addressing and deduplication</li>
+<li><a href="/system-design/building-blocks/probabilistic-data-structures/">Probabilistic Data Structures</a></li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Alex Xu and Sahn Lam. <em>System Design Interview — An Insider&rsquo;s Guide, Volume 2</em>. Chapter on a distributed email service.</li>
+<li>RFC 5321 (SMTP), RFC 3501 (IMAP4rev1), RFC 2045–2049 (MIME), RFC 7208 (SPF), RFC 6376 (DKIM), RFC 7489 (DMARC) — the protocol constraints this design works within.</li>
+<li>Adam Langley and others, Google. <em>Reflections on building Gmail&rsquo;s storage and search</em> — public talks on per-user indexing and metadata/content separation.</li>
+<li>Doug Beaver et al. <em>Finding a Needle in Haystack: Facebook&rsquo;s Photo Storage</em> (OSDI 2010) — the small-object technique applied here to message bodies.</li>
+<li>M3AAWG best practice documents on outbound mail, IP warming and feedback loops, which underlie the reputation discussion.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/object-storage/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Object storage</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/search-autocomplete/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Search Autocomplete</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/notification-service/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Notification Service</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/choosing-a-database/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Choosing a database</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/ad-click-aggregation/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Ad click aggregation</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/system-design/case-studies/ad-click-aggregation/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Ad click aggregation</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/system-design/case-studies/object-storage/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Object storage</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#functional-requirements">Functional requirements</a></li>
+    <li><a href="#nonfunctional-requirements">Nonfunctional requirements</a></li>
+    <li><a href="#traffic-and-capacity-estimates">Traffic and capacity estimates</a></li>
+    <li><a href="#the-protocols-you-do-not-control">The protocols you do not control</a></li>
+    <li><a href="#api-design">API design</a></li>
+    <li><a href="#data-model-metadata-bodies-and-blobs-are-three-stores">Data model: metadata, bodies and blobs are three stores</a></li>
+    <li><a href="#deep-dive-fan-out-and-the-storage-asymmetry">Deep dive: fan-out and the storage asymmetry</a>
+      <ul>
+        <li><a href="#option-a-a-copy-per-recipient">Option A: a copy per recipient</a></li>
+        <li><a href="#option-b-one-body-many-metadata-rows-chosen">Option B: one body, many metadata rows (chosen)</a></li>
+        <li><a href="#attachment-deduplication">Attachment deduplication</a></li>
+      </ul>
+    </li>
+    <li><a href="#deep-dive-search-over-200-petabytes">Deep dive: search over 200 petabytes</a></li>
+    <li><a href="#deep-dive-outbound-delivery">Deep dive: outbound delivery</a></li>
+    <li><a href="#deep-dive-spam-filtering-as-an-architectural-constraint">Deep dive: spam filtering as an architectural constraint</a></li>
+    <li><a href="#high-level-architecture">High-level architecture</a></li>
+    <li><a href="#component-responsibilities">Component responsibilities</a></li>
+    <li><a href="#data-flow">Data flow</a></li>
+    <li><a href="#scaling">Scaling</a></li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#security">Security</a></li>
+    <li><a href="#observability">Observability</a></li>
+    <li><a href="#bottlenecks">Bottlenecks</a></li>
+    <li><a href="#design-alternatives">Design alternatives</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">System Design Interview Knowledge Hub</p>
+      <p>Frame the problem. Size it. Defend the design.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/system-design/about/">About &amp; conventions</a></li><li><a href="/system-design/tags/">All tags</a></li>
+      <li><a href="/system-design/index.xml">RSS feed</a></li>
+      <li><a href="/system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/system-design/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+<script src="/system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,1209 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Designing a Digital Wallet · System Design Interview Knowledge Hub</title>
+<meta name="description" content="A wallet holding real money for 100 million users: why a balance column is wrong and a double-entry ledger is right, atomic transfers between accounts on different shards, event sourcing with CQRS for auditability, reconciliation against the bank, idempotency, and the distributed transaction options compared honestly.">
+<link rel="canonical" href="https://samirsahoo.github.io/system-design/case-studies/digital-wallet/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="System Design Interview Knowledge Hub">
+<meta property="og:title" content="Designing a Digital Wallet">
+<meta property="og:description" content="A wallet holding real money for 100 million users: why a balance column is wrong and a double-entry ledger is right, atomic transfers between accounts on different shards, event sourcing with CQRS for auditability, reconciliation against the bank, idempotency, and the distributed transaction options compared honestly.">
+<meta property="og:url" content="https://samirsahoo.github.io/system-design/case-studies/digital-wallet/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Designing a Digital Wallet">
+<meta name="twitter:description" content="A wallet holding real money for 100 million users: why a balance column is wrong and a double-entry ledger is right, atomic transfers between accounts on different shards, event sourcing with CQRS for auditability, reconciliation against the bank, idempotency, and the distributed transaction options compared honestly.">
+<meta name="keywords" content="system-design, case-study, payments, ledger, event-sourcing, cqrs, distributed-transactions">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"A wallet holding real money for 100 million users: why a balance column is wrong and a double-entry ledger is right, atomic transfers between accounts on different shards, event sourcing with CQRS for auditability, reconciliation against the bank, idempotency, and the distributed transaction options compared honestly.","headline":"Designing a Digital Wallet","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, case-study, payments, ledger, event-sourcing, cqrs, distributed-transactions","proficiencyLevel":"Advanced","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/case-studies/digital-wallet/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/","name":"System Design Case Studies","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/digital-wallet/","name":"Digital wallet","position":3}]}
+</script>
+
+<link rel="icon" href="/system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/system-design/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-case-studies">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/system-design/" aria-label="System Design Interview Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/system-design/search/" method="get" data-index="/system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/system-design/learning-paths/">Learning paths</a>
+      <a href="/system-design/glossary/">Glossary</a>
+      <a href="/system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/learning-paths/">Learning Paths</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/learning-paths/system-design-interview/">System design interview</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/building-blocks/">System Design Building Blocks</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/back-of-the-envelope-estimation/">Back-of-the-envelope estimation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/scaling-from-zero-to-millions/">Scaling to millions of users</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/load-balancing/">Load balancing and proxies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/caching-strategies/">Caching strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/consistent-hashing/">Consistent hashing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/cap-theorem-and-pacelc/">CAP and PACELC</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/choosing-a-database/">Choosing a database</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/unique-id-generation/">Unique ID generation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Queues and delivery semantics</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/real-time-communication/">Real-time communication</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/deployment-strategies/">Deployment strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/security-fundamentals/">Security fundamentals</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/dns-and-web-request-lifecycle/">DNS and the request lifecycle</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/probabilistic-data-structures/">Probabilistic data structures</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/system-design/case-studies/">System Design Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/order-management-system/">Order Management System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/url-shortener/">URL Shortener</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/rate-limiter/">Rate Limiter</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/payment-system/">Payment System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/proximity-service/">Proximity Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/chat-system/">Chat System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/news-feed/">News Feed</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/notification-service/">Notification Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/video-streaming/">Video Streaming</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/web-crawler/">Web Crawler</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/search-autocomplete/">Search Autocomplete</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-key-value-store/">Distributed Key-Value Store</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/collaborative-editing/">Collaborative Editing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/stock-exchange/">Stock Exchange</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ride-sharing/">Ride Sharing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/metrics-monitoring/">Metrics and Alerting</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/flash-sale/">Flash Sale</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/file-storage-sync/">File Storage and Sync</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/gaming-leaderboard/">Gaming leaderboard</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/hotel-reservation/">Hotel reservation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/nearby-friends/">Nearby friends</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/maps-and-routing/">Maps and routing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-message-queue/">Distributed message queue</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ad-click-aggregation/">Ad click aggregation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-email/">Distributed email</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/object-storage/">Object storage</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/digital-wallet/" aria-current="page">Digital wallet</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/system-design/">Home</a></li>
+    <li><a href="/system-design/case-studies/">System Design Case Studies</a></li>
+    <li><span aria-current="page">Digital wallet</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Designing a Digital Wallet</h1><p class="article__lede" itemprop="description">A wallet holding real money for 100 million users: why a balance column is wrong and a double-entry ledger is right, atomic transfers between accounts on different shards, event sourcing with CQRS for auditability, reconciliation against the bank, idempotency, and the distributed transaction options compared honestly.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--advanced">Advanced</span></li>
+  <li>34 min read</li>
+  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/case-study/">#Case-Study</a><a class="tag" href="/system-design/tags/payments/">#Payments</a><a class="tag" href="/system-design/tags/ledger/">#Ledger</a><a class="tag" href="/system-design/tags/event-sourcing/">#Event-Sourcing</a><a class="tag" href="/system-design/tags/cqrs/">#Cqrs</a><a class="tag" href="/system-design/tags/distributed-transactions/">#Distributed-Transactions</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/system-design/introduction/">Introduction</a>, <a href="/system-design/case-studies/payment-system/">Payment System</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#functional-requirements">Functional requirements</a></li>
+    <li><a href="#nonfunctional-requirements">Nonfunctional requirements</a></li>
+    <li><a href="#traffic-and-capacity-estimates">Traffic and capacity estimates</a></li>
+    <li><a href="#api-design">API design</a></li>
+    <li><a href="#data-model-double-entry-not-a-balance-column">Data model: double-entry, not a balance column</a>
+      <ul>
+        <li><a href="#why-a-balance-column-is-wrong">Why a balance column is wrong</a></li>
+        <li><a href="#the-ledger">The ledger</a></li>
+        <li><a href="#internal-accounts-are-not-optional">Internal accounts are not optional</a></li>
+      </ul>
+    </li>
+    <li><a href="#the-core-problem-an-atomic-transfer-across-shards">The core problem: an atomic transfer across shards</a>
+      <ul>
+        <li><a href="#a-single-shard-transaction-the-easy-case">A. Single-shard transaction (the easy case)</a></li>
+        <li><a href="#b-two-phase-commit">B. Two-phase commit</a></li>
+        <li><a href="#c-saga-with-compensation">C. Saga with compensation</a></li>
+        <li><a href="#d-suspense-account-with-a-transactional-outbox-chosen">D. Suspense account with a transactional outbox (chosen)</a></li>
+      </ul>
+    </li>
+    <li><a href="#deep-dive-idempotency-that-actually-holds">Deep dive: idempotency that actually holds</a></li>
+    <li><a href="#deep-dive-event-sourcing-and-cqrs">Deep dive: event sourcing and CQRS</a></li>
+    <li><a href="#deep-dive-reconciliation">Deep dive: reconciliation</a></li>
+    <li><a href="#high-level-architecture">High-level architecture</a></li>
+    <li><a href="#component-responsibilities">Component responsibilities</a></li>
+    <li><a href="#scaling">Scaling</a></li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#security">Security</a></li>
+    <li><a href="#observability">Observability</a></li>
+    <li><a href="#bottlenecks">Bottlenecks</a></li>
+    <li><a href="#design-alternatives">Design alternatives</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="overview">Overview<a class="heading-anchor" href="#overview" aria-label="Link to this section">#</a></h2>
+<p>A digital wallet holds a balance a user can spend, top up, and transfer to another user. It is the simplest-sounding system in this hub and the least forgiving: every other design in this collection can lose a record and recover with an apology, and this one cannot. A lost transfer is someone&rsquo;s rent.</p>
+<p>Two decisions define the design. First, <strong>a balance is not stored, it is derived</strong> — the system of record is an append-only ledger of immutable double-entry transactions, and the balance is a maintained total. Second, <strong>a transfer between two users is a distributed transaction</strong> if their accounts live on different shards, and the honest answer is not &ldquo;use two-phase commit&rdquo; but a comparison of the options against what the business can actually tolerate.</p>
+<p>This design serves 100 million users at 10,000 transfers a second, and follows the <a href="/system-design/introduction/">18-step framework</a>.</p>
+<h2 id="functional-requirements">Functional requirements<a class="heading-anchor" href="#functional-requirements" aria-label="Link to this section">#</a></h2>
+<ol>
+<li><strong>Check balance</strong> for an account.</li>
+<li><strong>Transfer</strong> funds from one wallet to another, atomically.</li>
+<li><strong>Top up</strong> a wallet from an external source (card, bank transfer), and <strong>withdraw</strong> to one.</li>
+<li><strong>Transaction history</strong>, paginated.</li>
+<li><strong>Reconcile</strong> internal balances against the bank account holding the real money.</li>
+<li>Every balance change is <strong>auditable</strong>: who, when, why, and what it netted to.</li>
+</ol>
+<p>Out of scope: card acquiring and the payment network itself (see <a href="/system-design/case-studies/payment-system/">payment system</a>), KYC and onboarding, lending and interest, foreign exchange across currencies (mentioned under Design alternatives), and fraud scoring, which runs alongside rather than inside this system.</p>
+<h2 id="nonfunctional-requirements">Nonfunctional requirements<a class="heading-anchor" href="#nonfunctional-requirements" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Correctness is absolute.</strong> Money is never created or destroyed. The sum of all balances equals the funds held. This is an invariant, not a target, and it is checkable — which is what makes it enforceable.</li>
+<li><strong>Durability:</strong> a committed transaction survives any single-node loss. No committed transaction is ever lost.</li>
+<li><strong>Consistency:</strong> balance changes are <strong>strongly consistent</strong>. A transfer either happened or did not; there is no &ldquo;eventually&rdquo;.</li>
+<li><strong>Idempotency:</strong> a retried transfer request executes once.</li>
+<li><strong>Availability 99.99%.</strong> And when availability and correctness conflict, <strong>correctness wins</strong>: refusing a transfer is acceptable, processing it twice is not.</li>
+<li><strong>Latency:</strong> transfer p99 under <strong>500 ms</strong>; balance read p99 under <strong>50 ms</strong>.</li>
+<li><strong>Auditability:</strong> every state change reconstructible from an immutable log, retained for <strong>7 years</strong>.</li>
+<li><strong>Throughput:</strong> 10,000 transfers/s, with bursts to 50,000 (payday, sale events).</li>
+</ul>
+<h2 id="traffic-and-capacity-estimates">Traffic and capacity estimates<a class="heading-anchor" href="#traffic-and-capacity-estimates" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Assumption</th>
+      <th>Value</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Users</td>
+      <td>100 million</td>
+    </tr>
+    <tr>
+      <td>Daily active users</td>
+      <td>20 million</td>
+    </tr>
+    <tr>
+      <td>Transfers per active user per day</td>
+      <td>2</td>
+    </tr>
+    <tr>
+      <td>Balance checks per active user per day</td>
+      <td>10</td>
+    </tr>
+    <tr>
+      <td>Ledger entry</td>
+      <td>300 bytes</td>
+    </tr>
+    <tr>
+      <td>Retention</td>
+      <td>7 years (regulatory)</td>
+    </tr>
+    <tr>
+      <td>Peak factor</td>
+      <td>5× (payday concentration)</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Transfers.</strong> 20 M × 2 = 40 million a day. Using one day ≈ 10⁵ s: <strong>400/s</strong> average, <strong>2,000/s</strong> at peak. The stated requirement of 10,000/s with 50,000/s bursts is therefore provisioned well above organic demand — deliberately, because payday and promotional events concentrate traffic far beyond a uniform model, and a wallet that rejects transfers on payday has failed.</p>
+<p><strong>Ledger entries.</strong> Double-entry means <strong>two entries per transfer</strong> — a debit and a credit. Plus fee entries where applicable, so call it 2.2 entries per transaction:</p>
+<p>40 M × 2.2 = <strong>88 million entries a day</strong>. At 300 bytes: <strong>26 GB a day</strong>, <strong>9.6 TB a year</strong>, <strong>67 TB over 7 years</strong>. Large but entirely ordinary for a partitioned relational store, and small enough that the retention requirement is not the constraint it is in other designs.</p>
+<p><strong>Balance reads.</strong> 20 M × 10 = 200 million a day = <strong>2,000/s</strong> average, <strong>10,000/s</strong> at peak. A 5:1 read:write ratio — unusually low, which matters: a wallet is <em>not</em> a read-heavy system, so caching is far less of a lever than it is elsewhere, and the write path has to be genuinely good rather than hidden behind a cache.</p>
+<p><strong>Write amplification of the ledger approach.</strong> Storing a mutable balance would mean one row update per transfer: 400 updates/s. The ledger means 880 inserts/s plus two balance-total updates. Roughly <strong>3× the write volume</strong> — the price of auditability, and cheap at this scale.</p>
+<p><strong>Cross-shard share.</strong> With accounts sharded by user id and transfers between arbitrary users, nearly every transfer is cross-shard. With 100 shards, the probability that both parties are on the same shard is 1%. So <strong>99% of transfers are distributed transactions</strong> — which is why that section is the longest one here.</p>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">The numbers that redirect this design</span></p>
+  <div class="callout__body"><p>Only 400 transfers a second organically, and a 5:1 read:write ratio. This is <strong>not</strong> a scale problem and caching is not the lever. It is a correctness problem: 99% of transfers cross a shard boundary, and the only hard requirement is that money is never created or destroyed.</p></div>
+</aside><h2 id="api-design">API design<a class="heading-anchor" href="#api-design" aria-label="Link to this section">#</a></h2>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-http" data-lang="http"><span class="line"><span class="cl"><span class="err">POST /api/v1/transfers
+</span></span></span><span class="line"><span class="cl"><span class="err">Content-Type: application/json
+</span></span></span><span class="line"><span class="cl"><span class="err">Idempotency-Key: 7f21c9e4-5a3b-4c2d-9e18-0b7a6f3d2c11
+</span></span></span><span class="line"><span class="cl"><span class="err">
+</span></span></span><span class="line"><span class="cl"><span class="err">{
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;from&#34;: &#34;acct-8831&#34;,
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;to&#34;: &#34;acct-4192&#34;,
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;amount&#34;: { &#34;value&#34;: 2500, &#34;currency&#34;: &#34;EUR&#34; },
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;reference&#34;: &#34;dinner&#34;,
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;requestedAt&#34;: &#34;2026-11-28T09:14:02Z&#34;
+</span></span></span><span class="line"><span class="cl"><span class="err">}
+</span></span></span><span class="line"><span class="cl"><span class="err">
+</span></span></span><span class="line"><span class="cl"><span class="err">201 Created
+</span></span></span><span class="line"><span class="cl"><span class="err">{
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;transactionId&#34;: &#34;txn-99f2a1&#34;,
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;status&#34;: &#34;COMPLETED&#34;,
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;amount&#34;: { &#34;value&#34;: 2500, &#34;currency&#34;: &#34;EUR&#34; },
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;fromBalanceAfter&#34;: { &#34;value&#34;: 41200, &#34;currency&#34;: &#34;EUR&#34; },
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;completedAt&#34;: &#34;2026-11-28T09:14:02.418Z&#34;
+</span></span></span><span class="line"><span class="cl"><span class="err">}
+</span></span></span></code></pre></div><div class="highlight"><pre tabindex="0" class="chroma"><code class="language-http" data-lang="http"><span class="line"><span class="cl"><span class="err">422 Unprocessable Entity
+</span></span></span><span class="line"><span class="cl"><span class="err">{ &#34;type&#34;: &#34;https://example.com/problems/insufficient-funds&#34;,
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;title&#34;: &#34;Insufficient funds&#34;,
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;available&#34;: { &#34;value&#34;: 1800, &#34;currency&#34;: &#34;EUR&#34; },
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;requested&#34;: { &#34;value&#34;: 2500, &#34;currency&#34;: &#34;EUR&#34; } }
+</span></span></span></code></pre></div><div class="highlight"><pre tabindex="0" class="chroma"><code class="language-http" data-lang="http"><span class="line"><span class="cl"><span class="err">GET /api/v1/accounts/acct-8831/balance
+</span></span></span><span class="line"><span class="cl"><span class="err">
+</span></span></span><span class="line"><span class="cl"><span class="err">200 OK
+</span></span></span><span class="line"><span class="cl"><span class="err">{ &#34;accountId&#34;: &#34;acct-8831&#34;,
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;available&#34;: { &#34;value&#34;: 41200, &#34;currency&#34;: &#34;EUR&#34; },
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;pending&#34;: { &#34;value&#34;: 0, &#34;currency&#34;: &#34;EUR&#34; },
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;asOf&#34;: &#34;2026-11-28T09:14:02.418Z&#34;,
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;sequence&#34;: 88213 }
+</span></span></span></code></pre></div><div class="highlight"><pre tabindex="0" class="chroma"><code class="language-http" data-lang="http"><span class="line"><span class="cl"><span class="err">GET /api/v1/accounts/acct-8831/transactions?limit=50&amp;cursor=eyJzZXEiOjg4MjEzfQ
+</span></span></span><span class="line"><span class="cl"><span class="err">
+</span></span></span><span class="line"><span class="cl"><span class="err">200 OK
+</span></span></span><span class="line"><span class="cl"><span class="err">{ &#34;entries&#34;: [
+</span></span></span><span class="line"><span class="cl"><span class="err">    { &#34;transactionId&#34;: &#34;txn-99f2a1&#34;, &#34;sequence&#34;: 88213,
+</span></span></span><span class="line"><span class="cl"><span class="err">      &#34;direction&#34;: &#34;DEBIT&#34;, &#34;amount&#34;: { &#34;value&#34;: 2500, &#34;currency&#34;: &#34;EUR&#34; },
+</span></span></span><span class="line"><span class="cl"><span class="err">      &#34;balanceAfter&#34;: { &#34;value&#34;: 41200, &#34;currency&#34;: &#34;EUR&#34; },
+</span></span></span><span class="line"><span class="cl"><span class="err">      &#34;counterparty&#34;: &#34;acct-4192&#34;, &#34;reference&#34;: &#34;dinner&#34;,
+</span></span></span><span class="line"><span class="cl"><span class="err">      &#34;bookedAt&#34;: &#34;2026-11-28T09:14:02.418Z&#34; }
+</span></span></span><span class="line"><span class="cl"><span class="err">  ],
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;nextCursor&#34;: &#34;eyJzZXEiOjg4MTYzfQ&#34; }
+</span></span></span></code></pre></div><p>Five API decisions, each load-bearing:</p>
+<ul>
+<li><strong>Amounts are integers in minor units</strong> with an explicit currency. Never floating point: <code>0.1 + 0.2 != 0.3</code> in binary floating point, and a rounding error in money is a defect that compounds. 2500 means €25.00.</li>
+<li><strong><code>Idempotency-Key</code> is mandatory.</strong> Not optional, not best-effort — a transfer request without one is rejected. A client that retries a transfer after a timeout must be able to do so safely, and the only way to guarantee that is to make the key part of the contract.</li>
+<li><strong>A monotonic <code>sequence</code> per account.</strong> It appears on the balance and on every history entry, so a client can detect a stale balance and order entries unambiguously. Timestamps cannot do this: two entries can share a millisecond.</li>
+<li><strong><code>balanceAfter</code> on every entry.</strong> It makes a statement self-verifying — a client or auditor can check that each entry&rsquo;s <code>balanceAfter</code> equals the previous one plus or minus the amount — and it removes the need to replay the whole history to render a statement.</li>
+<li><strong><code>available</code> and <code>pending</code> are separate.</strong> Funds held for an in-flight withdrawal are neither spent nor spendable, and collapsing them into one number is how a user spends money twice.</li>
+</ul>
+<h2 id="data-model-double-entry-not-a-balance-column">Data model: double-entry, not a balance column<a class="heading-anchor" href="#data-model-double-entry-not-a-balance-column" aria-label="Link to this section">#</a></h2>
+<h3 id="why-a-balance-column-is-wrong">Why a balance column is wrong<a class="heading-anchor" href="#why-a-balance-column-is-wrong" aria-label="Link to this section">#</a></h3>
+<p>The obvious model is <code>accounts(id, balance)</code> with <code>UPDATE accounts SET balance = balance - 2500 WHERE id = ...</code>. It is correct in the narrow sense that the arithmetic works, and it is unusable for money.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Problem</th>
+      <th>Consequence</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>No history</td>
+      <td>&ldquo;Why is my balance €412?&rdquo; is unanswerable</td>
+    </tr>
+    <tr>
+      <td>Not auditable</td>
+      <td>A regulator asks for the derivation of a balance; there isn&rsquo;t one</td>
+    </tr>
+    <tr>
+      <td>Not reconstructible</td>
+      <td>A bug that corrupts a balance cannot be fixed, only guessed at</td>
+    </tr>
+    <tr>
+      <td>Not verifiable</td>
+      <td>Nothing proves money was not created; there is no invariant to check</td>
+    </tr>
+    <tr>
+      <td>No correction path</td>
+      <td>Fixing an error means overwriting, which destroys the evidence</td>
+    </tr>
+    <tr>
+      <td>Loses intent</td>
+      <td>The number changed; nothing records why</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The decisive one is <strong>verifiability</strong>. With balance columns there is no internal check that the system has not created money. With a double-entry ledger there is one, it is arithmetic, and it can run continuously.</p>
+<h3 id="the-ledger">The ledger<a class="heading-anchor" href="#the-ledger" aria-label="Link to this section">#</a></h3>
+<p>Every transaction consists of <strong>two or more entries that sum to zero</strong>. Money is always moved <em>from</em> somewhere <em>to</em> somewhere; it is never created or destroyed by a wallet operation.</p>
+<p><strong><code>transaction</code></strong> — the business event:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Column</th>
+      <th>Type</th>
+      <th>Note</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>id</code></td>
+      <td>uuid</td>
+      <td></td>
+    </tr>
+    <tr>
+      <td><code>idempotency_key</code></td>
+      <td>text</td>
+      <td><strong>Unique</strong> — the retry defence</td>
+    </tr>
+    <tr>
+      <td><code>type</code></td>
+      <td>enum</td>
+      <td><code>TRANSFER</code>, <code>TOPUP</code>, <code>WITHDRAWAL</code>, <code>FEE</code>, <code>REVERSAL</code></td>
+    </tr>
+    <tr>
+      <td><code>status</code></td>
+      <td>enum</td>
+      <td><code>PENDING</code>, <code>COMPLETED</code>, <code>FAILED</code>, <code>REVERSED</code></td>
+    </tr>
+    <tr>
+      <td><code>created_at</code>, <code>completed_at</code></td>
+      <td>timestamp</td>
+      <td></td>
+    </tr>
+    <tr>
+      <td><code>metadata</code></td>
+      <td>jsonb</td>
+      <td>Reference, originating request, correlation id</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong><code>entry</code></strong> — the immutable movement. Append-only; <strong>no <code>UPDATE</code>, no <code>DELETE</code>, ever</strong>:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Column</th>
+      <th>Type</th>
+      <th>Note</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>id</code></td>
+      <td>bigint</td>
+      <td></td>
+    </tr>
+    <tr>
+      <td><code>transaction_id</code></td>
+      <td>uuid</td>
+      <td></td>
+    </tr>
+    <tr>
+      <td><code>account_id</code></td>
+      <td>bigint</td>
+      <td></td>
+    </tr>
+    <tr>
+      <td><code>direction</code></td>
+      <td>enum</td>
+      <td><code>DEBIT</code> or <code>CREDIT</code></td>
+    </tr>
+    <tr>
+      <td><code>amount</code></td>
+      <td>bigint</td>
+      <td>Minor units, always positive</td>
+    </tr>
+    <tr>
+      <td><code>currency</code></td>
+      <td>char(3)</td>
+      <td></td>
+    </tr>
+    <tr>
+      <td><code>sequence</code></td>
+      <td>bigint</td>
+      <td>Monotonic <strong>per account</strong></td>
+    </tr>
+    <tr>
+      <td><code>balance_after</code></td>
+      <td>bigint</td>
+      <td>Running total, for self-verification</td>
+    </tr>
+    <tr>
+      <td><code>booked_at</code></td>
+      <td>timestamp</td>
+      <td></td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong><code>account</code></strong> — identity and the maintained total:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Column</th>
+      <th>Type</th>
+      <th>Note</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>id</code></td>
+      <td>bigint</td>
+      <td></td>
+    </tr>
+    <tr>
+      <td><code>user_id</code></td>
+      <td>bigint</td>
+      <td></td>
+    </tr>
+    <tr>
+      <td><code>type</code></td>
+      <td>enum</td>
+      <td><code>USER</code>, <code>SETTLEMENT</code>, <code>FEE_REVENUE</code>, <code>SUSPENSE</code></td>
+    </tr>
+    <tr>
+      <td><code>currency</code></td>
+      <td>char(3)</td>
+      <td>One account per currency</td>
+    </tr>
+    <tr>
+      <td><code>balance</code></td>
+      <td>bigint</td>
+      <td><strong>Derived</strong>, maintained transactionally with the entries</td>
+    </tr>
+    <tr>
+      <td><code>pending_debits</code></td>
+      <td>bigint</td>
+      <td>Held funds</td>
+    </tr>
+    <tr>
+      <td><code>sequence</code></td>
+      <td>bigint</td>
+      <td>Last entry sequence</td>
+    </tr>
+    <tr>
+      <td><code>status</code></td>
+      <td>enum</td>
+      <td><code>ACTIVE</code>, <code>FROZEN</code>, <code>CLOSED</code></td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The <code>balance</code> column still exists — but as a <strong>materialised aggregate maintained in the same transaction as the entries</strong>, never as the source of truth. It can be recomputed from the entries at any time, and that recomputation is exactly the integrity check.</p>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">The invariant that makes this verifiable</span></p>
+  <div class="callout__body"><p><code>SUM(credits) - SUM(debits) = 0</code> across all accounts, always. And for each account, <code>balance = SUM(credits) - SUM(debits)</code> over its entries. Both are plain arithmetic over an append-only table, which means a continuous job can prove the system has not created money. No design without a ledger can offer that.</p></div>
+</aside><h3 id="internal-accounts-are-not-optional">Internal accounts are not optional<a class="heading-anchor" href="#internal-accounts-are-not-optional" aria-label="Link to this section">#</a></h3>
+<p>Money entering or leaving the wallet must still balance, which requires accounts that are not users:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Account</th>
+      <th>Role</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>SETTLEMENT</code></td>
+      <td>Represents funds in the real bank account. A top-up debits settlement and credits the user</td>
+    </tr>
+    <tr>
+      <td><code>FEE_REVENUE</code></td>
+      <td>Where fees are credited</td>
+    </tr>
+    <tr>
+      <td><code>SUSPENSE</code></td>
+      <td>Temporary holding for amounts that are in flight or unexplained, pending reconciliation</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>A €25 top-up is then: debit <code>SETTLEMENT</code> €25, credit <code>user</code> €25 — sum zero, and the settlement balance should match the bank. Without internal accounts, a top-up would create money from nothing and the invariant could not hold.</p>
+<figure class="diagram" aria-label="A transfer with a fee: three entries, summing to zero"><figcaption class="diagram__title">A transfer with a fee: three entries, summing to zero</figcaption>
+  <pre class="mermaid">flowchart LR
+    A[&#34;acct-8831&lt;br/&gt;DEBIT 2 550&#34;] --&gt; T((&#34;txn-99f2a1&#34;))
+    T --&gt; B[&#34;acct-4192&lt;br/&gt;CREDIT 2 500&#34;]
+    T --&gt; F[&#34;FEE_REVENUE&lt;br/&gt;CREDIT 50&#34;]
+    T -.-&gt; CHK[&#34;-2 550 + 2 500 + 50 = 0&#34;]</pre>
+</figure>
+<h2 id="the-core-problem-an-atomic-transfer-across-shards">The core problem: an atomic transfer across shards<a class="heading-anchor" href="#the-core-problem-an-atomic-transfer-across-shards" aria-label="Link to this section">#</a></h2>
+<p>Accounts are sharded by user id, so a transfer from a user on shard 3 to a user on shard 47 must debit one database and credit another, atomically. With 100 shards, 99% of transfers are in this position.</p>
+<p>Four approaches, compared honestly — because the right answer depends on what the business tolerates, not on which is theoretically cleanest.</p>
+<h3 id="a-single-shard-transaction-the-easy-case">A. Single-shard transaction (the easy case)<a class="heading-anchor" href="#a-single-shard-transaction-the-easy-case" aria-label="Link to this section">#</a></h3>
+<p>Both accounts on one shard: one local ACID transaction. Insert the transaction row, insert both entries, update both balances, commit. The conditional balance check is in the update:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-sql" data-lang="sql"><span class="line"><span class="cl"><span class="k">BEGIN</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="k">INSERT</span><span class="w"> </span><span class="k">INTO</span><span class="w"> </span><span class="k">transaction</span><span class="w"> </span><span class="p">(</span><span class="n">id</span><span class="p">,</span><span class="w"> </span><span class="n">idempotency_key</span><span class="p">,</span><span class="w"> </span><span class="k">type</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">,</span><span class="w"> </span><span class="n">created_at</span><span class="p">)</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="k">VALUES</span><span class="w"> </span><span class="p">(:</span><span class="n">txn</span><span class="p">,</span><span class="w"> </span><span class="p">:</span><span class="k">key</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;TRANSFER&#39;</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;COMPLETED&#39;</span><span class="p">,</span><span class="w"> </span><span class="n">now</span><span class="p">());</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c1">-- unique(idempotency_key): a retry fails here and is handled
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="k">UPDATE</span><span class="w"> </span><span class="n">account</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">   </span><span class="k">SET</span><span class="w"> </span><span class="n">balance</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">balance</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">2550</span><span class="p">,</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">       </span><span class="n">sequence</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">sequence</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">8831</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">   </span><span class="k">AND</span><span class="w"> </span><span class="n">status</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">&#39;ACTIVE&#39;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">   </span><span class="k">AND</span><span class="w"> </span><span class="n">balance</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">pending_debits</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">2550</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c1">-- exactly 1 row, or roll back with insufficient funds
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="k">UPDATE</span><span class="w"> </span><span class="n">account</span><span class="w"> </span><span class="k">SET</span><span class="w"> </span><span class="n">balance</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">balance</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">2500</span><span class="p">,</span><span class="w"> </span><span class="n">sequence</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">sequence</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4192</span><span class="w"> </span><span class="k">AND</span><span class="w"> </span><span class="n">status</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">&#39;ACTIVE&#39;</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="k">INSERT</span><span class="w"> </span><span class="k">INTO</span><span class="w"> </span><span class="n">entry</span><span class="w"> </span><span class="p">(</span><span class="n">transaction_id</span><span class="p">,</span><span class="w"> </span><span class="n">account_id</span><span class="p">,</span><span class="w"> </span><span class="n">direction</span><span class="p">,</span><span class="w"> </span><span class="n">amount</span><span class="p">,</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                   </span><span class="n">sequence</span><span class="p">,</span><span class="w"> </span><span class="n">balance_after</span><span class="p">,</span><span class="w"> </span><span class="n">booked_at</span><span class="p">)</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="k">VALUES</span><span class="w"> </span><span class="p">(:</span><span class="n">txn</span><span class="p">,</span><span class="w"> </span><span class="mi">8831</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;DEBIT&#39;</span><span class="p">,</span><span class="w">  </span><span class="mi">2550</span><span class="p">,</span><span class="w"> </span><span class="p">:</span><span class="n">seq_from</span><span class="p">,</span><span class="w"> </span><span class="p">:</span><span class="n">bal_from</span><span class="p">,</span><span class="w"> </span><span class="n">now</span><span class="p">()),</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">       </span><span class="p">(:</span><span class="n">txn</span><span class="p">,</span><span class="w"> </span><span class="mi">4192</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;CREDIT&#39;</span><span class="p">,</span><span class="w"> </span><span class="mi">2500</span><span class="p">,</span><span class="w"> </span><span class="p">:</span><span class="n">seq_to</span><span class="p">,</span><span class="w">   </span><span class="p">:</span><span class="n">bal_to</span><span class="p">,</span><span class="w">   </span><span class="n">now</span><span class="p">()),</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">       </span><span class="p">(:</span><span class="n">txn</span><span class="p">,</span><span class="w"> </span><span class="mi">99</span><span class="p">,</span><span class="w">   </span><span class="s1">&#39;CREDIT&#39;</span><span class="p">,</span><span class="w">   </span><span class="mi">50</span><span class="p">,</span><span class="w"> </span><span class="p">:</span><span class="n">seq_fee</span><span class="p">,</span><span class="w">  </span><span class="p">:</span><span class="n">bal_fee</span><span class="p">,</span><span class="w">  </span><span class="n">now</span><span class="p">());</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="k">COMMIT</span><span class="p">;</span><span class="w">
+</span></span></span></code></pre></div><p>Note the shape: the sufficient-funds check is a <strong>predicate inside the <code>UPDATE</code></strong>, not a prior <code>SELECT</code>. A read-then-write leaves a window in which two concurrent transfers both see enough money. The database evaluates the predicate under its own row lock, so they cannot both succeed. The same technique appears in <a href="/system-design/case-studies/hotel-reservation/">hotel reservation</a>, and for the same reason.</p>
+<p>A <code>CHECK (balance &gt;= 0)</code> constraint on the account table is a cheap backstop: no code path, however buggy, can drive an account negative.</p>
+<h3 id="b-two-phase-commit">B. Two-phase commit<a class="heading-anchor" href="#b-two-phase-commit" aria-label="Link to this section">#</a></h3>
+<p>A coordinator asks both shards to prepare, then commits both.</p>
+<figure class="diagram" aria-label="Two-phase commit across two shards"><figcaption class="diagram__title">Two-phase commit across two shards</figcaption>
+  <pre class="mermaid">sequenceDiagram
+    participant C as Coordinator
+    participant S3 as Shard 3 (debit)
+    participant S47 as Shard 47 (credit)
+    C-&gt;&gt;S3: prepare debit 2 550
+    S3-&gt;&gt;S3: check funds, write prepared record, hold locks
+    S3--&gt;&gt;C: prepared
+    C-&gt;&gt;S47: prepare credit 2 500
+    S47-&gt;&gt;S47: write prepared record, hold locks
+    S47--&gt;&gt;C: prepared
+    C-&gt;&gt;C: log commit decision (durably)
+    C-&gt;&gt;S3: commit
+    C-&gt;&gt;S47: commit
+    Note over S3,S47: locks held from prepare to commit</pre>
+</figure>
+<p>Atomic, and with real costs:</p>
+<ul>
+<li><strong>Locks are held across the network</strong> from prepare to commit, so one slow shard blocks rows on the other. Under contention on a popular account, throughput collapses.</li>
+<li><strong>Coordinator failure after prepare blocks participants indefinitely.</strong> A prepared transaction cannot unilaterally commit or abort; it must wait. This is the classic blocking problem, and it means the coordinator needs its own replicated, durable decision log — so you have built a consensus system either way.</li>
+<li><strong>Availability multiplies downward.</strong> The transaction needs the coordinator <em>and</em> both shards. Three dependencies at 99.99% give 99.97%.</li>
+</ul>
+<p>It is the textbook answer and it is rarely the production answer. Worth describing accurately, then setting aside with reasons.</p>
+<h3 id="c-saga-with-compensation">C. Saga with compensation<a class="heading-anchor" href="#c-saga-with-compensation" aria-label="Link to this section">#</a></h3>
+<p>Debit, then credit; if the credit fails, compensate by crediting the money back.</p>
+<p>The fatal flaw for a wallet: <strong>there is a window in which the money exists nowhere</strong>. It has left the sender and not arrived. A balance query in that window shows money missing, and the global invariant is violated — unless the intermediate state is <em>modelled</em> rather than hidden.</p>
+<p>Modelled properly, it works, and it stops being a saga and becomes option D.</p>
+<h3 id="d-suspense-account-with-a-transactional-outbox-chosen">D. Suspense account with a transactional outbox (chosen)<a class="heading-anchor" href="#d-suspense-account-with-a-transactional-outbox-chosen" aria-label="Link to this section">#</a></h3>
+<p>Keep every step local and atomic, and make the in-flight state an explicit ledger position. Money is never nowhere; it is in the suspense account.</p>
+<figure class="diagram" aria-label="Transfer via suspense account: two local transactions, no distributed lock"><figcaption class="diagram__title">Transfer via suspense account: two local transactions, no distributed lock</figcaption>
+  <pre class="mermaid">sequenceDiagram
+    participant API as Transfer service
+    participant S3 as Shard 3
+    participant OB as Outbox / queue
+    participant S47 as Shard 47
+    API-&gt;&gt;S3: local txn: debit sender, credit SUSPENSE,&lt;br/&gt;write outbox row
+    S3--&gt;&gt;API: committed
+    API--&gt;&gt;API: respond PENDING (or wait briefly)
+    OB-&gt;&gt;OB: relay publishes outbox row
+    OB-&gt;&gt;S47: local txn: debit SUSPENSE, credit receiver,&lt;br/&gt;record transaction id
+    S47--&gt;&gt;OB: committed
+    OB-&gt;&gt;S3: mark transaction COMPLETED
+    Note over S3,S47: at every instant the entries sum to zero;&lt;br/&gt;mid-flight the money sits in SUSPENSE</pre>
+</figure>
+<p><strong>Leg 1</strong>, one local transaction on shard 3: debit the sender, credit the suspense account, and insert an <strong>outbox</strong> row describing the second leg. One commit, so the debit and the intent to credit cannot diverge — which is the whole point of the outbox pattern, and the reason a &ldquo;write to the database, then publish to the queue&rdquo; design is broken.</p>
+<p><strong>Leg 2</strong>, one local transaction on shard 47: debit suspense, credit the receiver, and record the transaction id so a replay is detected. A relay reads the outbox and drives this, retrying until it succeeds.</p>
+<p>Properties:</p>
+<ul>
+<li><strong>No distributed locks, no coordinator, no blocking.</strong> Each leg is a local ACID transaction.</li>
+<li><strong>The invariant holds continuously.</strong> Mid-flight, the entries still sum to zero; the money is in suspense, and the suspense balance is a monitored number that should hover near zero.</li>
+<li><strong>At-least-once delivery is safe</strong> because leg 2 is idempotent on the transaction id.</li>
+<li><strong>The cost is the window.</strong> For a few hundred milliseconds the receiver cannot see the funds. The API models this honestly as <code>PENDING</code>, or waits briefly for leg 2 before responding — which is usually possible, since leg 2 is one local transaction away.</li>
+<li><strong>Failure is bounded and visible.</strong> If leg 2 cannot be completed — the receiving account is frozen or closed — the relay reverses leg 1 with a compensating transaction, and the money returns to the sender. Nothing is lost; something is <em>reversed</em>, which is a legitimate ledger operation with its own entries.</li>
+</ul>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      <th>Single-shard</th>
+      <th>2PC</th>
+      <th>Saga</th>
+      <th>Suspense + outbox</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Atomic</td>
+      <td>yes</td>
+      <td>yes</td>
+      <td>no</td>
+      <td>per leg, invariant global</td>
+    </tr>
+    <tr>
+      <td>Distributed locks</td>
+      <td>none</td>
+      <td>yes</td>
+      <td>none</td>
+      <td>none</td>
+    </tr>
+    <tr>
+      <td>Blocks on coordinator failure</td>
+      <td>n/a</td>
+      <td><strong>yes</strong></td>
+      <td>no</td>
+      <td>no</td>
+    </tr>
+    <tr>
+      <td>Money ever &ldquo;nowhere&rdquo;</td>
+      <td>no</td>
+      <td>no</td>
+      <td><strong>yes</strong></td>
+      <td>no</td>
+    </tr>
+    <tr>
+      <td>Receiver sees funds immediately</td>
+      <td>yes</td>
+      <td>yes</td>
+      <td>no</td>
+      <td>after leg 2 (~ms)</td>
+    </tr>
+    <tr>
+      <td>Operational complexity</td>
+      <td>low</td>
+      <td>high</td>
+      <td>medium</td>
+      <td>medium</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--warning" role="note">
+  <p class="callout__title"><span class="callout__label">Warning</span><span class="callout__heading">Never write to the database and then publish to a queue</span></p>
+  <div class="callout__body"><p>Two separate operations with no shared transaction will diverge: the debit commits and the publish fails, so money leaves the sender and never arrives. The outbox row must be inserted <strong>in the same local transaction</strong> as the debit, and a separate relay publishes it. This single detail is the difference between a wallet that balances and one that does not.</p></div>
+</aside><h2 id="deep-dive-idempotency-that-actually-holds">Deep dive: idempotency that actually holds<a class="heading-anchor" href="#deep-dive-idempotency-that-actually-holds" aria-label="Link to this section">#</a></h2>
+<p>A client whose transfer request times out does not know whether it succeeded. It must retry, and the retry must not move money twice.</p>
+<p>The mechanism is a <strong>unique constraint on <code>idempotency_key</code></strong>, and the handling is more subtle than &ldquo;catch the duplicate&rdquo;:</p>
+<figure class="diagram" aria-label="Idempotent transfer: four outcomes from one key"><figcaption class="diagram__title">Idempotent transfer: four outcomes from one key</figcaption>
+  <pre class="mermaid">flowchart TB
+    R[&#34;POST /transfers with key K&#34;] --&gt; L{&#34;Row for K exists?&#34;}
+    L --&gt;|no| INS[&#34;Insert transaction K as PENDING&lt;br/&gt;in the same txn as leg 1&#34;]
+    INS --&gt; DO[&#34;Execute leg 1, commit&#34;]
+    DO --&gt; OK[&#34;Return 201 COMPLETED/PENDING&#34;]
+    L --&gt;|&#34;yes, COMPLETED&#34;| RET[&#34;Return the stored response, 200&#34;]
+    L --&gt;|&#34;yes, PENDING&#34;| WAIT[&#34;Return 409 in progress&lt;br/&gt;client retries later&#34;]
+    L --&gt;|&#34;yes, FAILED&#34;| FAIL[&#34;Return the stored failure&#34;]
+    L --&gt;|&#34;yes, different request body&#34;| MIS[&#34;Return 422 key reuse mismatch&#34;]</pre>
+</figure>
+<p>Four rules that are easy to get wrong:</p>
+<ol>
+<li><strong>Store the response, not just the key.</strong> A retry must return the <em>original</em> outcome — the same transaction id and the same balance — otherwise the client cannot tell a retry from a new transfer.</li>
+<li><strong>Fingerprint the request.</strong> If the same key arrives with a different amount or recipient, that is a client bug or an attack. Reject it with a distinct error rather than returning the old result or executing the new request.</li>
+<li><strong>Handle the in-flight case explicitly.</strong> A retry arriving while the first attempt is still running must not start a second one. Returning a &ldquo;in progress, retry&rdquo; response is correct; blocking and waiting is acceptable; starting over is not.</li>
+<li><strong>Scope and expire keys per client.</strong> A key is unique within an API client, and retained long enough to cover any realistic retry window — 24 hours at minimum, often longer for keys tied to a user action.</li>
+</ol>
+<p>The subtle part: the idempotency record must be inserted <strong>in the same transaction as leg 1</strong>. Writing it first in its own transaction creates a window where the key exists but the transfer did not happen, and a retry in that window gets &ldquo;already done&rdquo; for a transfer that never occurred — a silently lost payment.</p>
+<h2 id="deep-dive-event-sourcing-and-cqrs">Deep dive: event sourcing and CQRS<a class="heading-anchor" href="#deep-dive-event-sourcing-and-cqrs" aria-label="Link to this section">#</a></h2>
+<p>The ledger already is an append-only event log, so event sourcing is less an added pattern here than a recognition of what the design is.</p>
+<p><strong>Event sourcing.</strong> Store the sequence of events — <code>TransferRequested</code>, <code>FundsDebited</code>, <code>FundsCredited</code>, <code>TransferCompleted</code>, <code>TransferReversed</code> — as the system of record. Current state is a fold over them. For a wallet this is natural: the ledger entry <em>is</em> the event, and a balance <em>is</em> the fold.</p>
+<p><strong>CQRS.</strong> The write model and the read models have genuinely different shapes:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Model</th>
+      <th>Shape</th>
+      <th>Serves</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Write model</td>
+      <td>Append-only entries plus a maintained balance, strongly consistent</td>
+      <td>Transfers</td>
+    </tr>
+    <tr>
+      <td>Balance read model</td>
+      <td>One row per account, from the same transaction</td>
+      <td>Balance checks</td>
+    </tr>
+    <tr>
+      <td>Statement read model</td>
+      <td>Entries by account by date, denormalised</td>
+      <td>History and statements</td>
+    </tr>
+    <tr>
+      <td>Analytics read model</td>
+      <td>Columnar, aggregated</td>
+      <td>Reporting, reconciliation, regulatory returns</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<figure class="diagram" aria-label="Event-sourced ledger with CQRS read models"><figcaption class="diagram__title">Event-sourced ledger with CQRS read models</figcaption>
+  <pre class="mermaid">flowchart LR
+    CMD[&#34;Transfer command&#34;] --&gt; W[&#34;Write model&lt;br/&gt;validate, append entries&#34;]
+    W --&gt; L[(&#34;Event log / entries&lt;br/&gt;immutable, 7-year retention&#34;)]
+    L --&gt; B[(&#34;Balance projection&lt;br/&gt;same transaction, strong&#34;)]
+    L -.-&gt;|async| S[(&#34;Statement projection&#34;)]
+    L -.-&gt;|async| A[(&#34;Analytics / OLAP&#34;)]
+    L -.-&gt;|async| R[(&#34;Reconciliation view&#34;)]
+    B --&gt; Q1[&#34;Balance API&lt;br/&gt;strongly consistent&#34;]
+    S --&gt; Q2[&#34;History API&lt;br/&gt;may lag seconds&#34;]</pre>
+</figure>
+<p>The consistency split is the important detail, and it must be deliberate:</p>
+<ul>
+<li><strong>The balance projection is updated in the same transaction as the entries.</strong> It cannot lag, because a stale balance allows an overdraft. This is the one projection that is not eventually consistent, and treating it as &ldquo;just another projection&rdquo; is a correctness bug.</li>
+<li><strong>Statement and analytics projections may lag seconds.</strong> A user who sees a transfer in their balance but not yet in their history is mildly confused; a user who spends money they do not have is a loss.</li>
+</ul>
+<p>What event sourcing buys that is hard to get otherwise:</p>
+<ul>
+<li><strong>Time travel.</strong> The balance at any past instant is a fold up to that point — exactly what a dispute or an audit asks for.</li>
+<li><strong>Correction without destruction.</strong> An error is fixed by appending a <strong>reversal</strong> and a corrected transaction, so the history shows what happened and what was done about it. Overwriting would destroy the evidence, and in a regulated system the evidence is the point.</li>
+<li><strong>Rebuildable projections.</strong> A bug in the statement view is fixed by replaying the log into a new projection. The source of truth is never in doubt.</li>
+</ul>
+<p>The costs are real: the log only grows (67 TB over 7 years here, which is affordable), projections need rebuild tooling that is tested rather than theoretical, and event schemas must evolve without breaking a replay of seven-year-old events — which means versioned events and upcasting, decided before the first release rather than after.</p>
+<h2 id="deep-dive-reconciliation">Deep dive: reconciliation<a class="heading-anchor" href="#deep-dive-reconciliation" aria-label="Link to this section">#</a></h2>
+<p>Internal correctness is not enough. The wallet&rsquo;s <code>SETTLEMENT</code> balance claims a certain amount of real money sits in a bank account. <strong>Reconciliation is the job that proves it</strong>, and it is where real discrepancies are found.</p>
+<p>Three checks, at three scopes:</p>
+<p><strong>1. Internal integrity (continuous).</strong> Does the ledger balance with itself?</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-sql" data-lang="sql"><span class="line"><span class="cl"><span class="c1">-- must be exactly zero, always
+</span></span></span><span class="line"><span class="cl"><span class="k">SELECT</span><span class="w"> </span><span class="k">SUM</span><span class="p">(</span><span class="k">CASE</span><span class="w"> </span><span class="n">direction</span><span class="w"> </span><span class="k">WHEN</span><span class="w"> </span><span class="s1">&#39;CREDIT&#39;</span><span class="w"> </span><span class="k">THEN</span><span class="w"> </span><span class="n">amount</span><span class="w"> </span><span class="k">ELSE</span><span class="w"> </span><span class="o">-</span><span class="n">amount</span><span class="w"> </span><span class="k">END</span><span class="p">)</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="k">FROM</span><span class="w"> </span><span class="n">entry</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c1">-- every account&#39;s maintained balance must equal its entries
+</span></span></span><span class="line"><span class="cl"><span class="k">SELECT</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">id</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="k">FROM</span><span class="w"> </span><span class="n">account</span><span class="w"> </span><span class="n">a</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="k">JOIN</span><span class="w"> </span><span class="p">(</span><span class="k">SELECT</span><span class="w"> </span><span class="n">account_id</span><span class="p">,</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">               </span><span class="k">SUM</span><span class="p">(</span><span class="k">CASE</span><span class="w"> </span><span class="n">direction</span><span class="w"> </span><span class="k">WHEN</span><span class="w"> </span><span class="s1">&#39;CREDIT&#39;</span><span class="w"> </span><span class="k">THEN</span><span class="w"> </span><span class="n">amount</span><span class="w"> </span><span class="k">ELSE</span><span class="w"> </span><span class="o">-</span><span class="n">amount</span><span class="w"> </span><span class="k">END</span><span class="p">)</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="n">computed</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">          </span><span class="k">FROM</span><span class="w"> </span><span class="n">entry</span><span class="w"> </span><span class="k">GROUP</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="n">account_id</span><span class="p">)</span><span class="w"> </span><span class="n">e</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="n">e</span><span class="p">.</span><span class="n">account_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">id</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">balance</span><span class="w"> </span><span class="o">&lt;&gt;</span><span class="w"> </span><span class="n">e</span><span class="p">.</span><span class="n">computed</span><span class="p">;</span><span class="w">
+</span></span></span></code></pre></div><p>Both are cheap incrementally (over the day&rsquo;s entries, with a running total carried forward) and both should alert on any non-zero result. A non-zero first query means the system has created or destroyed money, which is a stop-everything incident.</p>
+<p><strong>2. External reconciliation (daily).</strong> Compare the <code>SETTLEMENT</code> account&rsquo;s movements against the bank statement, line by line. Four outcomes, each with a defined action:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Outcome</th>
+      <th>Meaning</th>
+      <th>Action</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Matched</td>
+      <td>Ledger and bank agree</td>
+      <td>Nothing</td>
+    </tr>
+    <tr>
+      <td>In ledger, not in bank</td>
+      <td>We think money arrived; the bank disagrees</td>
+      <td>Investigate; usually timing, sometimes a failed top-up credited too early</td>
+    </tr>
+    <tr>
+      <td>In bank, not in ledger</td>
+      <td>Money arrived unexpectedly</td>
+      <td>Credit <code>SUSPENSE</code> and investigate. <strong>Never</strong> credit a user account on a guess</td>
+    </tr>
+    <tr>
+      <td>Amount mismatch</td>
+      <td>Fees, FX, or an error</td>
+      <td>Book the difference to <code>SUSPENSE</code> and investigate</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>3. Suspense monitoring (continuous).</strong> The suspense account should be near zero and self-clearing. A balance that grows, or an entry that ages past minutes, means transfers are stuck mid-flight. <strong>This is the single most informative metric in the system</strong> — it catches stuck legs, relay failures and reversal bugs in one number, and it needs no interpretation.</p>
+<p>Reconciliation is not a back-office afterthought; it is the system&rsquo;s only external check on its own correctness, and designing for it means every internal account movement must be traceable to an external event or an explicit internal decision.</p>
+<h2 id="high-level-architecture">High-level architecture<a class="heading-anchor" href="#high-level-architecture" aria-label="Link to this section">#</a></h2>
+<p class="interactive-diagram">
+  <a class="button" href="/system-design/diagrams/digital-wallet.html">Open the interactive diagram: Digital wallet architecture</a>
+  <span class="interactive-diagram__note">Standalone page with zoom, light/dark themes and SVG/PNG export, generated with Archify.</span>
+</p>
+
+<figure class="diagram" aria-label="Digital wallet architecture"><figcaption class="diagram__title">Digital wallet architecture</figcaption>
+  <pre class="mermaid">flowchart LR
+    C((Clients)) --&gt; GW[API gateway&lt;br/&gt;auth, rate limit]
+    GW --&gt; TS[Transfer service]
+    GW --&gt; QS[Query service]
+    TS --&gt; IDEM[(Idempotency store&lt;br/&gt;same shard as sender)]
+    TS --&gt; SH1[(Shard 1..N&lt;br/&gt;entries, accounts, outbox)]
+    SH1 --&gt; REL[Outbox relay]
+    REL --&gt; K[(Kafka)]
+    K --&gt; TS
+    K --&gt; PROJ[Projection builders]
+    PROJ --&gt; ST[(Statement store)]
+    PROJ --&gt; OLAP[(Analytics)]
+    QS --&gt; SH1
+    QS --&gt; ST
+    TS --&gt; EXT[External rails&lt;br/&gt;card, bank]
+    REC[Reconciliation engine] --&gt; SH1
+    REC --&gt; BANK[(Bank statements)]
+    INT[Integrity checker] --&gt; SH1</pre>
+</figure>
+<h2 id="component-responsibilities">Component responsibilities<a class="heading-anchor" href="#component-responsibilities" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>API gateway</strong> — authentication, per-account rate limiting, request validation. Rejects a transfer without an idempotency key.</li>
+<li><strong>Transfer service</strong> — the only writer of entries. Owns the idempotency check, leg 1, and the consumption of outbox events to perform leg 2 and reversals. Deliberately one service so there is exactly one code path that can move money.</li>
+<li><strong>Shards</strong> — each a replicated relational database holding accounts, entries, the outbox, and idempotency records for its users. Synchronous replication, because losing a committed transaction is not an option.</li>
+<li><strong>Outbox relay</strong> — reads committed outbox rows and publishes them, at least once, with ordering per transaction. The only component allowed to be &ldquo;eventually&rdquo;.</li>
+<li><strong>Query service</strong> — strongly consistent balance reads from the shard; history from the statement projection.</li>
+<li><strong>Projection builders</strong> — consume the event stream and maintain statement and analytics views. Rebuildable from the log.</li>
+<li><strong>Reconciliation engine</strong> — the three checks above, on their own schedules.</li>
+<li><strong>Integrity checker</strong> — the continuous sum-to-zero and balance-equals-entries verification. Separate from reconciliation because it must run far more often and alert far more loudly.</li>
+</ul>
+<h2 id="scaling">Scaling<a class="heading-anchor" href="#scaling" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Shard by user id</strong>, which keeps an account&rsquo;s entries, balance, idempotency records and outbox rows co-located, so leg 1 is always a single-shard transaction. Shard by <em>account</em> id if a user can hold many currencies, keeping all of one user&rsquo;s accounts on one shard so an internal FX transfer stays local.</li>
+<li><strong>Never shard by transaction id or date.</strong> It would scatter an account&rsquo;s entries across shards and make both the balance and the history multi-shard reads.</li>
+<li><strong>Hot accounts.</strong> A merchant receiving 10,000 credits a second is a single-row contention problem. Options: shard the merchant&rsquo;s account into N sub-accounts credited round-robin and summed for display; or batch credits into one entry per short window. The first preserves per-transaction detail and is usually right.</li>
+<li><strong>Read scaling</strong> matters less than usual at 5:1, and the balance read must be strongly consistent, so replicas serve history and analytics rather than balances. A cached balance is a straightforward route to an overdraft and should be refused as a design.</li>
+<li><strong>Burst absorption.</strong> A 50,000/s payday burst is 5× the provisioned rate. Queue transfer requests, respond <code>PENDING</code>, and process at a sustainable rate — a wallet may delay a transfer but must not drop one. Admission control with a visible queue is better than timeouts.</li>
+<li><strong>Entry table growth.</strong> 88 million rows a day. Partition by month, keep recent partitions on fast storage, archive older ones to a columnar store with the originals retained immutably for the 7-year requirement.</li>
+</ul>
+<h2 id="failure-handling">Failure handling<a class="heading-anchor" href="#failure-handling" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Failure</th>
+      <th>Behaviour</th>
+      <th>Recovery</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Leg 1 fails</td>
+      <td>Nothing happened; no entries, no outbox row</td>
+      <td>Client retries with the same key</td>
+    </tr>
+    <tr>
+      <td>Leg 1 commits, service crashes</td>
+      <td>Money in <code>SUSPENSE</code>, outbox row committed</td>
+      <td>Relay picks it up and completes leg 2. <strong>This is why the outbox is in the same transaction</strong></td>
+    </tr>
+    <tr>
+      <td>Leg 2 fails transiently</td>
+      <td>Money in <code>SUSPENSE</code></td>
+      <td>Relay retries with backoff; leg 2 is idempotent on transaction id</td>
+    </tr>
+    <tr>
+      <td>Leg 2 fails permanently (receiver frozen/closed)</td>
+      <td>Money in <code>SUSPENSE</code></td>
+      <td>Compensating reversal: debit <code>SUSPENSE</code>, credit sender, as a <code>REVERSAL</code> transaction with its own entries</td>
+    </tr>
+    <tr>
+      <td>Outbox row published twice</td>
+      <td>Leg 2 attempted twice</td>
+      <td>Rejected by the transaction-id uniqueness check on the receiving shard</td>
+    </tr>
+    <tr>
+      <td>Receiving shard down</td>
+      <td>Leg 2 cannot proceed</td>
+      <td>Money waits in <code>SUSPENSE</code>; suspense age alerts. Sender sees <code>PENDING</code>, not a failure</td>
+    </tr>
+    <tr>
+      <td>Sending shard down</td>
+      <td>No transfers from those users</td>
+      <td>Fail closed with <code>503</code>. Correctness over availability</td>
+    </tr>
+    <tr>
+      <td>Shard primary lost</td>
+      <td>Brief write outage</td>
+      <td>Failover to a synchronously replicated standby — asynchronous replication would risk losing a committed transaction and is not acceptable here</td>
+    </tr>
+    <tr>
+      <td>Relay stops</td>
+      <td>Transfers stall mid-flight</td>
+      <td>Suspense balance and suspense age both climb. <strong>Alert on both</strong>; the relay is a single point of stall and needs active monitoring</td>
+    </tr>
+    <tr>
+      <td>Duplicate request after timeout</td>
+      <td>Idempotency key collides</td>
+      <td>Original response returned</td>
+    </tr>
+    <tr>
+      <td>Integrity check non-zero</td>
+      <td>Money created or destroyed</td>
+      <td><strong>Halt transfers</strong>, page, investigate. There is no safe way to continue processing a ledger known to be unbalanced</td>
+    </tr>
+    <tr>
+      <td>Bank reports an unmatched credit</td>
+      <td>Unexplained incoming money</td>
+      <td>Book to <code>SUSPENSE</code>, investigate, never auto-credit a user</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--warning" role="note">
+  <p class="callout__title"><span class="callout__label">Warning</span><span class="callout__heading">The two numbers that must be watched</span></p>
+  <div class="callout__body"><p><strong>The suspense balance</strong> and <strong>the age of the oldest suspense entry</strong>. Together they detect every stalled transfer, relay failure and missing reversal in the system, and they require no interpretation: suspense should be near zero and entries should clear in milliseconds. If either climbs, money is stuck.</p></div>
+</aside><h2 id="security">Security<a class="heading-anchor" href="#security" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Authorise every transfer against the authenticated principal.</strong> The <code>from</code> account must belong to the caller. This sounds obvious and is the most consequential check in the system.</li>
+<li><strong>Strong authentication, and step-up for value.</strong> Transfers above a threshold, or to a new recipient, require re-authentication. Account takeover is the dominant real-world attack, not a flaw in the ledger.</li>
+<li><strong>Rate-limit per account and per device</strong>, on amount as well as count. Rapid small transfers to many recipients is the signature of a compromised account being drained.</li>
+<li><strong>Immutable audit trail.</strong> Entries are append-only at the schema level: revoke <code>UPDATE</code> and <code>DELETE</code> on the entry table for the application role. A correction is an appended reversal. Enforce this with permissions, not convention.</li>
+<li><strong>Separation of duties for administrative movements.</strong> Any manual adjustment — a goodwill credit, a reconciliation correction — requires two authorised operators and produces ledger entries like any other transaction. Administrative access that can silently alter a balance defeats the entire design.</li>
+<li><strong>Freeze, not delete.</strong> A frozen account rejects debits and credits while remaining fully readable. Deleting an account with a non-zero balance destroys money.</li>
+<li><strong>Encrypt at rest and in transit</strong>, with field-level encryption for anything identifying. The ledger itself needs account ids, not personal data.</li>
+<li><strong>Regulatory obligations shape the design</strong>: 7-year retention, transaction monitoring for anti-money-laundering, sanctions screening before a transfer completes (which is a synchronous dependency on the transfer path and must be budgeted in the latency target), and strong customer authentication where it applies.</li>
+<li><strong>Fraud scoring runs alongside, not inside.</strong> A scoring model that can block a transfer sits in front of it; one that merely flags consumes the event stream. Either way it must not be able to alter entries.</li>
+</ul>
+<h2 id="observability">Observability<a class="heading-anchor" href="#observability" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Transfer rate, success rate, and failure rate split by cause (insufficient funds, frozen account, validation, internal).</li>
+<li><strong>Suspense balance</strong> and <strong>oldest suspense entry age</strong> — the primary health signals.</li>
+<li>Outbox depth and relay lag. A growing outbox is a stalled relay.</li>
+<li>Reversal rate, by cause. A rising rate means leg 2 is failing systematically.</li>
+<li><strong>Integrity check result</strong>, as a gauge that must read exactly zero, evaluated continuously. Alert on any non-zero value, at the highest severity the system has.</li>
+<li>Balance recomputation mismatches per day — also must be zero.</li>
+<li>Reconciliation break count, value, and age. Breaks that age past a day are a reporting problem as well as an engineering one.</li>
+<li>Idempotency hit rate. A step change indicates a client retrying more, which is a signal about something upstream.</li>
+<li>Transfer latency p50/p99/p999, split by same-shard and cross-shard, since they are structurally different paths.</li>
+<li>Per-shard write rate and lock-wait time, to catch hot accounts before they cause timeouts.</li>
+</ul>
+<h2 id="bottlenecks">Bottlenecks<a class="heading-anchor" href="#bottlenecks" aria-label="Link to this section">#</a></h2>
+<p>The binding constraint is <strong>row contention on individual hot accounts</strong> — a merchant, a payroll source, or the settlement account itself. Everything else in this design has four orders of magnitude of headroom at 400 transfers a second; a single row taking 10,000 writes a second does not. The settlement account is the most easily overlooked: <em>every</em> top-up and withdrawal touches it, so it is the busiest row in the system by construction, and it needs the sub-account split from the start rather than as a later fix.</p>
+<p>The second bottleneck is the <strong>outbox relay</strong>, which is a throughput chokepoint and a single point of stall. Partition it by shard so one slow shard does not block others, and run it with enough redundancy that it does not stop.</p>
+<h2 id="design-alternatives">Design alternatives<a class="heading-anchor" href="#design-alternatives" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>A mutable balance with an audit log alongside.</strong> Faster and simpler, and the two can disagree, with no way to tell which is right. The entire value of the ledger is that there is nothing to disagree with.</li>
+<li><strong>Two-phase commit across shards.</strong> Genuinely atomic and gives the receiver instant visibility; costs distributed locks, coordinator blocking, and multiplied availability. Reasonable with few shards and low contention.</li>
+<li><strong>A distributed SQL database</strong> (Spanner, CockroachDB, TiDB) that provides cross-shard ACID transactions natively. This is a strong answer: it makes the cross-shard transfer a single transaction and removes the suspense machinery entirely, at the cost of a specific infrastructure dependency and higher commit latency from consensus. If the platform allows it, say so — the simplification is substantial and real.</li>
+<li><strong>Single-node ledger.</strong> 400 transfers a second and 67 TB over 7 years genuinely fits one well-provisioned primary with replicas. All of the cross-shard complexity disappears. Worth proposing explicitly: sharding here is driven by the stated 100-million-user scale and burst requirement, not by the organic load, and if that requirement is soft, a single ledger is both simpler and more correct by construction.</li>
+<li><strong>Multi-currency with FX.</strong> Each currency gets its own account and its own settlement account; a conversion is a transaction with four entries (debit EUR user, credit EUR settlement, debit USD settlement, credit USD user) plus a rate record. The ledger model extends cleanly; the hard part is rate sourcing and spread accounting, not the ledger.</li>
+<li><strong>Blockchain as the ledger.</strong> Append-only and auditable by design, with throughput and latency orders of magnitude worse than needed and no benefit for a single-operator wallet, where trust in the operator is already assumed. The append-only property is available from a plain table with <code>UPDATE</code> revoked.</li>
+</ul>
+<h2 id="trade-offs">Trade-offs<a class="heading-anchor" href="#trade-offs" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>A double-entry ledger costs roughly 3× the writes and makes correctness verifiable.</strong> The sum-to-zero invariant is a continuous proof that money has not been created, and no balance-column design can offer it.</li>
+<li><strong>Suspense plus outbox avoids distributed locks and introduces a sub-second window</strong> where the receiver cannot see the funds. The alternative, 2PC, removes the window and adds coordinator blocking and locks held across the network.</li>
+<li><strong>Keeping a maintained balance column</strong> makes balance reads a point lookup and introduces a value that could drift. Updating it in the same transaction as the entries, and verifying it continuously against them, is what makes that safe.</li>
+<li><strong>Event sourcing gives time travel, non-destructive correction and rebuildable projections</strong>, and costs an ever-growing log plus event-schema evolution over a seven-year horizon.</li>
+<li><strong>Correctness over availability</strong> means transfers are refused during a shard outage rather than processed optimistically. This is the right call for money and it directly lowers achievable availability.</li>
+<li><strong>Sharding by user keeps leg 1 local and makes 99% of transfers cross-shard.</strong> A single-node ledger would be simpler and correct by construction at this volume; sharding buys headroom for a scale the organic traffic does not yet require.</li>
+<li><strong>Mandatory idempotency keys</strong> push work onto clients and are the only way to make a retried transfer safe. Making them optional would be a correctness regression disguised as convenience.</li>
+</ul>
+<h2 id="interview-follow-up-questions">Interview follow-up questions<a class="heading-anchor" href="#interview-follow-up-questions" aria-label="Link to this section">#</a></h2>
+<p><strong>&ldquo;Why not just store the balance?&rdquo;</strong> Because a balance alone cannot be audited, explained, reconstructed after a bug, or <em>verified</em>. The decisive property is verifiability: with a double-entry ledger, <code>SUM(credits) - SUM(debits) = 0</code> is a continuous arithmetic proof that the system has not created money. With a balance column there is no such check.</p>
+<p><strong>&ldquo;How do you transfer atomically between two shards?&rdquo;</strong> Two local transactions with an explicit intermediate position. Leg 1 debits the sender, credits a suspense account, and inserts an outbox row — all in one local transaction. A relay drives leg 2, which debits suspense and credits the receiver, idempotently on the transaction id. The entries sum to zero at every instant, so the invariant never breaks; the money is in suspense mid-flight.</p>
+<p><strong>&ldquo;Why not two-phase commit?&rdquo;</strong> It is atomic and it holds locks across the network from prepare to commit, blocks participants indefinitely if the coordinator fails after prepare, and multiplies the availability of three dependencies. If a distributed SQL database with native cross-shard transactions is available, that is the better version of the same idea.</p>
+<p><strong>&ldquo;What if leg 2 can never succeed — the receiving account is closed?&rdquo;</strong> Append a reversal: debit suspense, credit the sender, as a <code>REVERSAL</code> transaction with its own entries and its own reason. Nothing is lost and nothing is overwritten; the history shows the attempted transfer and its reversal, which is what a dispute or an audit needs.</p>
+<p><strong>&ldquo;A user retries a transfer after a timeout. Walk through it.&rdquo;</strong> The retry carries the same idempotency key. The unique constraint rejects the second insert, and the handler loads the existing transaction: if <code>COMPLETED</code>, return the stored original response; if <code>PENDING</code>, return &ldquo;in progress&rdquo;; if the request fingerprint differs, reject as key reuse. Crucially, the idempotency record was inserted in the same transaction as leg 1, so there is no window where the key exists but the transfer did not happen.</p>
+<p><strong>&ldquo;Where exactly is the insufficient-funds race, and how do you close it?&rdquo;</strong> Between reading the balance and writing the debit. Close it by putting the check inside the <code>UPDATE</code> — <code>WHERE balance - pending_debits &gt;= :amount</code> — and treating zero affected rows as failure. The database evaluates the predicate under its own row lock, so two concurrent transfers cannot both pass. Add <code>CHECK (balance &gt;= 0)</code> as a backstop.</p>
+<p><strong>&ldquo;How do you know the system has not lost money?&rdquo;</strong> Three checks. Continuously, the ledger must sum to zero and each account&rsquo;s maintained balance must equal the sum of its entries. Daily, the settlement account&rsquo;s movements must match the bank statement line by line. Continuously, the suspense balance must sit near zero with no ageing entries. Any failure in the first check halts transfers.</p>
+<p><strong>&ldquo;What is the busiest row in your database?&rdquo;</strong> The settlement account, because every top-up and withdrawal touches it. It needs splitting into sub-accounts from day one, which is easy to overlook because it is not a user-facing account and does not appear in the obvious hot-account analysis.</p>
+<p><strong>&ldquo;Could you build this on one database?&rdquo;</strong> At 400 transfers a second and 67 TB over seven years, yes — and it would be simpler and correct by construction, with every transfer a single local ACID transaction. The sharding here exists for the stated 100-million-user and 50,000/s burst requirements. If those are softer than stated, a single replicated ledger is the better answer, and saying so is more useful than defending complexity.</p>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>What is the system of record in a wallet, and what is derived?</strong> The append-only ledger of immutable double-entry entries is the record; the balance is derived and maintained as an aggregate in the same transaction. The balance column exists for fast reads and is never the source of truth — it is recomputable from the entries, and that recomputation is the integrity check.</p>
+<p><strong>Why must every transaction have entries summing to zero?</strong> Because it makes &ldquo;money was neither created nor destroyed&rdquo; an arithmetic property of the data rather than a hope about the code. It also forces internal accounts — settlement, fees, suspense — to be modelled explicitly, so money entering or leaving the system is accounted for rather than appearing from nowhere.</p>
+<p><strong>Why is the suspense account the key to a cross-shard transfer?</strong> Because it gives the in-flight money a real ledger position. A plain saga has a window where the funds have left the sender and not reached the receiver, violating the invariant; crediting suspense in the same local transaction as the debit means the entries still sum to zero at every instant.</p>
+<p><strong>Why must the outbox row be written in the same transaction as the debit?</strong> Because a database write followed by a separate queue publish will eventually diverge — the debit commits and the publish fails, so money leaves the sender and never arrives. One transaction makes the debit and the intent to credit inseparable; a relay then publishes from the committed row.</p>
+<p><strong>Which projection must not be eventually consistent, and why?</strong> The balance. A stale balance permits an overdraft, so it is updated in the same transaction as the entries. Statement and analytics projections may lag by seconds, because a user briefly missing a row in their history is a cosmetic problem rather than a financial one.</p>
+<p><strong>What two metrics would you alert on first?</strong> The suspense balance and the age of its oldest entry. Suspense should hover near zero and clear in milliseconds, so a rising value or an ageing entry detects stalled legs, relay failures and missing reversals with no interpretation required. The integrity check reading non-zero is the third, and it is a halt-everything alert.</p>
+<p><strong>Why are amounts stored as integers?</strong> Because binary floating point cannot represent decimal fractions exactly, so <code>0.1 + 0.2 != 0.3</code>, and the error compounds across millions of transactions into a real discrepancy. Minor units — 2500 for €25.00 — with an explicit currency keeps every arithmetic operation exact.</p>
+<h2 id="summary">Summary<a class="heading-anchor" href="#summary" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>A balance is derived, not stored.</strong> The system of record is an append-only, double-entry ledger; the balance is a maintained aggregate updated in the same transaction as the entries.</li>
+<li>The invariant <strong><code>SUM(credits) - SUM(debits) = 0</code></strong> turns correctness into a continuously checkable arithmetic property. This is the whole reason for the ledger.</li>
+<li><strong>Internal accounts</strong> — settlement, fees, suspense — are mandatory, so money entering and leaving the wallet still balances.</li>
+<li>A cross-shard transfer uses a <strong>suspense account plus a transactional outbox</strong>: two local ACID transactions, no distributed locks, no coordinator, and the invariant holding at every instant. The cost is a sub-second window before the receiver sees the funds.</li>
+<li><strong>The outbox row must be in the same transaction as the debit.</strong> A database write followed by a separate publish is the defect that loses money.</li>
+<li><strong>Idempotency keys are mandatory</strong>, the response is stored, the request is fingerprinted, and the key is written in the same transaction as leg 1.</li>
+<li>The sufficient-funds check lives <strong>inside the <code>UPDATE</code></strong>, with a <code>CHECK (balance &gt;= 0)</code> backstop. Never read-then-write.</li>
+<li><strong>Event sourcing with CQRS</strong> gives time travel, non-destructive correction by reversal, and rebuildable projections — with the balance projection deliberately synchronous.</li>
+<li><strong>Reconciliation is the external proof</strong>: continuous internal integrity, daily bank matching, and continuous suspense monitoring. The suspense balance and its oldest entry&rsquo;s age are the two most informative numbers in the system.</li>
+<li><strong>Correctness beats availability.</strong> Refusing a transfer is acceptable; processing it twice is not.</li>
+</ul>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/system-design/case-studies/payment-system/">Designing a Payment System</a> — card acquiring and the payment rails this wallet sits on</li>
+<li><a href="/system-design/case-studies/order-management-system/">Designing an Order Management System</a> — sagas and the outbox pattern in a non-financial setting</li>
+<li><a href="/system-design/case-studies/hotel-reservation/">Designing a Hotel Reservation System</a> — the same conditional-update technique for a different shared resource</li>
+<li><a href="/system-design/case-studies/distributed-key-value-store/">Designing a Distributed Key-Value Store</a></li>
+<li><a href="/system-design/building-blocks/choosing-a-database/">Choosing a Database</a></li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Alex Xu and Sahn Lam. <em>System Design Interview — An Insider&rsquo;s Guide, Volume 2</em>. Chapter on a digital wallet.</li>
+<li>Martin Kleppmann. <em>Designing Data-Intensive Applications</em>, Chapters 7 and 9, on transactions, write skew, and the limits of distributed consensus.</li>
+<li>Pat Helland. <em>Life beyond Distributed Transactions: an Apostate&rsquo;s Opinion</em> (2007) — the argument for local transactions plus explicit intermediate state that this design follows.</li>
+<li>Chris Richardson. <em>Transactional Outbox</em> and <em>Saga</em> patterns, microservices.io.</li>
+<li>Stripe engineering. <em>Idempotency keys</em> — the retry contract used here.</li>
+<li>Martin Fowler. <em>Event Sourcing</em>, <em>CQRS</em> and <em>Accounting Patterns</em> — particularly the treatment of accounts as derived from entries.</li>
+<li>Basel Committee and national payment-services regulations on record retention and strong customer authentication, which set the 7-year retention and step-up authentication requirements.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/payment-system/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Payment System</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/order-management-system/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Order Management System</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/distributed-key-value-store/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Distributed Key-Value Store</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/stock-exchange/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Stock Exchange</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/ad-click-aggregation/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Ad click aggregation</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/system-design/case-studies/object-storage/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Object storage</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#functional-requirements">Functional requirements</a></li>
+    <li><a href="#nonfunctional-requirements">Nonfunctional requirements</a></li>
+    <li><a href="#traffic-and-capacity-estimates">Traffic and capacity estimates</a></li>
+    <li><a href="#api-design">API design</a></li>
+    <li><a href="#data-model-double-entry-not-a-balance-column">Data model: double-entry, not a balance column</a>
+      <ul>
+        <li><a href="#why-a-balance-column-is-wrong">Why a balance column is wrong</a></li>
+        <li><a href="#the-ledger">The ledger</a></li>
+        <li><a href="#internal-accounts-are-not-optional">Internal accounts are not optional</a></li>
+      </ul>
+    </li>
+    <li><a href="#the-core-problem-an-atomic-transfer-across-shards">The core problem: an atomic transfer across shards</a>
+      <ul>
+        <li><a href="#a-single-shard-transaction-the-easy-case">A. Single-shard transaction (the easy case)</a></li>
+        <li><a href="#b-two-phase-commit">B. Two-phase commit</a></li>
+        <li><a href="#c-saga-with-compensation">C. Saga with compensation</a></li>
+        <li><a href="#d-suspense-account-with-a-transactional-outbox-chosen">D. Suspense account with a transactional outbox (chosen)</a></li>
+      </ul>
+    </li>
+    <li><a href="#deep-dive-idempotency-that-actually-holds">Deep dive: idempotency that actually holds</a></li>
+    <li><a href="#deep-dive-event-sourcing-and-cqrs">Deep dive: event sourcing and CQRS</a></li>
+    <li><a href="#deep-dive-reconciliation">Deep dive: reconciliation</a></li>
+    <li><a href="#high-level-architecture">High-level architecture</a></li>
+    <li><a href="#component-responsibilities">Component responsibilities</a></li>
+    <li><a href="#scaling">Scaling</a></li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#security">Security</a></li>
+    <li><a href="#observability">Observability</a></li>
+    <li><a href="#bottlenecks">Bottlenecks</a></li>
+    <li><a href="#design-alternatives">Design alternatives</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">System Design Interview Knowledge Hub</p>
+      <p>Frame the problem. Size it. Defend the design.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/system-design/about/">About &amp; conventions</a></li><li><a href="/system-design/tags/">All tags</a></li>
+      <li><a href="/system-design/index.xml">RSS feed</a></li>
+      <li><a href="/system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/system-design/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+<script src="/system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

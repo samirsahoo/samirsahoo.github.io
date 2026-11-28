@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Designing Collaborative Editing (Google Docs) · System Design Interview Knowledge Hub</title>
+<meta name="description" content="A real-time collaborative document editor designed with the 18-step framework: why naive last-write-wins fails, operational transformation with a central server and revision log, CRDTs as the peer-to-peer alternative, WebSocket sessions per document, presence and cursors, snapshots, offline edits, permissions and scaling by document.">
+<link rel="canonical" href="https://samirsahoo.github.io/system-design/case-studies/collaborative-editing/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="System Design Interview Knowledge Hub">
+<meta property="og:title" content="Designing Collaborative Editing (Google Docs)">
+<meta property="og:description" content="A real-time collaborative document editor designed with the 18-step framework: why naive last-write-wins fails, operational transformation with a central server and revision log, CRDTs as the peer-to-peer alternative, WebSocket sessions per document, presence and cursors, snapshots, offline edits, permissions and scaling by document.">
+<meta property="og:url" content="https://samirsahoo.github.io/system-design/case-studies/collaborative-editing/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Designing Collaborative Editing (Google Docs)">
+<meta name="twitter:description" content="A real-time collaborative document editor designed with the 18-step framework: why naive last-write-wins fails, operational transformation with a central server and revision log, CRDTs as the peer-to-peer alternative, WebSocket sessions per document, presence and cursors, snapshots, offline edits, permissions and scaling by document.">
+<meta name="keywords" content="system-design, case-study, collaboration, operational-transformation, crdt">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"A real-time collaborative document editor designed with the 18-step framework: why naive last-write-wins fails, operational transformation with a central server and revision log, CRDTs as the peer-to-peer alternative, WebSocket sessions per document, presence and cursors, snapshots, offline edits, permissions and scaling by document.","headline":"Designing Collaborative Editing (Google Docs)","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, case-study, collaboration, operational-transformation, crdt","proficiencyLevel":"Advanced","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/case-studies/collaborative-editing/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/","name":"System Design Case Studies","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/collaborative-editing/","name":"Collaborative Editing","position":3}]}
+</script>
+
+<link rel="icon" href="/system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/system-design/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-case-studies">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/system-design/" aria-label="System Design Interview Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/system-design/search/" method="get" data-index="/system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/system-design/learning-paths/">Learning paths</a>
+      <a href="/system-design/glossary/">Glossary</a>
+      <a href="/system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/learning-paths/">Learning Paths</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/learning-paths/system-design-interview/">System design interview</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/building-blocks/">System Design Building Blocks</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/back-of-the-envelope-estimation/">Back-of-the-envelope estimation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/scaling-from-zero-to-millions/">Scaling to millions of users</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/load-balancing/">Load balancing and proxies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/caching-strategies/">Caching strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/consistent-hashing/">Consistent hashing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/cap-theorem-and-pacelc/">CAP and PACELC</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/choosing-a-database/">Choosing a database</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/unique-id-generation/">Unique ID generation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Queues and delivery semantics</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/real-time-communication/">Real-time communication</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/deployment-strategies/">Deployment strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/security-fundamentals/">Security fundamentals</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/dns-and-web-request-lifecycle/">DNS and the request lifecycle</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/probabilistic-data-structures/">Probabilistic data structures</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/system-design/case-studies/">System Design Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/order-management-system/">Order Management System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/url-shortener/">URL Shortener</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/rate-limiter/">Rate Limiter</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/payment-system/">Payment System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/proximity-service/">Proximity Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/chat-system/">Chat System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/news-feed/">News Feed</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/notification-service/">Notification Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/video-streaming/">Video Streaming</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/web-crawler/">Web Crawler</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/search-autocomplete/">Search Autocomplete</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-key-value-store/">Distributed Key-Value Store</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/collaborative-editing/" aria-current="page">Collaborative Editing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/stock-exchange/">Stock Exchange</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ride-sharing/">Ride Sharing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/metrics-monitoring/">Metrics and Alerting</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/flash-sale/">Flash Sale</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/file-storage-sync/">File Storage and Sync</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/gaming-leaderboard/">Gaming leaderboard</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/hotel-reservation/">Hotel reservation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/nearby-friends/">Nearby friends</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/maps-and-routing/">Maps and routing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-message-queue/">Distributed message queue</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ad-click-aggregation/">Ad click aggregation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-email/">Distributed email</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/object-storage/">Object storage</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/digital-wallet/">Digital wallet</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/system-design/">Home</a></li>
+    <li><a href="/system-design/case-studies/">System Design Case Studies</a></li>
+    <li><span aria-current="page">Collaborative Editing</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Designing Collaborative Editing (Google Docs)</h1><p class="article__lede" itemprop="description">A real-time collaborative document editor designed with the 18-step framework: why naive last-write-wins fails, operational transformation with a central server and revision log, CRDTs as the peer-to-peer alternative, WebSocket sessions per document, presence and cursors, snapshots, offline edits, permissions and scaling by document.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--advanced">Advanced</span></li>
+  <li>5 min read</li>
+  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/case-study/">#Case-Study</a><a class="tag" href="/system-design/tags/collaboration/">#Collaboration</a><a class="tag" href="/system-design/tags/operational-transformation/">#Operational-Transformation</a><a class="tag" href="/system-design/tags/crdt/">#Crdt</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/system-design/introduction/">Introduction</a>, <a href="/system-design/building-blocks/real-time-communication/">Real-time communication</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#functional-requirements">Functional requirements</a></li>
+    <li><a href="#nonfunctional-requirements">Nonfunctional requirements</a></li>
+    <li><a href="#why-naive-approaches-fail">Why naive approaches fail</a></li>
+    <li><a href="#operational-transformation-ot">Operational transformation (OT)</a></li>
+    <li><a href="#crdts-the-alternative">CRDTs: the alternative</a></li>
+    <li><a href="#high-level-architecture">High-level architecture</a></li>
+    <li><a href="#offline-editing">Offline editing</a></li>
+    <li><a href="#version-history">Version history</a></li>
+    <li><a href="#permissions-and-security">Permissions and security</a></li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="overview">Overview<a class="heading-anchor" href="#overview" aria-label="Link to this section">#</a></h2>
+<p>In Google Docs several people type into the same document at once and see each other&rsquo;s changes within a fraction of a second, and everyone ends up with the <strong>same text</strong>. The hard part is merging concurrent edits so all copies <strong>converge</strong> while each user&rsquo;s intent is preserved. Follows the <a href="/system-design/introduction/">18-step framework</a>.</p>
+<h2 id="functional-requirements">Functional requirements<a class="heading-anchor" href="#functional-requirements" aria-label="Link to this section">#</a></h2>
+<ol>
+<li>Multiple users edit a document concurrently; changes appear in real time.</li>
+<li>Show collaborators&rsquo; cursors and presence.</li>
+<li>Version history; restore old versions.</li>
+<li>Comments, sharing and permissions (view, comment, edit).</li>
+<li>Offline editing that syncs later.</li>
+</ol>
+<h2 id="nonfunctional-requirements">Nonfunctional requirements<a class="heading-anchor" href="#nonfunctional-requirements" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Edit propagation &lt; 200 ms between users in the same region.</li>
+<li><strong>Convergence:</strong> all replicas reach the same state.</li>
+<li>No lost edits; durable history.</li>
+<li>Most documents have 1–5 concurrent editors; some have hundreds of viewers.</li>
+</ul>
+<h2 id="why-naive-approaches-fail">Why naive approaches fail<a class="heading-anchor" href="#why-naive-approaches-fail" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Locking paragraphs</strong> is clunky and fails offline.</li>
+<li><strong>Last write wins</strong> on the whole document loses everyone else&rsquo;s typing.</li>
+<li><strong>Sending positions blindly</strong> breaks: Alice inserts at position 0 while Bob deletes at position 3; when Bob&rsquo;s delete arrives at Alice, position 3 now refers to a different character.</li>
+</ul>
+<p>Each edit is an operation whose meaning depends on the document state it was made against. Concurrent operations must be <strong>transformed</strong> or designed to commute.</p>
+<h2 id="operational-transformation-ot">Operational transformation (OT)<a class="heading-anchor" href="#operational-transformation-ot" aria-label="Link to this section">#</a></h2>
+<p>OT (Xerox PARC, 1989; used by Google Docs) works with a <strong>central server</strong>:</p>
+<ol>
+<li>Every client sends operations tagged with the <strong>revision</strong> it was based on.</li>
+<li>The server applies operations in one <strong>total order</strong>, appending each to a <strong>revision log</strong>.</li>
+<li>If an incoming operation was based on an older revision, the server <strong>transforms</strong> it against every operation applied since: <code>transform(op, earlierOp)</code> adjusts positions (an insert before your position shifts you right; a delete before you shifts you left).</li>
+<li>The server broadcasts the transformed operation; clients apply it, transforming against their own pending local operations.</li>
+</ol>
+<p class="interactive-diagram">
+  <a class="button" href="/system-design/diagrams/collaborative-editing.html">Open the interactive diagram: Operational transformation with a central server</a>
+  <span class="interactive-diagram__note">Standalone page with zoom, light/dark themes and SVG/PNG export, generated with Archify.</span>
+</p>
+
+<figure class="diagram" aria-label="OT: concurrent insert and delete converge"><figcaption class="diagram__title">OT: concurrent insert and delete converge</figcaption>
+  <pre class="mermaid">sequenceDiagram
+    participant A as Alice (rev 7)
+    participant S as Collab server
+    participant B as Bob (rev 7)
+    A-&gt;&gt;S: insert &#34;X&#34; at 0 @7
+    B-&gt;&gt;S: delete at 3 @7
+    S-&gt;&gt;S: apply Alice → rev 8
+    S-&gt;&gt;S: transform Bob: delete at 4 → rev 9
+    S--&gt;&gt;A: ack 8, apply rev 9 (delete at 4)
+    S--&gt;&gt;B: apply rev 8 (insert at 0), ack 9
+    Note over A,B: both documents are identical</pre>
+</figure>
+<p>Each operation is a <a href="https://samirsahoo.github.io/design-patterns-hub/design-patterns/behavioral/command/" rel="noopener">Command</a> object; the revision log gives undo and history for free. The cost: transformation functions for every pair of operation types (insert, delete, format, table edits&hellip;) are notoriously hard to get right, and OT relies on the server for ordering.</p>
+<h2 id="crdts-the-alternative">CRDTs: the alternative<a class="heading-anchor" href="#crdts-the-alternative" aria-label="Link to this section">#</a></h2>
+<p><strong>Conflict-free replicated data types</strong> give each character a unique, ordered identifier (for example a position between its neighbours plus a replica ID), so concurrent inserts and deletes <strong>commute</strong>: replicas can apply operations in any order and still converge, without a central server transforming anything.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      <th>OT</th>
+      <th>CRDT</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Central server required</td>
+      <td>Yes (for ordering)</td>
+      <td>No; works peer-to-peer and offline</td>
+    </tr>
+    <tr>
+      <td>Complexity</td>
+      <td>Transformation functions</td>
+      <td>Identifier design, metadata growth</td>
+    </tr>
+    <tr>
+      <td>Memory</td>
+      <td>Small document state</td>
+      <td>Extra metadata per character (tombstones), mitigated by compaction</td>
+    </tr>
+    <tr>
+      <td>Used by</td>
+      <td>Google Docs</td>
+      <td>Figma (CRDT-inspired), Apple Notes, libraries Yjs and Automerge</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>For a server-centred product like Google Docs, OT is proven. For offline-first and local-first apps, CRDTs are often the better choice.</p>
+<h2 id="high-level-architecture">High-level architecture<a class="heading-anchor" href="#high-level-architecture" aria-label="Link to this section">#</a></h2>
+<figure class="diagram" aria-label="Collaborative editor — components"><figcaption class="diagram__title">Collaborative editor — components</figcaption>
+  <pre class="mermaid">flowchart LR
+    C1[Editor clients] -- WebSocket --&gt; GW[Session gateway]
+    GW -- &#34;route by doc ID&#34; --&gt; CS[Collab server&lt;br/&gt;one owner per document]
+    CS --&gt; OL[(Operation log)]
+    CS --&gt; SN[(Snapshots)]
+    CS --&gt; PR[(Presence / cursors&lt;br/&gt;in memory)]
+    API[Docs API] --&gt; META[(Doc metadata + ACLs)]
+    C1 -- REST --&gt; API</pre>
+</figure>
+<ul>
+<li><strong>Route all editors of a document to one collab server</strong> (consistent hashing on document ID, with a lease so only one owner exists). That server holds the document in memory, orders operations and broadcasts them. Documents are independent, so the system scales by document.</li>
+<li><strong>Operation log</strong> is the source of truth: append-only, per document, replicated.</li>
+<li><strong>Snapshots</strong> every N operations make loading fast: load the latest snapshot and replay the log tail.</li>
+<li><strong>Presence and cursors</strong> are ephemeral, broadcast but not persisted, and throttled.</li>
+</ul>
+<h2 id="offline-editing">Offline editing<a class="heading-anchor" href="#offline-editing" aria-label="Link to this section">#</a></h2>
+<p>Clients queue local operations with their base revision. On reconnect they send the queue; the server transforms them against everything that happened meanwhile. Long offline periods produce large transformations; CRDT-based designs handle this more naturally.</p>
+<h2 id="version-history">Version history<a class="heading-anchor" href="#version-history" aria-label="Link to this section">#</a></h2>
+<p>Named versions point to a revision number; any revision can be reconstructed from a snapshot plus operations. Old operations can be compacted into periodic snapshots to save space.</p>
+<h2 id="permissions-and-security">Permissions and security<a class="heading-anchor" href="#permissions-and-security" aria-label="Link to this section">#</a></h2>
+<p>Check access on session join and on every operation (permissions can change mid-session). Viewers receive operations but cannot send them. Comments are a separate service anchored to text ranges (which must also be transformed as text changes).</p>
+<h2 id="failure-handling">Failure handling<a class="heading-anchor" href="#failure-handling" aria-label="Link to this section">#</a></h2>
+<p>If a collab server dies, its lease expires and another server takes ownership, loading snapshot + log; clients reconnect and resend unacknowledged operations (deduplicated by client operation IDs).</p>
+<h2 id="trade-offs">Trade-offs<a class="heading-anchor" href="#trade-offs" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>One owner per document simplifies ordering, but very large live documents can saturate one server.</li>
+<li>OT needs the server; CRDTs need more metadata.</li>
+<li>Real-time cursors and presence add traffic; throttle them.</li>
+</ul>
+<h2 id="interview-follow-up-questions">Interview follow-up questions<a class="heading-anchor" href="#interview-follow-up-questions" aria-label="Link to this section">#</a></h2>
+<p><strong>How do two users editing the same word converge?</strong> The server totally orders the operations and transforms the later one against the earlier, so both clients apply equivalent changes.</p>
+<p><strong>How would you support 1,000 viewers of a live document?</strong> Fan out operations through a broadcast tier separate from the collab owner; viewers do not send operations.</p>
+<p><strong>Why not just lock paragraphs?</strong> Locks block collaboration, need lock timeouts and fail offline; OT and CRDTs let everyone edit concurrently.</p>
+<h2 id="summary">Summary<a class="heading-anchor" href="#summary" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Convergence of concurrent edits is the core problem.</li>
+<li>OT: central server orders and transforms operations; used by Google Docs.</li>
+<li>CRDTs: commutative operations; good for offline and peer-to-peer.</li>
+<li>Route each document to one owner; persist an operation log with snapshots.</li>
+</ul>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/system-design/building-blocks/real-time-communication/">Long Polling, WebSockets and Server-Sent Events</a></li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/replication/" rel="noopener">Replication: multi-leader conflicts and CRDTs</a></li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/design-patterns/behavioral/command/" rel="noopener">Command Pattern</a></li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Alex Xu. <em>ByteByteGo System Design Handbook</em>: interview question — design Google Docs.</li>
+<li>C. A. Ellis, S. J. Gibbs. &ldquo;Concurrency Control in Groupware Systems.&rdquo; SIGMOD 1989.</li>
+<li>Martin Kleppmann et al. &ldquo;<a href="https://www.inkandswitch.com/local-first/" rel="noopener">Local-first software</a>.&rdquo; Ink &amp; Switch, 2019.</li>
+<li>Evan Wallace. &ldquo;<a href="https://www.figma.com/blog/how-figmas-multiplayer-technology-works/" rel="noopener">How Figma&rsquo;s multiplayer technology works</a>.&rdquo; 2019.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/chat-system/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Chat System</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/ad-click-aggregation/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Ad click aggregation</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/file-storage-sync/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">File Storage and Sync</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/nearby-friends/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Nearby friends</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/search-autocomplete/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Search Autocomplete</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/system-design/case-studies/distributed-key-value-store/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Distributed Key-Value Store</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/system-design/case-studies/stock-exchange/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Stock Exchange</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#functional-requirements">Functional requirements</a></li>
+    <li><a href="#nonfunctional-requirements">Nonfunctional requirements</a></li>
+    <li><a href="#why-naive-approaches-fail">Why naive approaches fail</a></li>
+    <li><a href="#operational-transformation-ot">Operational transformation (OT)</a></li>
+    <li><a href="#crdts-the-alternative">CRDTs: the alternative</a></li>
+    <li><a href="#high-level-architecture">High-level architecture</a></li>
+    <li><a href="#offline-editing">Offline editing</a></li>
+    <li><a href="#version-history">Version history</a></li>
+    <li><a href="#permissions-and-security">Permissions and security</a></li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">System Design Interview Knowledge Hub</p>
+      <p>Frame the problem. Size it. Defend the design.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/system-design/about/">About &amp; conventions</a></li><li><a href="/system-design/tags/">All tags</a></li>
+      <li><a href="/system-design/index.xml">RSS feed</a></li>
+      <li><a href="/system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/system-design/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+<script src="/system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,705 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Consistent Hashing · System Design Interview Knowledge Hub</title>
+<meta name="description" content="Why hash mod N breaks when servers change, how consistent hashing places servers and keys on a ring so only a fraction of keys move, virtual nodes for balance, replication along the ring, rendezvous hashing and jump hash, a Java TreeMap implementation, and where consistent hashing is used.">
+<link rel="canonical" href="https://samirsahoo.github.io/system-design/building-blocks/consistent-hashing/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="System Design Interview Knowledge Hub">
+<meta property="og:title" content="Consistent Hashing">
+<meta property="og:description" content="Why hash mod N breaks when servers change, how consistent hashing places servers and keys on a ring so only a fraction of keys move, virtual nodes for balance, replication along the ring, rendezvous hashing and jump hash, a Java TreeMap implementation, and where consistent hashing is used.">
+<meta property="og:url" content="https://samirsahoo.github.io/system-design/building-blocks/consistent-hashing/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Consistent Hashing">
+<meta name="twitter:description" content="Why hash mod N breaks when servers change, how consistent hashing places servers and keys on a ring so only a fraction of keys move, virtual nodes for balance, replication along the ring, rendezvous hashing and jump hash, a Java TreeMap implementation, and where consistent hashing is used.">
+<meta name="keywords" content="system-design, consistent-hashing, distributed-systems, caching, partitioning">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"Why hash mod N breaks when servers change, how consistent hashing places servers and keys on a ring so only a fraction of keys move, virtual nodes for balance, replication along the ring, rendezvous hashing and jump hash, a Java TreeMap implementation, and where consistent hashing is used.","headline":"Consistent Hashing","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, consistent-hashing, distributed-systems, caching, partitioning","proficiencyLevel":"Intermediate","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/building-blocks/consistent-hashing/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/","name":"System Design Building Blocks","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/consistent-hashing/","name":"Consistent hashing","position":3}]}
+</script>
+
+<link rel="icon" href="/system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/system-design/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-building-blocks">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/system-design/" aria-label="System Design Interview Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/system-design/search/" method="get" data-index="/system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/system-design/learning-paths/">Learning paths</a>
+      <a href="/system-design/glossary/">Glossary</a>
+      <a href="/system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/learning-paths/">Learning Paths</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/learning-paths/system-design-interview/">System design interview</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/system-design/building-blocks/">System Design Building Blocks</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/back-of-the-envelope-estimation/">Back-of-the-envelope estimation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/scaling-from-zero-to-millions/">Scaling to millions of users</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/load-balancing/">Load balancing and proxies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/caching-strategies/">Caching strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/consistent-hashing/" aria-current="page">Consistent hashing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/cap-theorem-and-pacelc/">CAP and PACELC</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/choosing-a-database/">Choosing a database</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/unique-id-generation/">Unique ID generation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Queues and delivery semantics</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/real-time-communication/">Real-time communication</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/deployment-strategies/">Deployment strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/security-fundamentals/">Security fundamentals</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/dns-and-web-request-lifecycle/">DNS and the request lifecycle</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/probabilistic-data-structures/">Probabilistic data structures</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/case-studies/">System Design Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/order-management-system/">Order Management System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/url-shortener/">URL Shortener</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/rate-limiter/">Rate Limiter</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/payment-system/">Payment System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/proximity-service/">Proximity Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/chat-system/">Chat System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/news-feed/">News Feed</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/notification-service/">Notification Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/video-streaming/">Video Streaming</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/web-crawler/">Web Crawler</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/search-autocomplete/">Search Autocomplete</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-key-value-store/">Distributed Key-Value Store</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/collaborative-editing/">Collaborative Editing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/stock-exchange/">Stock Exchange</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ride-sharing/">Ride Sharing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/metrics-monitoring/">Metrics and Alerting</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/flash-sale/">Flash Sale</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/file-storage-sync/">File Storage and Sync</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/gaming-leaderboard/">Gaming leaderboard</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/hotel-reservation/">Hotel reservation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/nearby-friends/">Nearby friends</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/maps-and-routing/">Maps and routing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-message-queue/">Distributed message queue</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ad-click-aggregation/">Ad click aggregation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-email/">Distributed email</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/object-storage/">Object storage</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/digital-wallet/">Digital wallet</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/system-design/">Home</a></li>
+    <li><a href="/system-design/building-blocks/">System Design Building Blocks</a></li>
+    <li><span aria-current="page">Consistent hashing</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Consistent Hashing</h1><p class="article__lede" itemprop="description">Why hash mod N breaks when servers change, how consistent hashing places servers and keys on a ring so only a fraction of keys move, virtual nodes for balance, replication along the ring, rendezvous hashing and jump hash, a Java TreeMap implementation, and where consistent hashing is used.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--intermediate">Intermediate</span></li>
+  <li>12 min read</li>
+  <li>Java 21</li>
+  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/consistent-hashing/">#Consistent-Hashing</a><a class="tag" href="/system-design/tags/distributed-systems/">#Distributed-Systems</a><a class="tag" href="/system-design/tags/caching/">#Caching</a><a class="tag" href="/system-design/tags/partitioning/">#Partitioning</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/system-design/building-blocks/caching-strategies/">Caching strategies</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#the-problem-with-hash-mod-n">The problem with hash mod N</a></li>
+    <li><a href="#how-consistent-hashing-works">How consistent hashing works</a></li>
+    <li><a href="#virtual-nodes">Virtual nodes</a></li>
+    <li><a href="#a-java-implementation">A Java implementation</a></li>
+    <li><a href="#replication-along-the-ring">Replication along the ring</a></li>
+    <li><a href="#deep-dive-how-many-virtual-nodes-and-why-it-matters">Deep dive: how many virtual nodes, and why it matters</a>
+      <ul>
+        <li><a href="#weighted-nodes">Weighted nodes</a></li>
+      </ul>
+    </li>
+    <li><a href="#deep-dive-what-consistent-hashing-does-not-solve">Deep dive: what consistent hashing does not solve</a>
+      <ul>
+        <li><a href="#the-membership-problem-underneath">The membership problem underneath</a></li>
+      </ul>
+    </li>
+    <li><a href="#alternatives">Alternatives</a></li>
+    <li><a href="#worked-example-resizing-a-cache-cluster">Worked example: resizing a cache cluster</a></li>
+    <li><a href="#where-it-is-used">Where it is used</a></li>
+    <li><a href="#client-side-or-server-side-routing">Client-side or server-side routing?</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="simple-definition">Simple definition<a class="heading-anchor" href="#simple-definition" aria-label="Link to this section">#</a></h2>
+<p><strong>Consistent hashing</strong> is a way to assign keys to servers so that when a server is <strong>added or removed, only a small fraction of keys move</strong> — about <em>K / N</em> of <em>K</em> keys for <em>N</em> servers — instead of nearly all of them. It is the standard technique for distributing data across distributed caches and leaderless databases.</p>
+<h2 id="the-problem-with-hash-mod-n">The problem with hash mod N<a class="heading-anchor" href="#the-problem-with-hash-mod-n" aria-label="Link to this section">#</a></h2>
+<p>The naive approach, used by a <strong>distributed hash table</strong>, is <code>server = hash(key) % N</code>.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Key</th>
+      <th>hash</th>
+      <th>% 4 servers</th>
+      <th>% 5 servers</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>user:1</td>
+      <td>18</td>
+      <td>2</td>
+      <td>3</td>
+    </tr>
+    <tr>
+      <td>user:2</td>
+      <td>25</td>
+      <td>1</td>
+      <td>0</td>
+    </tr>
+    <tr>
+      <td>user:3</td>
+      <td>31</td>
+      <td>3</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <td>user:4</td>
+      <td>44</td>
+      <td>0</td>
+      <td>4</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Adding one server changes the result for almost every key. For a cache, that means a near-total <strong>cache miss storm</strong> that hits the database all at once; for a data store, it means moving almost all data. The same happens when a server fails.</p>
+<h2 id="how-consistent-hashing-works">How consistent hashing works<a class="heading-anchor" href="#how-consistent-hashing-works" aria-label="Link to this section">#</a></h2>
+<ol>
+<li>Map the output range of a hash function onto a <strong>ring</strong> (0 to 2³² − 1, wrapping around).</li>
+<li>Hash each <strong>server</strong> (by name or IP) to a position on the ring.</li>
+<li>Hash each <strong>key</strong> to a position, then walk <strong>clockwise</strong> to the first server: that server owns the key.</li>
+</ol>
+<figure class="diagram" aria-label="A hash ring: each key belongs to the next server clockwise"><figcaption class="diagram__title">A hash ring: each key belongs to the next server clockwise</figcaption>
+  <pre class="mermaid">flowchart LR
+    subgraph Ring[&#34;Hash ring (clockwise)&#34;]
+        direction LR
+        K1([key1]) --&gt; A[Server A]
+        A --&gt; K2([key2])
+        K2 --&gt; B[Server B]
+        B --&gt; K3([key3])
+        K3 --&gt; C[Server C]
+        C --&gt; K4([key4])
+        K4 --&gt; A
+    end</pre>
+</figure>
+<ul>
+<li><strong>Adding</strong> server D between C and A: only keys between C and D (previously owned by A) move to D.</li>
+<li><strong>Removing</strong> server B: only B&rsquo;s keys move, to the next server clockwise (C).</li>
+</ul>
+<p>Every other key stays where it was.</p>
+<h2 id="virtual-nodes">Virtual nodes<a class="heading-anchor" href="#virtual-nodes" aria-label="Link to this section">#</a></h2>
+<p>With few servers, random positions divide the ring unevenly: one server may own 50% of it. And when a server leaves, its whole load lands on a single neighbour.</p>
+<p><strong>Virtual nodes</strong> fix both: each physical server is placed on the ring many times (100–200 positions, by hashing <code>serverA#0</code>, <code>serverA#1</code>&hellip;). Each server then owns many small arcs, the load evens out statistically, and a departing server&rsquo;s keys spread across many servers. Weights are easy too: give a bigger server more virtual nodes.</p>
+<h2 id="a-java-implementation">A Java implementation<a class="heading-anchor" href="#a-java-implementation" aria-label="Link to this section">#</a></h2>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="kd">public</span><span class="w"> </span><span class="kd">final</span><span class="w"> </span><span class="kd">class</span> <span class="nc">ConsistentHashRing</span><span class="o">&lt;</span><span class="n">N</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kd">private</span><span class="w"> </span><span class="kd">final</span><span class="w"> </span><span class="n">NavigableMap</span><span class="o">&lt;</span><span class="n">Long</span><span class="p">,</span><span class="w"> </span><span class="n">N</span><span class="o">&gt;</span><span class="w"> </span><span class="n">ring</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">TreeMap</span><span class="o">&lt;&gt;</span><span class="p">();</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kd">private</span><span class="w"> </span><span class="kd">final</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">virtualNodes</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kd">private</span><span class="w"> </span><span class="kd">final</span><span class="w"> </span><span class="n">ToLongFunction</span><span class="o">&lt;</span><span class="n">String</span><span class="o">&gt;</span><span class="w"> </span><span class="n">hash</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kd">public</span><span class="w"> </span><span class="nf">ConsistentHashRing</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">virtualNodes</span><span class="p">,</span><span class="w"> </span><span class="n">ToLongFunction</span><span class="o">&lt;</span><span class="n">String</span><span class="o">&gt;</span><span class="w"> </span><span class="n">hash</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">this</span><span class="p">.</span><span class="na">virtualNodes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">virtualNodes</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">this</span><span class="p">.</span><span class="na">hash</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">hash</span><span class="p">;</span><span class="w">              </span><span class="c1">// e.g. first 8 bytes of MD5 or Murmur3 — not String.hashCode()</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kd">public</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">add</span><span class="p">(</span><span class="n">N</span><span class="w"> </span><span class="n">node</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">virtualNodes</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="n">ring</span><span class="p">.</span><span class="na">put</span><span class="p">(</span><span class="n">hash</span><span class="p">.</span><span class="na">applyAsLong</span><span class="p">(</span><span class="n">node</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s">&#34;#&#34;</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">i</span><span class="p">),</span><span class="w"> </span><span class="n">node</span><span class="p">);</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kd">public</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">remove</span><span class="p">(</span><span class="n">N</span><span class="w"> </span><span class="n">node</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">virtualNodes</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="n">ring</span><span class="p">.</span><span class="na">remove</span><span class="p">(</span><span class="n">hash</span><span class="p">.</span><span class="na">applyAsLong</span><span class="p">(</span><span class="n">node</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s">&#34;#&#34;</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">i</span><span class="p">));</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kd">public</span><span class="w"> </span><span class="n">N</span><span class="w"> </span><span class="nf">nodeFor</span><span class="p">(</span><span class="n">String</span><span class="w"> </span><span class="n">key</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">ring</span><span class="p">.</span><span class="na">isEmpty</span><span class="p">())</span><span class="w"> </span><span class="k">throw</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">IllegalStateException</span><span class="p">(</span><span class="s">&#34;no nodes&#34;</span><span class="p">);</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="n">Map</span><span class="p">.</span><span class="na">Entry</span><span class="o">&lt;</span><span class="n">Long</span><span class="p">,</span><span class="w"> </span><span class="n">N</span><span class="o">&gt;</span><span class="w"> </span><span class="n">e</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ring</span><span class="p">.</span><span class="na">ceilingEntry</span><span class="p">(</span><span class="n">hash</span><span class="p">.</span><span class="na">applyAsLong</span><span class="p">(</span><span class="n">key</span><span class="p">));</span><span class="w">   </span><span class="c1">// first node clockwise</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="p">(</span><span class="n">e</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="kc">null</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">e</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="n">ring</span><span class="p">.</span><span class="na">firstEntry</span><span class="p">()).</span><span class="na">getValue</span><span class="p">();</span><span class="w">            </span><span class="c1">// wrap around</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="p">}</span><span class="w">
+</span></span></span></code></pre></div><p><code>TreeMap.ceilingEntry</code> finds the next position clockwise in O(log V) for V virtual nodes. Use a hash function with good distribution; <code>String.hashCode()</code> clusters similar strings.</p>
+<h2 id="replication-along-the-ring">Replication along the ring<a class="heading-anchor" href="#replication-along-the-ring" aria-label="Link to this section">#</a></h2>
+<p>For fault tolerance, store each key on the owner <strong>and the next <em>R − 1</em> distinct physical servers</strong> clockwise (skipping virtual nodes of servers already chosen). This is the <strong>preference list</strong> of Amazon&rsquo;s Dynamo, used with <a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/replication/#leaderless-replication" rel="noopener">quorums</a>. Placing replicas in different racks or zones requires skipping servers in the same failure domain.</p>
+<h2 id="deep-dive-how-many-virtual-nodes-and-why-it-matters">Deep dive: how many virtual nodes, and why it matters<a class="heading-anchor" href="#deep-dive-how-many-virtual-nodes-and-why-it-matters" aria-label="Link to this section">#</a></h2>
+<p>&ldquo;Use virtual nodes&rdquo; is the standard answer. The number is the actual engineering decision, and it is a trade between load balance and bookkeeping.</p>
+<p>With <em>N</em> physical nodes each given <em>V</em> virtual positions, the ring has <em>N × V</em> arcs. The variance in arc length — and therefore in load — falls as <em>V</em> rises, roughly with 1/√V.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Virtual nodes per server</th>
+      <th>Standard deviation of load</th>
+      <th>Ring entries for 100 servers</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>1</td>
+      <td>~100%</td>
+      <td>100</td>
+    </tr>
+    <tr>
+      <td>10</td>
+      <td>~32%</td>
+      <td>1,000</td>
+    </tr>
+    <tr>
+      <td>100</td>
+      <td>~10%</td>
+      <td>10,000</td>
+    </tr>
+    <tr>
+      <td>200</td>
+      <td>~7%</td>
+      <td>20,000</td>
+    </tr>
+    <tr>
+      <td>1,000</td>
+      <td>~3%</td>
+      <td>100,000</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The practical range is <strong>100 to 500 per physical node</strong>, and the costs of going higher are concrete:</p>
+<ul>
+<li><strong>Lookup cost.</strong> A lookup is a binary search over the sorted ring, so O(log(N × V)). Going from 100 to 100,000 entries adds only 10 comparisons — negligible. This is <em>not</em> the constraint.</li>
+<li><strong>Memory and metadata.</strong> Every node must hold the whole ring to route independently. 100,000 entries is a few megabytes, also not a constraint.</li>
+<li><strong>Rebalancing granularity.</strong> More virtual nodes means data moves in smaller pieces, which is <em>better</em> — a failure redistributes across many peers rather than dumping everything on one successor.</li>
+<li><strong>Gossip and membership traffic.</strong> This is the real cost. Every membership change must propagate, and a ring with 100,000 entries makes those messages larger and reconciliation slower. Clusters that chose very high virtual-node counts have had to reduce them for exactly this reason.</li>
+</ul>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">Why one virtual node per server is badly unbalanced</span></p>
+  <div class="callout__body"><p>With <em>N</em> random points on a ring, arc lengths follow an exponential distribution: the longest arc is typically several times the average, and the shortest is near zero. So one server can own five times its fair share purely by chance. This is not a small effect to be tuned away later — it is the reason virtual nodes exist at all.</p></div>
+</aside><h3 id="weighted-nodes">Weighted nodes<a class="heading-anchor" href="#weighted-nodes" aria-label="Link to this section">#</a></h3>
+<p>Virtual nodes also give heterogeneous capacity for free. A server with twice the memory gets twice the virtual positions, so it owns roughly twice the keyspace. This is the standard way to run a cluster whose hardware was bought over several years, and it is worth mentioning: it costs nothing beyond a per-node weight in the configuration.</p>
+<h2 id="deep-dive-what-consistent-hashing-does-not-solve">Deep dive: what consistent hashing does not solve<a class="heading-anchor" href="#deep-dive-what-consistent-hashing-does-not-solve" aria-label="Link to this section">#</a></h2>
+<p>It is easy to over-claim. Consistent hashing solves exactly one problem — minimising key movement when membership changes — and leaves three others untouched.</p>
+<p><strong>Hot keys.</strong> A single key taking a disproportionate share of traffic lands on one node regardless of how the ring is built. Consistent hashing distributes <em>keys</em> evenly, not <em>requests</em>. If one key is 20% of traffic, one node gets 20% of traffic. Fixes live elsewhere: replicate the hot key to several nodes and read from any, add a short random suffix and fan out, or cache it in the client.</p>
+<p><strong>Range queries.</strong> Hashing destroys ordering by construction, so &ldquo;all keys between A and M&rdquo; means querying every node. If range scans matter, range partitioning is the right scheme and consistent hashing is the wrong one. This is the most common mis-application of the technique.</p>
+<p><strong>Rebalancing cost.</strong> It reduces the <em>amount</em> of data that moves, not the <em>fact</em> that data moves. Adding a node to a 100-node cluster still relocates about 1% of the dataset — which for 100 TB is a terabyte of transfer that must be throttled so it does not starve serving traffic.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Problem</th>
+      <th>Does consistent hashing help?</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Adding or removing a node without a cache-miss storm</td>
+      <td><strong>Yes</strong> — this is what it is for</td>
+    </tr>
+    <tr>
+      <td>Even distribution of keys</td>
+      <td>Yes, with enough virtual nodes</td>
+    </tr>
+    <tr>
+      <td>Heterogeneous server capacity</td>
+      <td>Yes, via weights</td>
+    </tr>
+    <tr>
+      <td>Even distribution of <em>requests</em></td>
+      <td><strong>No</strong> — hot keys still concentrate</td>
+    </tr>
+    <tr>
+      <td>Range queries</td>
+      <td><strong>No</strong> — ordering is destroyed</td>
+    </tr>
+    <tr>
+      <td>Avoiding data movement entirely</td>
+      <td>No — it only bounds it</td>
+    </tr>
+    <tr>
+      <td>Knowing which nodes are alive</td>
+      <td>No — that is membership and failure detection, a separate problem</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h3 id="the-membership-problem-underneath">The membership problem underneath<a class="heading-anchor" href="#the-membership-problem-underneath" aria-label="Link to this section">#</a></h3>
+<p>Every node must agree on the ring, or two clients will route the same key to different nodes. Two approaches:</p>
+<ul>
+<li><strong>Gossip</strong>, as in a leaderless store: nodes exchange membership state peer to peer and converge. No central dependency, and the window during which nodes disagree is real — which is why such systems need read repair and anti-entropy to reconcile the divergence that disagreement produces.</li>
+<li><strong>A coordination service</strong> holding authoritative membership, which nodes and clients watch. Simpler to reason about, and it is a dependency that must itself be highly available.</li>
+</ul>
+<p>The choice is not about consistent hashing at all, and it determines how the cluster behaves during a failure — so an interview answer that stops at the ring has left out the part that causes incidents.</p>
+<h2 id="alternatives">Alternatives<a class="heading-anchor" href="#alternatives" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Algorithm</th>
+      <th>Idea</th>
+      <th>Trade-off</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Ring with virtual nodes</strong></td>
+      <td>Described above</td>
+      <td>Memory for virtual nodes; good balance with enough of them</td>
+    </tr>
+    <tr>
+      <td><strong>Rendezvous (highest random weight) hashing</strong></td>
+      <td>For each key, compute <code>hash(key, server)</code> for every server and pick the highest</td>
+      <td>No ring state; O(N) per lookup; minimal movement</td>
+    </tr>
+    <tr>
+      <td><strong>Jump consistent hash</strong> (Google)</td>
+      <td>A few lines of arithmetic map a key to a bucket 0..N−1</td>
+      <td>O(log N), no memory; buckets must be numbered, servers can only be added or removed at the end</td>
+    </tr>
+    <tr>
+      <td><strong>Fixed partitions</strong></td>
+      <td>Hash keys into many fixed partitions; move whole partitions between servers</td>
+      <td>Simple and common in databases (Kafka, Elasticsearch); see <a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/partitioning/" rel="noopener">Partitioning</a></td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h2 id="worked-example-resizing-a-cache-cluster">Worked example: resizing a cache cluster<a class="heading-anchor" href="#worked-example-resizing-a-cache-cluster" aria-label="Link to this section">#</a></h2>
+<p>The value of consistent hashing is easiest to see in numbers. A cache cluster of 10 nodes holds 100 GB and absorbs 90% of 50,000 reads a second, so the database behind it normally sees 5,000 reads a second.</p>
+<p>Now add an eleventh node.</p>
+<p><strong>With <code>hash(key) % N</code>:</strong> the modulus changes from 10 to 11, so a key stays put only if <code>hash(key) % 10 == hash(key) % 11</code>, which is true for about 1 key in 11. Roughly <strong>91% of keys move</strong>, meaning 91% of the cache is now cold.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">reads/s                      = 50 000
+</span></span><span class="line"><span class="cl">cache hit rate after resize  ≈ 9%     (was 90%)
+</span></span><span class="line"><span class="cl">database reads/s             = 50 000 × 0.91  ≈ 45 500
+</span></span><span class="line"><span class="cl">normal database load         = 5 000
+</span></span><span class="line"><span class="cl">load multiplier              ≈ 9×
+</span></span></code></pre></div><p>A nine-fold instantaneous increase in database load, caused by adding capacity. This is the cache-miss storm, and it is how a routine scale-up takes a site down.</p>
+<p><strong>With consistent hashing:</strong> the new node claims arcs from its ring neighbours, taking roughly 1/11 of the keyspace.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">keys moved                   ≈ 9%
+</span></span><span class="line"><span class="cl">cache hit rate after resize  ≈ 82%
+</span></span><span class="line"><span class="cl">database reads/s             = 50 000 × 0.18  ≈ 9 000
+</span></span><span class="line"><span class="cl">load multiplier              ≈ 1.8×
+</span></span></code></pre></div><p>An 80% increase rather than a 900% one — absorbable by a database with normal headroom. The same arithmetic applies to a node <em>failing</em>, which is the case you do not get to schedule.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      <th><code>hash % N</code></th>
+      <th>Consistent hashing</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Keys relocated adding 1 of 11 nodes</td>
+      <td>~91%</td>
+      <td>~9%</td>
+    </tr>
+    <tr>
+      <td>Database load multiplier</td>
+      <td>~9×</td>
+      <td>~1.8×</td>
+    </tr>
+    <tr>
+      <td>Data transferred (100 GB dataset)</td>
+      <td>~91 GB</td>
+      <td>~9 GB</td>
+    </tr>
+    <tr>
+      <td>Safe to do during traffic?</td>
+      <td>No</td>
+      <td>Yes, with throttling</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--tip" role="note">
+  <p class="callout__title"><span class="callout__label">Tip</span><span class="callout__heading">The number to quote</span></p>
+  <div class="callout__body"><p>Adding one node to an <em>N</em>-node ring moves about <strong>1/(N+1)</strong> of the keys, against nearly <strong>all</strong> of them with modulo hashing. For a data store the saving is transfer volume and time; for a cache it is the difference between a scale-up and an outage.</p></div>
+</aside><h2 id="where-it-is-used">Where it is used<a class="heading-anchor" href="#where-it-is-used" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Distributed caches: Memcached client libraries (ketama), Redis client-side sharding. (Redis Cluster itself uses 16,384 fixed <strong>hash slots</strong>.)</li>
+<li>Leaderless databases: Amazon Dynamo, Apache Cassandra, Riak.</li>
+<li>Load balancers keeping requests for the same key on the same backend (cache locality): Envoy&rsquo;s ring hash and Maglev, NGINX <code>hash ... consistent</code>.</li>
+<li>CDNs and object stores choosing which server holds an object.</li>
+</ul>
+<h2 id="client-side-or-server-side-routing">Client-side or server-side routing?<a class="heading-anchor" href="#client-side-or-server-side-routing" aria-label="Link to this section">#</a></h2>
+<p>Somebody has to walk the ring, and where that happens changes the system&rsquo;s shape.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      <th>Client-side (smart client)</th>
+      <th>Server-side (proxy or coordinator)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Who holds the ring</td>
+      <td>Every client</td>
+      <td>A proxy tier, or any node acting as coordinator</td>
+    </tr>
+    <tr>
+      <td>Hops per request</td>
+      <td><strong>One</strong> — straight to the owning node</td>
+      <td>Two — client to proxy, proxy to node</td>
+    </tr>
+    <tr>
+      <td>Membership propagation</td>
+      <td>To every client, which may be thousands</td>
+      <td>To the proxy tier only</td>
+    </tr>
+    <tr>
+      <td>Client complexity</td>
+      <td>High: ring logic, membership, failure detection</td>
+      <td>Minimal: any endpoint works</td>
+    </tr>
+    <tr>
+      <td>Deploying a ring change</td>
+      <td>Requires a client library rollout</td>
+      <td>A proxy deployment</td>
+    </tr>
+    <tr>
+      <td>Language support</td>
+      <td>A library per language</td>
+      <td>Free</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Client-side routing</strong> is the lower-latency option and is why high-performance caches ship smart clients: one network hop instead of two, and no proxy tier to operate or scale. Its cost is real: every client embeds membership logic, and a ring change must reach all of them. Clients with a stale ring route to the wrong node, which for a cache is a miss and for a data store is either a redirect or an error.</p>
+<p><strong>Server-side routing</strong> centralises the complexity. Any node can act as coordinator for any key: it hashes, forwards to the owner (or to a quorum), and returns the result. Clients become trivial, and a ring change is confined to the server fleet. The price is an extra hop on every request and a tier that must itself be scaled and made highly available.</p>
+<p>The hybrid most large systems converge on: <strong>a smart client that can be wrong</strong>. Clients cache the ring and route directly, and servers detect a misrouted request and either forward it or reply with a redirect plus the current topology, which the client then adopts. That gives one hop in the common case and correctness during the window when membership is changing — which is exactly when a single-strategy design breaks.</p>
+<h2 id="common-mistakes">Common mistakes<a class="heading-anchor" href="#common-mistakes" aria-label="Link to this section">#</a></h2>
+<aside class="callout callout--mistake" role="note">
+  <p class="callout__title"><span class="callout__label">Common mistake</span><span class="callout__heading">Too few virtual nodes</span></p>
+  <div class="callout__body"><p>With one position per server, a three-server ring is usually badly unbalanced. Use at least 100 virtual nodes per server, or a fixed-partition scheme.</p></div>
+</aside><ul>
+<li><strong>A poor hash function</strong> that clusters keys.</li>
+<li><strong>Replicas on virtual nodes of the same physical server</strong>, so one machine failure loses all copies.</li>
+<li><strong>Ignoring hot keys:</strong> consistent hashing balances key <em>counts</em>, not the traffic to one popular key.</li>
+</ul>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>Why does hash mod N fail when N changes?</strong>
+Almost every key maps to a different server, causing massive data movement or a cache miss storm.</p>
+<p><strong>How many keys move when a server is added to a consistent hash ring?</strong>
+About K/N: only the keys in the arc the new server takes over.</p>
+<p><strong>What problem do virtual nodes solve?</strong>
+Uneven load from random server positions, and a single neighbour absorbing a departed server&rsquo;s load.</p>
+<p><strong>How does consistent hashing support replication?</strong>
+Each key is stored on the next R distinct physical servers clockwise from its position.</p>
+<p><strong>Name an alternative to the ring.</strong>
+Rendezvous hashing, jump consistent hash, or a fixed number of partitions assigned to servers.</p>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/partitioning/" rel="noopener">Partitioning (Sharding)</a></li>
+<li><a href="/system-design/building-blocks/caching-strategies/">Caching Strategies</a></li>
+<li><a href="/system-design/building-blocks/load-balancing/">Load Balancing and Proxies</a></li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/replication/" rel="noopener">Replication: leaderless quorums</a></li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>David Karger et al. &ldquo;Consistent Hashing and Random Trees.&rdquo; STOC 1997.</li>
+<li>Giuseppe DeCandia et al. &ldquo;Dynamo: Amazon&rsquo;s Highly Available Key-Value Store.&rdquo; SOSP 2007.</li>
+<li>John Lamping, Eric Veach. &ldquo;A Fast, Minimal Memory, Consistent Hash Algorithm.&rdquo; 2014.</li>
+<li>System Design Notes (handwritten, LinkedIn): consistent hashing, virtual replicas.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/load-balancing/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Load balancing and proxies</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/cap-theorem-and-pacelc/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">CAP and PACELC</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/caching-strategies/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Caching strategies</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/search-autocomplete/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Search Autocomplete</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/distributed-key-value-store/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Distributed Key-Value Store</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/system-design/building-blocks/caching-strategies/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Caching strategies</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/system-design/building-blocks/cap-theorem-and-pacelc/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">CAP and PACELC</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#the-problem-with-hash-mod-n">The problem with hash mod N</a></li>
+    <li><a href="#how-consistent-hashing-works">How consistent hashing works</a></li>
+    <li><a href="#virtual-nodes">Virtual nodes</a></li>
+    <li><a href="#a-java-implementation">A Java implementation</a></li>
+    <li><a href="#replication-along-the-ring">Replication along the ring</a></li>
+    <li><a href="#deep-dive-how-many-virtual-nodes-and-why-it-matters">Deep dive: how many virtual nodes, and why it matters</a>
+      <ul>
+        <li><a href="#weighted-nodes">Weighted nodes</a></li>
+      </ul>
+    </li>
+    <li><a href="#deep-dive-what-consistent-hashing-does-not-solve">Deep dive: what consistent hashing does not solve</a>
+      <ul>
+        <li><a href="#the-membership-problem-underneath">The membership problem underneath</a></li>
+      </ul>
+    </li>
+    <li><a href="#alternatives">Alternatives</a></li>
+    <li><a href="#worked-example-resizing-a-cache-cluster">Worked example: resizing a cache cluster</a></li>
+    <li><a href="#where-it-is-used">Where it is used</a></li>
+    <li><a href="#client-side-or-server-side-routing">Client-side or server-side routing?</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">System Design Interview Knowledge Hub</p>
+      <p>Frame the problem. Size it. Defend the design.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/system-design/about/">About &amp; conventions</a></li><li><a href="/system-design/tags/">All tags</a></li>
+      <li><a href="/system-design/index.xml">RSS feed</a></li>
+      <li><a href="/system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/system-design/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+<script src="/system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

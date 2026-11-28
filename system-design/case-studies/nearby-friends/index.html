@@ -1,0 +1,770 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Designing Nearby Friends · System Design Interview Knowledge Hub</title>
+<meta name="description" content="A live presence feature showing which friends are within a few kilometres: why a moving-object workload is the opposite of a static proximity search, a pub/sub channel per user, Redis geospatial indexes with short TTLs, location-update fan-out arithmetic, and the privacy design that has to come first.">
+<link rel="canonical" href="https://samirsahoo.github.io/system-design/case-studies/nearby-friends/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="System Design Interview Knowledge Hub">
+<meta property="og:title" content="Designing Nearby Friends">
+<meta property="og:description" content="A live presence feature showing which friends are within a few kilometres: why a moving-object workload is the opposite of a static proximity search, a pub/sub channel per user, Redis geospatial indexes with short TTLs, location-update fan-out arithmetic, and the privacy design that has to come first.">
+<meta property="og:url" content="https://samirsahoo.github.io/system-design/case-studies/nearby-friends/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Designing Nearby Friends">
+<meta name="twitter:description" content="A live presence feature showing which friends are within a few kilometres: why a moving-object workload is the opposite of a static proximity search, a pub/sub channel per user, Redis geospatial indexes with short TTLs, location-update fan-out arithmetic, and the privacy design that has to come first.">
+<meta name="keywords" content="system-design, case-study, geospatial, presence, websocket, pubsub, privacy">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"A live presence feature showing which friends are within a few kilometres: why a moving-object workload is the opposite of a static proximity search, a pub/sub channel per user, Redis geospatial indexes with short TTLs, location-update fan-out arithmetic, and the privacy design that has to come first.","headline":"Designing Nearby Friends","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, case-study, geospatial, presence, websocket, pubsub, privacy","proficiencyLevel":"Advanced","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/case-studies/nearby-friends/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/","name":"System Design Case Studies","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/nearby-friends/","name":"Nearby friends","position":3}]}
+</script>
+
+<link rel="icon" href="/system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/system-design/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-case-studies">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/system-design/" aria-label="System Design Interview Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/system-design/search/" method="get" data-index="/system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/system-design/learning-paths/">Learning paths</a>
+      <a href="/system-design/glossary/">Glossary</a>
+      <a href="/system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/learning-paths/">Learning Paths</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/learning-paths/system-design-interview/">System design interview</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/building-blocks/">System Design Building Blocks</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/back-of-the-envelope-estimation/">Back-of-the-envelope estimation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/scaling-from-zero-to-millions/">Scaling to millions of users</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/load-balancing/">Load balancing and proxies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/caching-strategies/">Caching strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/consistent-hashing/">Consistent hashing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/cap-theorem-and-pacelc/">CAP and PACELC</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/choosing-a-database/">Choosing a database</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/unique-id-generation/">Unique ID generation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Queues and delivery semantics</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/real-time-communication/">Real-time communication</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/deployment-strategies/">Deployment strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/security-fundamentals/">Security fundamentals</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/dns-and-web-request-lifecycle/">DNS and the request lifecycle</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/probabilistic-data-structures/">Probabilistic data structures</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/system-design/case-studies/">System Design Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/order-management-system/">Order Management System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/url-shortener/">URL Shortener</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/rate-limiter/">Rate Limiter</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/payment-system/">Payment System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/proximity-service/">Proximity Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/chat-system/">Chat System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/news-feed/">News Feed</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/notification-service/">Notification Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/video-streaming/">Video Streaming</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/web-crawler/">Web Crawler</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/search-autocomplete/">Search Autocomplete</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-key-value-store/">Distributed Key-Value Store</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/collaborative-editing/">Collaborative Editing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/stock-exchange/">Stock Exchange</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ride-sharing/">Ride Sharing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/metrics-monitoring/">Metrics and Alerting</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/flash-sale/">Flash Sale</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/file-storage-sync/">File Storage and Sync</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/gaming-leaderboard/">Gaming leaderboard</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/hotel-reservation/">Hotel reservation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/nearby-friends/" aria-current="page">Nearby friends</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/maps-and-routing/">Maps and routing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-message-queue/">Distributed message queue</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ad-click-aggregation/">Ad click aggregation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-email/">Distributed email</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/object-storage/">Object storage</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/digital-wallet/">Digital wallet</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/system-design/">Home</a></li>
+    <li><a href="/system-design/case-studies/">System Design Case Studies</a></li>
+    <li><span aria-current="page">Nearby friends</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Designing Nearby Friends</h1><p class="article__lede" itemprop="description">A live presence feature showing which friends are within a few kilometres: why a moving-object workload is the opposite of a static proximity search, a pub/sub channel per user, Redis geospatial indexes with short TTLs, location-update fan-out arithmetic, and the privacy design that has to come first.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--advanced">Advanced</span></li>
+  <li>26 min read</li>
+  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/case-study/">#Case-Study</a><a class="tag" href="/system-design/tags/geospatial/">#Geospatial</a><a class="tag" href="/system-design/tags/presence/">#Presence</a><a class="tag" href="/system-design/tags/websocket/">#Websocket</a><a class="tag" href="/system-design/tags/pubsub/">#Pubsub</a><a class="tag" href="/system-design/tags/privacy/">#Privacy</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/system-design/introduction/">Introduction</a>, <a href="/system-design/case-studies/proximity-service/">Proximity Service</a>, <a href="/system-design/building-blocks/real-time-communication/">Real-time communication</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#functional-requirements">Functional requirements</a></li>
+    <li><a href="#nonfunctional-requirements">Nonfunctional requirements</a></li>
+    <li><a href="#traffic-and-capacity-estimates">Traffic and capacity estimates</a></li>
+    <li><a href="#api-design">API design</a></li>
+    <li><a href="#why-a-static-proximity-index-is-the-wrong-tool">Why a static proximity index is the wrong tool</a></li>
+    <li><a href="#high-level-architecture">High-level architecture</a></li>
+    <li><a href="#component-responsibilities">Component responsibilities</a></li>
+    <li><a href="#data-flow">Data flow</a></li>
+    <li><a href="#deep-dive-cutting-the-133-million-message-fan-out">Deep dive: cutting the 13.3-million-message fan-out</a></li>
+    <li><a href="#deep-dive-the-pubsub-channel-per-user-choice">Deep dive: the pub/sub channel-per-user choice</a></li>
+    <li><a href="#deep-dive-stale-out-of-order-and-absent-positions">Deep dive: stale, out-of-order and absent positions</a></li>
+    <li><a href="#scaling">Scaling</a></li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#security">Security</a></li>
+    <li><a href="#observability">Observability</a></li>
+    <li><a href="#bottlenecks">Bottlenecks</a></li>
+    <li><a href="#design-alternatives">Design alternatives</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="overview">Overview<a class="heading-anchor" href="#overview" aria-label="Link to this section">#</a></h2>
+<p>Nearby Friends shows a user which of their friends are currently within a few kilometres, updating as everyone moves. It looks like a small variation on a <a href="/system-design/case-studies/proximity-service/">proximity service</a>, and it is almost the opposite problem.</p>
+<p>A proximity service searches a <strong>static</strong> index: restaurants do not move, so the index is written rarely and read often, and it can be built for read efficiency. Nearby Friends indexes <strong>moving objects</strong>: every user reports a new location every few seconds, so the index is written constantly, and any structure that is expensive to update is disqualified. The read pattern is also narrower — a user only ever asks about their own friends, not about everyone nearby — and that narrowness is what makes the design tractable.</p>
+<p>This design serves 100 million daily users who have opted in, and follows the <a href="/system-design/introduction/">18-step framework</a>.</p>
+<h2 id="functional-requirements">Functional requirements<a class="heading-anchor" href="#functional-requirements" aria-label="Link to this section">#</a></h2>
+<ol>
+<li>A user who has <strong>opted in</strong> sees friends who have also opted in and are within a configurable radius (default 5 km), with their approximate distance.</li>
+<li>The list <strong>updates live</strong> as either user moves, within seconds.</li>
+<li>A user can <strong>opt out</strong> at any time, instantly, and can opt out per friend.</li>
+<li>Distances are shown as <strong>approximate</strong> (&ldquo;about 1.2 km away&rdquo;), never as exact coordinates.</li>
+<li>Location history is <strong>not</strong> retained beyond a short operational window.</li>
+</ol>
+<p>Out of scope: friend graph management, maps and routing (see <a href="/system-design/case-studies/maps-and-routing/">maps and routing</a>), searching for nearby <em>places</em>, ride matching, and geofenced notifications (&ldquo;tell me when a friend arrives&rdquo;), which is a different and much heavier feature discussed under Design alternatives.</p>
+<h2 id="nonfunctional-requirements">Nonfunctional requirements<a class="heading-anchor" href="#nonfunctional-requirements" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Freshness:</strong> a friend&rsquo;s position is no more than <strong>30 seconds</strong> stale while both users are active.</li>
+<li><strong>Latency:</strong> an update reaches a watching friend in under <strong>2 seconds</strong> at p99.</li>
+<li><strong>Scale:</strong> 100 million opted-in daily users, 10 million concurrently active at peak.</li>
+<li><strong>Availability 99.9%.</strong> This is a convenience feature. Degrading to a slower refresh is strongly preferable to failing, and failing is preferable to showing wrong locations.</li>
+<li><strong>Privacy is a hard requirement, not a target.</strong> Location is among the most sensitive data a product can hold. Opt-in is explicit, opt-out is immediate, history is minimal, and precision is deliberately limited.</li>
+<li><strong>Consistency:</strong> eventual, within the freshness budget. Nobody needs a linearizable location.</li>
+</ul>
+<h2 id="traffic-and-capacity-estimates">Traffic and capacity estimates<a class="heading-anchor" href="#traffic-and-capacity-estimates" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Assumption</th>
+      <th>Value</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Opted-in daily users</td>
+      <td>100 million</td>
+    </tr>
+    <tr>
+      <td>Concurrently active at peak</td>
+      <td>10 million (10%)</td>
+    </tr>
+    <tr>
+      <td>Location update interval while active</td>
+      <td>every 30 s</td>
+    </tr>
+    <tr>
+      <td>Average friends per user</td>
+      <td>400</td>
+    </tr>
+    <tr>
+      <td>Share of friends also opted in and active</td>
+      <td>10%</td>
+    </tr>
+    <tr>
+      <td>Location record</td>
+      <td>100 bytes</td>
+    </tr>
+    <tr>
+      <td>Operational retention of last position</td>
+      <td>10 minutes (TTL)</td>
+    </tr>
+    <tr>
+      <td>Peak factor</td>
+      <td>already expressed as concurrent users</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Location updates in.</strong> 10 M active ÷ 30 s = <strong>333,000 updates/s</strong>. This is the headline number, and it is large: a third of a million writes a second, every second, forever.</p>
+<p><strong>Fan-out of updates.</strong> Each update must reach the active, opted-in friends watching that user: 400 × 10% = <strong>40 recipients</strong>. So 333,000 × 40 = <strong>13.3 million messages/s</strong> pushed to clients.</p>
+<p>That is the number that decides the architecture. State it early:</p>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">The fan-out is the system</span></p>
+  <div class="callout__body"><p>333,000 location writes a second is unremarkable for a sharded in-memory store. <strong>13.3 million outbound messages a second</strong> is the hard part, and it is 40× the input rate. Every design decision below exists to reduce or absorb that multiplier.</p></div>
+</aside><p><strong>Connections.</strong> 10 million concurrent WebSocket connections. At 50,000 per server: <strong>200 connection servers</strong>, plus buffer memory of 10 M × 10 KB = <strong>100 GB</strong> across the fleet.</p>
+<p><strong>Memory for live locations.</strong> 10 M active × 100 B = <strong>1 GB</strong> for current positions. Even holding all 100 M opted-in users&rsquo; last known position: 100 M × 100 B = <strong>10 GB</strong>. Small — and it should stay small, because a location store that grows is a location <em>history</em>, which this design deliberately does not keep.</p>
+<p><strong>Bandwidth.</strong> 13.3 M messages/s × 100 bytes = <strong>1.33 GB/s ≈ 10.6 Gbps</strong> of egress, before protocol overhead. With WebSocket framing and TLS, budget 15 Gbps.</p>
+<p><strong>What we deliberately do not store.</strong> 333,000 updates/s × 100 B × 86,400 = <strong>2.9 TB a day</strong> of location history, if we kept it. We do not. The TTL is the privacy control, and it is also a 1 PB-a-year cost saving.</p>
+<h2 id="api-design">API design<a class="heading-anchor" href="#api-design" aria-label="Link to this section">#</a></h2>
+<p>Location updates and pushes run over a WebSocket; the REST endpoints handle setup and consent.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-http" data-lang="http"><span class="line"><span class="cl"><span class="err">PUT /api/v1/nearby/settings
+</span></span></span><span class="line"><span class="cl"><span class="err">Content-Type: application/json
+</span></span></span><span class="line"><span class="cl"><span class="err">
+</span></span></span><span class="line"><span class="cl"><span class="err">{ &#34;enabled&#34;: true, &#34;radiusMeters&#34;: 5000, &#34;excludedFriendIds&#34;: [&#34;u-8831&#34;] }
+</span></span></span><span class="line"><span class="cl"><span class="err">
+</span></span></span><span class="line"><span class="cl"><span class="err">200 OK
+</span></span></span><span class="line"><span class="cl"><span class="err">{ &#34;enabled&#34;: true, &#34;radiusMeters&#34;: 5000, &#34;excludedFriendIds&#34;: [&#34;u-8831&#34;],
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;updatedAt&#34;: &#34;2026-11-28T09:14:02Z&#34; }
+</span></span></span></code></pre></div><div class="highlight"><pre tabindex="0" class="chroma"><code class="language-http" data-lang="http"><span class="line"><span class="cl"><span class="err">GET /api/v1/nearby/friends
+</span></span></span><span class="line"><span class="cl"><span class="err">
+</span></span></span><span class="line"><span class="cl"><span class="err">200 OK
+</span></span></span><span class="line"><span class="cl"><span class="err">{
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;friends&#34;: [
+</span></span></span><span class="line"><span class="cl"><span class="err">    { &#34;userId&#34;: &#34;u-4192&#34;, &#34;approxDistanceMeters&#34;: 1200, &#34;bearing&#34;: &#34;NE&#34;,
+</span></span></span><span class="line"><span class="cl"><span class="err">      &#34;lastSeen&#34;: &#34;2026-11-28T09:13:47Z&#34; },
+</span></span></span><span class="line"><span class="cl"><span class="err">    { &#34;userId&#34;: &#34;u-7701&#34;, &#34;approxDistanceMeters&#34;: 3400, &#34;bearing&#34;: &#34;S&#34;,
+</span></span></span><span class="line"><span class="cl"><span class="err">      &#34;lastSeen&#34;: &#34;2026-11-28T09:13:51Z&#34; }
+</span></span></span><span class="line"><span class="cl"><span class="err">  ],
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;asOf&#34;: &#34;2026-11-28T09:14:02Z&#34;
+</span></span></span><span class="line"><span class="cl"><span class="err">}
+</span></span></span></code></pre></div><p>Over the WebSocket, two message types in each direction:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-json" data-lang="json"><span class="line"><span class="cl"><span class="c1">// client -&gt; server, every 30 s while the feature is open
+</span></span></span><span class="line"><span class="cl"><span class="p">{</span> <span class="nt">&#34;type&#34;</span><span class="p">:</span> <span class="s2">&#34;location&#34;</span><span class="p">,</span> <span class="nt">&#34;lat&#34;</span><span class="p">:</span> <span class="mf">48.8566</span><span class="p">,</span> <span class="nt">&#34;lon&#34;</span><span class="p">:</span> <span class="mf">2.3522</span><span class="p">,</span> <span class="nt">&#34;accuracyMeters&#34;</span><span class="p">:</span> <span class="mi">12</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&#34;capturedAt&#34;</span><span class="p">:</span> <span class="s2">&#34;2026-11-28T09:14:01Z&#34;</span> <span class="p">}</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="c1">// server -&gt; client, when a watched friend moves or leaves the radius
+</span></span></span><span class="line"><span class="cl"><span class="p">{</span> <span class="nt">&#34;type&#34;</span><span class="p">:</span> <span class="s2">&#34;friend_update&#34;</span><span class="p">,</span> <span class="nt">&#34;userId&#34;</span><span class="p">:</span> <span class="s2">&#34;u-4192&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&#34;approxDistanceMeters&#34;</span><span class="p">:</span> <span class="mi">1200</span><span class="p">,</span> <span class="nt">&#34;bearing&#34;</span><span class="p">:</span> <span class="s2">&#34;NE&#34;</span> <span class="p">}</span>
+</span></span><span class="line"><span class="cl"><span class="p">{</span> <span class="nt">&#34;type&#34;</span><span class="p">:</span> <span class="s2">&#34;friend_left&#34;</span><span class="p">,</span> <span class="nt">&#34;userId&#34;</span><span class="p">:</span> <span class="s2">&#34;u-7701&#34;</span> <span class="p">}</span>
+</span></span></code></pre></div><p>Three decisions worth defending:</p>
+<ul>
+<li><strong>The server never returns a friend&rsquo;s coordinates</strong>, only a distance and a coarse bearing. A client that receives latitude and longitude can plot an exact position, and two such readings give a track. Returning distance alone makes trilateration harder, though not impossible — see Security.</li>
+<li><strong>The client sends <code>capturedAt</code>.</strong> Mobile clients buffer while offline and flush on reconnect. Without a capture time the server cannot discard stale readings, and a user appears to teleport backwards.</li>
+<li><strong>Updates only flow while the feature is in the foreground.</strong> Background location is a battery and privacy cost that this feature does not need, and making that explicit in the protocol — the socket closes when the view closes — is part of the design.</li>
+</ul>
+<h2 id="why-a-static-proximity-index-is-the-wrong-tool">Why a static proximity index is the wrong tool<a class="heading-anchor" href="#why-a-static-proximity-index-is-the-wrong-tool" aria-label="Link to this section">#</a></h2>
+<p>Worth making concrete, because it is the heart of the question.</p>
+<p>A <a href="/system-design/case-studies/proximity-service/">proximity service</a> for businesses typically uses a geohash or quadtree index in a database, with the index built once and read millions of times. Its costs sit in the right places: an expensive write amortised over many reads.</p>
+<p>Here, the ratio inverts.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Property</th>
+      <th>Static places</th>
+      <th>Moving friends</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Writes</td>
+      <td>Thousands a day</td>
+      <td>333,000 a second</td>
+    </tr>
+    <tr>
+      <td>Reads</td>
+      <td>Millions a second</td>
+      <td>Narrow: only your own friends</td>
+    </tr>
+    <tr>
+      <td>Index lifetime of an entry</td>
+      <td>Years</td>
+      <td>Seconds</td>
+    </tr>
+    <tr>
+      <td>Durability needed</td>
+      <td>High</td>
+      <td>None — a lost position is replaced in 30 s</td>
+    </tr>
+    <tr>
+      <td>Query shape</td>
+      <td>&ldquo;everything within r of a point&rdquo;</td>
+      <td>&ldquo;where are these 400 specific users?&rdquo;</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Two consequences:</p>
+<ol>
+<li><strong>A durable, disk-backed geospatial index is wasted work.</strong> Each entry is overwritten before it is read more than a handful of times. Write amplification from B-tree or quadtree maintenance dominates. The store must be in memory, and it need not be durable at all.</li>
+<li><strong>You do not need a spatial query.</strong> This is the insight that collapses the problem. A user&rsquo;s friend list is known and bounded at ~400. Rather than asking &ldquo;who is near me?&rdquo; — a spatial search over 10 million moving points — you ask &ldquo;where are these 400 user ids?&rdquo;, which is 400 key lookups, and then compute distances in the application. A hash map by user id beats any spatial index for this query.</li>
+</ol>
+<p>A spatial index is still useful for one thing: deciding <em>whether</em> an update is worth forwarding. More on that below.</p>
+<h2 id="high-level-architecture">High-level architecture<a class="heading-anchor" href="#high-level-architecture" aria-label="Link to this section">#</a></h2>
+<p class="interactive-diagram">
+  <a class="button" href="/system-design/diagrams/nearby-friends.html">Open the interactive diagram: Nearby Friends architecture</a>
+  <span class="interactive-diagram__note">Standalone page with zoom, light/dark themes and SVG/PNG export, generated with Archify.</span>
+</p>
+
+<figure class="diagram" aria-label="Nearby Friends architecture"><figcaption class="diagram__title">Nearby Friends architecture</figcaption>
+  <pre class="mermaid">flowchart LR
+    C((Clients)) &lt;--&gt;|WebSocket| WS[Connection tier&lt;br/&gt;200 servers&lt;br/&gt;stateless logic]
+    WS --&gt; LOC[Location service]
+    LOC --&gt; R[(Redis cluster&lt;br/&gt;last position by user&lt;br/&gt;TTL 10 min)]
+    LOC --&gt; PS[(Pub/sub&lt;br/&gt;channel per user)]
+    PS --&gt; WS
+    WS --&gt; SUB[Subscription manager]
+    SUB --&gt; FR[(Friend graph&lt;br/&gt;+ consent cache)]
+    LOC -.-&gt;|sampled, aggregated| M[(Metrics)]
+    FR --- CONS[Consent service&lt;br/&gt;opt-in, exclusions]</pre>
+</figure>
+<h2 id="component-responsibilities">Component responsibilities<a class="heading-anchor" href="#component-responsibilities" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Connection tier</strong> — holds the 10 million WebSocket connections. Receives location updates, publishes them, and forwards messages from the pub/sub channels its connected clients are subscribed to. Deliberately thin: it holds sockets and subscriptions, not business logic.</li>
+<li><strong>Location service</strong> — validates and writes the latest position per user to Redis with a TTL, and publishes the update to that user&rsquo;s channel. Stateless.</li>
+<li><strong>Redis cluster</strong> — <code>user:{id}:loc</code> holding the last position, with a 10-minute TTL so an inactive user disappears without a delete. Sharded by user id.</li>
+<li><strong>Pub/sub</strong> — one channel per user. A watcher subscribes to the channels of the friends they are watching.</li>
+<li><strong>Subscription manager</strong> — when a client connects, resolves its friend list, applies consent, and subscribes the connection to the right channels. When a friend goes out of range or revokes consent, unsubscribes.</li>
+<li><strong>Friend graph and consent cache</strong> — the bounded friend list and per-friend exclusions, cached aggressively because they are read on every connection and change rarely.</li>
+<li><strong>Consent service</strong> — the authority on who may see whom. Revocation here must take effect within seconds, which is a design constraint on the caches in front of it.</li>
+</ul>
+<h2 id="data-flow">Data flow<a class="heading-anchor" href="#data-flow" aria-label="Link to this section">#</a></h2>
+<p><strong>A location update, end to end.</strong></p>
+<figure class="diagram" aria-label="Location update and fan-out"><figcaption class="diagram__title">Location update and fan-out</figcaption>
+  <pre class="mermaid">sequenceDiagram
+    participant A as Alice (moving)
+    participant WA as Connection server A
+    participant L as Location service
+    participant R as Redis
+    participant P as Pub/sub
+    participant WB as Connection server B
+    participant B as Bob (watching)
+    A-&gt;&gt;WA: location lat/lon, capturedAt
+    WA-&gt;&gt;L: update
+    L-&gt;&gt;L: discard if capturedAt older than stored
+    L-&gt;&gt;R: SET user:alice:loc, EX 600
+    L-&gt;&gt;P: PUBLISH chan:alice
+    P-&gt;&gt;WB: fan-out to subscribers
+    WB-&gt;&gt;WB: compute distance to Bob&#39;s last position
+    alt within Bob&#39;s radius
+        WB-&gt;&gt;B: friend_update, approx 1.2 km, NE
+    else outside radius
+        WB-&gt;&gt;B: friend_left (once, then suppress)
+    end</pre>
+</figure>
+<p>The distance computation happens <strong>on the connection server holding the watcher</strong>, not centrally. That server already knows Bob&rsquo;s own last position (it received his updates) and receives Alice&rsquo;s new position from the channel, so the comparison is local arithmetic with no extra lookup. This is the single most important placement decision in the design: it turns a 13.3-million-per-second distributed computation into local work spread across 200 machines.</p>
+<p><strong>Opening the feature.</strong> Client connects, authenticates, and sends its first location. The subscription manager loads the friend list (400 ids), filters by consent and by &ldquo;has a live position in Redis&rdquo;, batch-reads those positions with a pipelined <code>MGET</code>, computes distances, returns the initial list, and subscribes the connection to the channels of friends currently within a generous radius. Roughly: one friend-graph read, one consent read, one pipelined Redis read of 400 keys, 40 subscriptions.</p>
+<p><strong>Closing it.</strong> Socket closes, subscriptions are dropped, and the user&rsquo;s position expires by TTL within 10 minutes. No explicit cleanup is required for correctness, which matters because clients disappear without saying goodbye.</p>
+<h2 id="deep-dive-cutting-the-133-million-message-fan-out">Deep dive: cutting the 13.3-million-message fan-out<a class="heading-anchor" href="#deep-dive-cutting-the-133-million-message-fan-out" aria-label="Link to this section">#</a></h2>
+<p>The naive design publishes every update to every watcher: 13.3 M messages/s. Four reductions, each worth stating with its arithmetic.</p>
+<p><strong>1. Subscribe only to friends who could plausibly be nearby.</strong> A friend 400 km away cannot enter a 5 km radius within the next few minutes, so there is no reason to receive their updates. Subscribe to a friend&rsquo;s channel only when they are within, say, 30 km — a buffer wide enough that approach is detected long before arrival. For a typical user, the share of friends within 30 km is far below 10%; using 3% rather than 10% cuts fan-out from 13.3 M to <strong>4 M messages/s</strong>, a 3× reduction for one filter.</p>
+<p>Re-evaluating &ldquo;who could plausibly be nearby&rdquo; is itself a spatial query — and this is where a coarse spatial index earns its place. Maintain a Redis geospatial set per region (<code>GEOADD</code>) updated at a much lower frequency, say once a minute, and use it to refresh each user&rsquo;s candidate set periodically rather than on every update.</p>
+<p><strong>2. Suppress updates that do not change anything.</strong> A user sitting in a café sends an identical position every 30 seconds. If the reported position has moved less than the display precision (say 100 m) and the previous update was less than two minutes ago, publish nothing. For a population where most active users are stationary most of the time, this removes a large majority of publishes. Assume 60% stationary: <strong>4 M drops to 1.6 M messages/s</strong>.</p>
+<p><strong>3. Batch per watcher.</strong> A watcher with 40 nearby friends may receive several updates within the same second. Coalesce them in the connection server into one message per client per second. This does not reduce the pub/sub traffic but cuts client-bound messages and, more importantly, mobile radio wake-ups — which is a battery decision, and battery is why users turn features like this off.</p>
+<p><strong>4. Adapt the reporting interval.</strong> A stationary user does not need to report every 30 seconds; a user in a vehicle may need to report more often. Let the client adjust: 30 s while walking, 120 s while still, 10 s while moving fast and a friend is close. The server sends the desired interval as a hint. This reduces the 333,000/s input itself, which is the only reduction that helps every downstream stage at once.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Reduction</th>
+      <th>Messages/s</th>
+      <th>Cumulative factor</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Naive: every update to every friend</td>
+      <td>13,300,000</td>
+      <td>1×</td>
+    </tr>
+    <tr>
+      <td>Subscribe within 30 km only</td>
+      <td>4,000,000</td>
+      <td>3.3×</td>
+    </tr>
+    <tr>
+      <td>Suppress sub-threshold movement</td>
+      <td>1,600,000</td>
+      <td>8.3×</td>
+    </tr>
+    <tr>
+      <td>Adaptive interval (input halved)</td>
+      <td>800,000</td>
+      <td>16.6×</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Eight hundred thousand messages a second across 200 connection servers is 4,000 per server — ordinary. The design went from infeasible to routine through four filters, none of which is clever; they are all just refusals to send information nobody will use.</p>
+<h2 id="deep-dive-the-pubsub-channel-per-user-choice">Deep dive: the pub/sub channel-per-user choice<a class="heading-anchor" href="#deep-dive-the-pubsub-channel-per-user-choice" aria-label="Link to this section">#</a></h2>
+<p>A channel per user is a lot of channels — 10 million live ones at peak. It is still the right shape, and the alternatives show why.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Approach</th>
+      <th>How it works</th>
+      <th>Why not</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Channel per user</strong> (chosen)</td>
+      <td>Publisher writes once to its own channel; watchers subscribe</td>
+      <td>Publish is O(1) for the publisher; the broker handles fan-out; subscriptions are exactly the consent relationship</td>
+    </tr>
+    <tr>
+      <td>Channel per geographic cell</td>
+      <td>Publish to the cell you are in; subscribe to your cell and neighbours</td>
+      <td>Breaks the friend filter: you receive every stranger in your cell, so a busy city centre cell is a firehose. Also requires handling cell-boundary churn</td>
+    </tr>
+    <tr>
+      <td>Direct server-to-server push</td>
+      <td>Location service looks up each watcher&rsquo;s connection server and sends directly</td>
+      <td>Requires a global connection registry read per update — 333,000 lookups a second returning 40 rows each — and re-implements a broker, badly</td>
+    </tr>
+    <tr>
+      <td>Polling</td>
+      <td>Clients ask every 10 s for their friends&rsquo; positions</td>
+      <td>10 M ÷ 10 s = 1 M requests/s each reading 400 keys = 400 M key reads/s. Worse than the push it replaces, and less fresh</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The channel-per-user model also makes revocation clean: withdrawing consent is an unsubscribe, enforced at the subscription layer, so a revoked watcher stops receiving data without the publisher knowing or caring.</p>
+<p>Operationally, 10 million channels is within reach for Redis pub/sub sharded across a cluster, or for a purpose-built broker. The cost to watch is the <strong>subscription churn</strong>: every user opening the feature creates ~40 subscriptions and every close drops them, so at 10 M concurrent users with a 5-minute average session, that is 10 M ÷ 300 s × 40 × 2 = <strong>2.7 million subscribe/unsubscribe operations a second</strong>. That is a real number and it is often the thing that actually breaks. Mitigate it by keeping subscriptions for a grace period after disconnect, since mobile clients reconnect constantly.</p>
+<h2 id="deep-dive-stale-out-of-order-and-absent-positions">Deep dive: stale, out-of-order and absent positions<a class="heading-anchor" href="#deep-dive-stale-out-of-order-and-absent-positions" aria-label="Link to this section">#</a></h2>
+<p>Mobile location data is messy in ways that produce visible bugs.</p>
+<p><strong>Out-of-order updates.</strong> A client buffers while in a tunnel and flushes three readings at once, newest first. Writing them in arrival order leaves the oldest as &ldquo;current&rdquo;, and the friend appears to jump backwards. Fix: compare <code>capturedAt</code> with the stored value and discard anything older. In Redis this is a small Lua script, so the compare-and-set is atomic.</p>
+<p><strong>Clock skew on the client.</strong> <code>capturedAt</code> comes from a device whose clock may be wrong by minutes. Reject readings more than a few minutes in the future, and treat a reading far in the past as stale rather than trusting it. Where precision matters, use the server&rsquo;s receipt time as the authority and the client&rsquo;s time only for ordering within one batch.</p>
+<p><strong>Low-accuracy readings.</strong> A GPS fix with 2 km of accuracy is worse than no fix for a 5 km radius feature. Carry <code>accuracyMeters</code> and either discard readings above a threshold or widen the displayed distance band to match — &ldquo;within about 2 km&rdquo; rather than &ldquo;1.2 km away&rdquo;.</p>
+<p><strong>The absent friend.</strong> A friend whose TTL has expired is not &ldquo;far away&rdquo;, they are <em>unknown</em>. These are different states and the interface must distinguish them, or users conclude a friend left when their battery died. Hence <code>lastSeen</code> in the response, and a <code>friend_left</code> message that the client can render as &ldquo;no longer sharing&rdquo; rather than &ldquo;moved away&rdquo;.</p>
+<p><strong>Oscillation at the radius boundary.</strong> A friend hovering at 5,000 m generates alternating <code>friend_update</code> and <code>friend_left</code> messages. Apply hysteresis: enter the list at 5,000 m, leave it only beyond 5,500 m. Without this, the list flickers and the client burns battery redrawing.</p>
+<h2 id="scaling">Scaling<a class="heading-anchor" href="#scaling" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Connection tier</strong> — 200 servers at peak, scaled on concurrent connections rather than CPU. Connections are long-lived, so scaling out does not rebalance existing load: new capacity only takes new connections, which means scaling must be anticipatory. Drain by refusing new connections and letting sessions end naturally.</li>
+<li><strong>Location service</strong> — stateless, scaled on update rate. 333,000 updates/s at ~0.2 ms of CPU each needs roughly 70 cores, call it 15 servers at 60% utilisation, 24 across three zones.</li>
+<li><strong>Redis</strong> — sharded by user id. 333,000 writes/s plus the periodic candidate-set reads spread across, say, 12 shards is 28,000 ops/s per shard, comfortable. Memory is 10 GB total, so shard count is driven by throughput and blast radius, not capacity.</li>
+<li><strong>Pub/sub</strong> — the component most likely to need its own scaling story. Shard channels by user id, co-locating a user&rsquo;s channel with their location shard so a publish is one node&rsquo;s work.</li>
+<li><strong>Friend graph</strong> — read-heavy and cacheable. 10 M connections per peak period × 400 ids is a lot of graph reads, so cache the adjacency list per user with a short TTL and invalidate on friendship change.</li>
+<li><strong>Geographic sharding</strong> — at a larger scale, partition the whole stack by region, since friends are overwhelmingly in the same region as each other. Cross-region friendships are the exception and can be served by cross-region channel subscription, accepting higher latency for them.</li>
+</ul>
+<h2 id="failure-handling">Failure handling<a class="heading-anchor" href="#failure-handling" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Failure</th>
+      <th>Behaviour</th>
+      <th>Recovery</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Connection server lost</td>
+      <td>~50,000 clients disconnected</td>
+      <td>Clients reconnect to another server, resend location, re-subscribe. Grace-period subscriptions reduce the thundering herd. Budget for the reconnect spike: 50,000 clients × 40 subscriptions = 2 M subscribe operations in a few seconds</td>
+    </tr>
+    <tr>
+      <td>Redis shard lost</td>
+      <td>Positions for that id range unavailable</td>
+      <td>Friends on that shard show as &ldquo;unknown&rdquo;, not as &ldquo;far away&rdquo;. Positions self-heal within one update interval — this is why not being durable is acceptable</td>
+    </tr>
+    <tr>
+      <td>Pub/sub shard lost</td>
+      <td>Updates for those users stop flowing</td>
+      <td>Clients fall back to polling <code>GET /nearby/friends</code> every 30 s, which is slower and correct. The REST path exists precisely as this fallback</td>
+    </tr>
+    <tr>
+      <td>Friend graph unavailable</td>
+      <td>New connections cannot resolve subscriptions</td>
+      <td>Serve from the cache, accepting staleness in friendship but <strong>not</strong> in consent — see below</td>
+    </tr>
+    <tr>
+      <td>Consent service unavailable</td>
+      <td>Cannot verify who may see whom</td>
+      <td><strong>Fail closed.</strong> Do not serve locations from a stale consent cache beyond a short bounded window. A privacy feature that fails open is a breach</td>
+    </tr>
+    <tr>
+      <td>Client sends a flood of updates</td>
+      <td>One user could publish thousands a second</td>
+      <td>Rate-limit per connection in the connection tier, and drop rather than queue</td>
+    </tr>
+    <tr>
+      <td>Mass reconnect after a network event</td>
+      <td>Correlated subscription storm</td>
+      <td>Jittered reconnect backoff in the client, and a connection admission limit per server</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--warning" role="note">
+  <p class="callout__title"><span class="callout__label">Warning</span><span class="callout__heading">Fail closed on consent, fail open on everything else</span></p>
+  <div class="callout__body"><p>Every other component in this design degrades by showing less information. The consent path is the one that must degrade by showing <em>nothing</em>. A cached &ldquo;yes&rdquo; that outlives a revocation is the single worst failure this system can have, so bound the consent cache TTL to seconds and propagate revocations as explicit invalidations rather than relying on expiry.</p></div>
+</aside><h2 id="security">Security<a class="heading-anchor" href="#security" aria-label="Link to this section">#</a></h2>
+<p>Privacy is the design, not a section at the end. It belongs in every layer.</p>
+<ul>
+<li><strong>Explicit, revocable opt-in.</strong> Default off. Enabling is a deliberate act. Disabling takes effect immediately: the setting write invalidates the consent cache, drops the user&rsquo;s subscriptions, and deletes their position from Redis rather than waiting for the TTL.</li>
+<li><strong>Per-friend exclusion.</strong> Users need to share with most friends and not with a specific one. Enforce it at subscription time so the excluded friend&rsquo;s connection never receives the data, rather than filtering in the client.</li>
+<li><strong>Mutual consent.</strong> A user sees only friends who have also opted in. One-directional visibility is a stalking tool.</li>
+<li><strong>Coarse output.</strong> Return distance and bearing, bucketed — 100 m granularity under 1 km, 500 m above. Never return coordinates.</li>
+<li><strong>Resist trilateration.</strong> Distance alone is not safe: a watcher who moves to three positions and records the reported distance each time can compute a friend&rsquo;s exact location. Defences: quantise distances to buckets, add a small consistent jitter per (watcher, target, time window) so repeated queries do not average out, and rate-limit how often a watcher&rsquo;s own position change triggers a recomputation. This attack is the reason &ldquo;we only send distance&rdquo; is not by itself a privacy argument.</li>
+<li><strong>No location history.</strong> A 10-minute TTL and no write-behind to durable storage. Metrics are aggregated and never include a coordinate. If product asks for history, that is a separate system with its own consent, retention policy and legal review — not a flag on this one.</li>
+<li><strong>Minimal logging.</strong> Locations must not reach application logs, traces or error reports. This needs active enforcement: a stack trace containing a request body is a location leak.</li>
+<li><strong>Encrypt in transit and at rest.</strong> TLS on the socket, encryption on the Redis cluster, and the position keyed by an internal id rather than anything externally meaningful.</li>
+<li><strong>Audit access.</strong> Any internal query that can read a user&rsquo;s position is logged with the operator identity. Support tooling should show &ldquo;sharing: on&rdquo; and never a position.</li>
+</ul>
+<h2 id="observability">Observability<a class="heading-anchor" href="#observability" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Location updates per second, in and after suppression — the ratio is the suppression filter&rsquo;s effectiveness and should be tracked as a product metric, not just a system one.</li>
+<li>Fan-out messages per second, and messages per watcher per second.</li>
+<li>Subscribe and unsubscribe operations per second, with the churn rate. This is the metric most likely to precede an incident.</li>
+<li>End-to-end freshness: the time from <code>capturedAt</code> to delivery at the watcher, at p50, p99, p999, against the 2-second budget.</li>
+<li>Connections per server, and the rebalance pressure as the fleet scales.</li>
+<li>Share of friends in the &ldquo;unknown&rdquo; state, which is the honest measure of whether the feature appears to work.</li>
+<li>Consent revocation propagation time. <strong>Alert if it exceeds a few seconds.</strong></li>
+<li>Positions deleted on opt-out, as a count, to prove the delete path runs.</li>
+</ul>
+<p>Explicitly <strong>not</strong> collected: any metric or log line carrying a coordinate, and any per-user location sample for debugging.</p>
+<h2 id="bottlenecks">Bottlenecks<a class="heading-anchor" href="#bottlenecks" aria-label="Link to this section">#</a></h2>
+<p>The binding constraint is <strong>pub/sub subscription churn</strong>, not message volume. Messages are smoothed by the four filters; subscriptions spike when users open the feature or when a connection server fails and its clients re-subscribe elsewhere. The mitigation — grace-period retention of subscriptions plus jittered reconnects — is operational rather than architectural, which is typical of connection-heavy systems.</p>
+<p>The second bottleneck is <strong>mobile battery and radio</strong>, which is not a server metric at all but determines whether the feature survives contact with users. Adaptive intervals and per-second coalescing exist for this reason, and they are the right trade even though they make the server-side design slightly more complex.</p>
+<h2 id="design-alternatives">Design alternatives<a class="heading-anchor" href="#design-alternatives" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Peer-to-peer within a mesh.</strong> Clients exchange positions directly after a server-mediated introduction. Removes the server fan-out entirely and is unworkable on mobile networks (NAT, battery, backgrounding), and it hands a friend&rsquo;s raw coordinates to another device, which is worse for privacy.</li>
+<li><strong>Cell-based broadcast.</strong> Publish to a geographic cell and filter friends on the client. Simple server side, and it sends every user&rsquo;s position to everyone in their cell — unacceptable privacy, and a firehose in dense areas.</li>
+<li><strong>Pull-only.</strong> Drop the push tier and poll. Four times the request load for one-third the freshness, and far simpler: genuinely the right answer for a product that can accept a 60-second refresh and wants to ship in a month.</li>
+<li><strong>Geofenced notifications</strong> (&ldquo;tell me when a friend arrives at the office&rdquo;). Reverses the problem: instead of 400 candidate friends per user, you have a set of static geofences that moving users must be tested against, which <em>does</em> need a spatial index over regions, evaluated per update. 333,000 updates/s against millions of geofences is a heavier system and is why the two features are usually built separately.</li>
+<li><strong>Edge computation.</strong> Run distance computation in regional points of presence near users. Reduces latency for the common same-region case and multiplies the operational surface. Reasonable at a very large scale.</li>
+</ul>
+<h2 id="trade-offs">Trade-offs<a class="heading-anchor" href="#trade-offs" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Friend-list lookup over spatial search.</strong> A bounded friend list makes 400 key reads beat any spatial index, and it means the design cannot answer &ldquo;who is near me?&rdquo; for strangers at all. That is a feature, not a limitation: the privacy model depends on it.</li>
+<li><strong>In-memory and non-durable over persisted.</strong> Losing a position costs 30 seconds of staleness and nothing else, so durability would be paid for and never used. The cost is that a Redis shard failure makes friends show as unknown rather than stale.</li>
+<li><strong>Channel per user over cell channels.</strong> Ten million channels and 2.7 million churn operations a second, in exchange for consent-aligned delivery and O(1) publishes. Cell channels are cheaper to operate and leak strangers&rsquo; positions.</li>
+<li><strong>Aggressive suppression over always-fresh.</strong> Four filters cut fan-out 16× and mean a friend&rsquo;s displayed position may be up to two minutes old while they are stationary. Since a stationary friend&rsquo;s position has not changed, this is staleness without error — the best kind of trade.</li>
+<li><strong>Coarse distances over precise ones.</strong> Buckets and jitter make the feature less useful (you cannot tell 1.0 km from 1.1 km) and make trilateration meaningfully harder. For location data, this is the correct direction to err.</li>
+<li><strong>Fail closed on consent</strong> means the feature goes dark during a consent-service outage rather than degrading. That is the right call and it does lower the achievable availability, which is why the target is 99.9% rather than 99.99%.</li>
+</ul>
+<h2 id="interview-follow-up-questions">Interview follow-up questions<a class="heading-anchor" href="#interview-follow-up-questions" aria-label="Link to this section">#</a></h2>
+<p><strong>&ldquo;Why not reuse the geohash index from the proximity service?&rdquo;</strong> Because the workload inverts. That index is built for many reads per write; here every entry is overwritten every 30 seconds, so index maintenance dominates. And the query is not spatial: a user asks about 400 known ids, which is a hash lookup, not a radius search.</p>
+<p><strong>&ldquo;Walk me through the fan-out arithmetic.&rdquo;</strong> 10 million active users reporting every 30 seconds is 333,000 updates/s. Each reaches roughly 40 active, opted-in friends, so 13.3 million messages/s. Four filters — subscribe within 30 km, suppress sub-threshold movement, coalesce per watcher per second, and adapt the reporting interval — bring that to about 800,000/s, or 4,000 per connection server.</p>
+<p><strong>&ldquo;Where do you compute the distance, and why there?&rdquo;</strong> On the connection server holding the <em>watcher</em>. It already has the watcher&rsquo;s last position and receives the friend&rsquo;s new one from the channel, so the comparison is local arithmetic. Computing centrally would mean 13.3 million distance computations a second plus a lookup of the watcher&rsquo;s position for each.</p>
+<p><strong>&ldquo;A user turns the feature off. Describe exactly what happens.&rdquo;</strong> The settings write invalidates the consent cache entry, the subscription manager drops both directions of subscription for that user, and their position key is deleted from Redis immediately rather than left to expire. Watchers receive <code>friend_left</code>. If the consent service is unavailable, the whole feature fails closed rather than serving a stale &ldquo;yes&rdquo;.</p>
+<p><strong>&ldquo;Could a determined watcher work out a friend&rsquo;s exact address?&rdquo;</strong> With naive distance reporting, yes — three distance readings from known positions trilaterate a point. That is why distances are quantised into buckets, a stable per-pair jitter is applied so repeated samples do not average out, and recomputation is rate-limited. It is a mitigation rather than a proof of impossibility, which is worth saying plainly.</p>
+<p><strong>&ldquo;What happens when 50,000 clients reconnect at once after a server dies?&rdquo;</strong> Each needs a friend-graph read, a consent check, 400 position reads and ~40 subscriptions: around 2 million subscribe operations and 20 million key reads compressed into a few seconds. Jittered client backoff, per-server admission limits, and retaining subscriptions for a grace period after disconnect are what keep that from becoming a cascade.</p>
+<p><strong>&ldquo;How would you add &rsquo;notify me when a friend gets home&rsquo;?&rdquo;</strong> As a separate system. It inverts the index: static geofences tested against every location update, rather than a friend list queried on demand. That needs a spatial index over regions evaluated 333,000 times a second, plus its own consent model, since a geofence reveals a place you care about.</p>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>Why is indexing moving objects different from indexing static places?</strong> The write-to-read ratio inverts. A static index pays an expensive write once and serves millions of reads; a moving-object index overwrites every entry every few seconds, so index maintenance dominates and durability is pointless. In-memory, cheap-to-update structures win.</p>
+<p><strong>What makes the spatial query unnecessary here?</strong> The friend list is known and bounded. &ldquo;Where are these 400 users?&rdquo; is 400 pipelined key lookups by id; &ldquo;who is within 5 km of me?&rdquo; is a search over 10 million moving points. The narrower question is both cheaper and the only one the privacy model permits.</p>
+<p><strong>Name the four fan-out reductions and the factor they achieve together.</strong> Subscribe only to friends within a generous buffer radius; suppress updates where movement is below display precision; coalesce messages per watcher per second; adapt the client&rsquo;s reporting interval. Together about 16×, from 13.3 million messages a second to 800,000.</p>
+<p><strong>A friend&rsquo;s TTL expires. What should the user see?</strong> &ldquo;No longer sharing&rdquo; or &ldquo;last seen 12 minutes ago&rdquo; — never &ldquo;far away&rdquo;. Absent and distant are different states, and collapsing them makes the product look broken when someone&rsquo;s battery dies.</p>
+<p><strong>Which component fails closed, and why is it the only one?</strong> Consent. Every other failure degrades by showing less or staler information, which is acceptable. A stale consent cache that outlives a revocation discloses a location the user has forbidden — the one failure mode this system must not have.</p>
+<h2 id="summary">Summary<a class="heading-anchor" href="#summary" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Nearby Friends is a <strong>moving-object</strong> problem, the inverse of static proximity search: 333,000 writes a second, each read a handful of times, needing no durability.</li>
+<li>The <strong>friend list replaces the spatial query.</strong> 400 known ids is a pipelined hash read, not a radius search — cheaper, and aligned with the privacy model.</li>
+<li><strong>Fan-out, not ingest, is the hard part:</strong> 13.3 million messages a second naively. Four filters cut it ~16×, to 4,000 per connection server.</li>
+<li>Use a <strong>pub/sub channel per user</strong>, co-located with that user&rsquo;s location shard. Subscriptions <em>are</em> the consent relationship, so revocation is an unsubscribe.</li>
+<li>Compute distance <strong>on the watcher&rsquo;s connection server</strong>, where both positions are already present.</li>
+<li>Positions live <strong>in memory with a short TTL</strong>. The TTL is the privacy control and the reason durability is unnecessary.</li>
+<li>Handle messy mobile reality explicitly: out-of-order readings, clock skew, poor accuracy, absent friends, and boundary oscillation.</li>
+<li><strong>Consent fails closed.</strong> Everything else degrades gracefully; the privacy path does not get to.</li>
+</ul>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/system-design/case-studies/proximity-service/">Designing a Proximity Service</a> — the static counterpart</li>
+<li><a href="/system-design/case-studies/maps-and-routing/">Designing Maps and Routing</a></li>
+<li><a href="/system-design/case-studies/chat-system/">Designing a Chat System</a> — the same connection-tier problem</li>
+<li><a href="/system-design/building-blocks/real-time-communication/">Long Polling, WebSockets and Server-Sent Events</a></li>
+<li><a href="/system-design/case-studies/ride-sharing/">Designing a Ride-Sharing Service</a></li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Alex Xu and Sahn Lam. <em>System Design Interview — An Insider&rsquo;s Guide, Volume 2</em>. Chapter on nearby friends.</li>
+<li>Redis documentation: <code>GEOADD</code>/<code>GEOSEARCH</code>, key expiry semantics, and pub/sub sharding in cluster mode.</li>
+<li>Google. <em>S2 Geometry</em> library documentation, on hierarchical cell identifiers for the coarse candidate-set index.</li>
+<li>Apple and Android platform guidance on significant-change location monitoring and background location limits, which drive the adaptive-interval design.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/proximity-service/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Proximity Service</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/maps-and-routing/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Maps and routing</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/chat-system/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Chat System</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/ride-sharing/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Ride Sharing</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/ad-click-aggregation/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Ad click aggregation</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/system-design/case-studies/hotel-reservation/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Hotel reservation</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/system-design/case-studies/maps-and-routing/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Maps and routing</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#functional-requirements">Functional requirements</a></li>
+    <li><a href="#nonfunctional-requirements">Nonfunctional requirements</a></li>
+    <li><a href="#traffic-and-capacity-estimates">Traffic and capacity estimates</a></li>
+    <li><a href="#api-design">API design</a></li>
+    <li><a href="#why-a-static-proximity-index-is-the-wrong-tool">Why a static proximity index is the wrong tool</a></li>
+    <li><a href="#high-level-architecture">High-level architecture</a></li>
+    <li><a href="#component-responsibilities">Component responsibilities</a></li>
+    <li><a href="#data-flow">Data flow</a></li>
+    <li><a href="#deep-dive-cutting-the-133-million-message-fan-out">Deep dive: cutting the 13.3-million-message fan-out</a></li>
+    <li><a href="#deep-dive-the-pubsub-channel-per-user-choice">Deep dive: the pub/sub channel-per-user choice</a></li>
+    <li><a href="#deep-dive-stale-out-of-order-and-absent-positions">Deep dive: stale, out-of-order and absent positions</a></li>
+    <li><a href="#scaling">Scaling</a></li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#security">Security</a></li>
+    <li><a href="#observability">Observability</a></li>
+    <li><a href="#bottlenecks">Bottlenecks</a></li>
+    <li><a href="#design-alternatives">Design alternatives</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">System Design Interview Knowledge Hub</p>
+      <p>Frame the problem. Size it. Defend the design.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/system-design/about/">About &amp; conventions</a></li><li><a href="/system-design/tags/">All tags</a></li>
+      <li><a href="/system-design/index.xml">RSS feed</a></li>
+      <li><a href="/system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/system-design/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+<script src="/system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

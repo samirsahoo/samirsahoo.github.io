@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>DNS and What Happens When You Type a URL · System Design Interview Knowledge Hub</title>
+<meta name="description" content="The full journey of a web request: URL parsing, browser and OS caches, recursive DNS resolution through root, TLD and authoritative servers, record types and TTLs, DNS-based load balancing and GeoDNS, TCP and TLS handshakes, HTTP/1.1 versus HTTP/2 versus HTTP/3, CDNs, and how the browser renders the page.">
+<link rel="canonical" href="https://samirsahoo.github.io/system-design/building-blocks/dns-and-web-request-lifecycle/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="System Design Interview Knowledge Hub">
+<meta property="og:title" content="DNS and What Happens When You Type a URL">
+<meta property="og:description" content="The full journey of a web request: URL parsing, browser and OS caches, recursive DNS resolution through root, TLD and authoritative servers, record types and TTLs, DNS-based load balancing and GeoDNS, TCP and TLS handshakes, HTTP/1.1 versus HTTP/2 versus HTTP/3, CDNs, and how the browser renders the page.">
+<meta property="og:url" content="https://samirsahoo.github.io/system-design/building-blocks/dns-and-web-request-lifecycle/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="DNS and What Happens When You Type a URL">
+<meta name="twitter:description" content="The full journey of a web request: URL parsing, browser and OS caches, recursive DNS resolution through root, TLD and authoritative servers, record types and TTLs, DNS-based load balancing and GeoDNS, TCP and TLS handshakes, HTTP/1.1 versus HTTP/2 versus HTTP/3, CDNs, and how the browser renders the page.">
+<meta name="keywords" content="system-design, dns, networking, http, cdn">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"The full journey of a web request: URL parsing, browser and OS caches, recursive DNS resolution through root, TLD and authoritative servers, record types and TTLs, DNS-based load balancing and GeoDNS, TCP and TLS handshakes, HTTP/1.1 versus HTTP/2 versus HTTP/3, CDNs, and how the browser renders the page.","headline":"DNS and What Happens When You Type a URL","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, dns, networking, http, cdn","proficiencyLevel":"Beginner","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/building-blocks/dns-and-web-request-lifecycle/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/","name":"System Design Building Blocks","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/dns-and-web-request-lifecycle/","name":"DNS and the request lifecycle","position":3}]}
+</script>
+
+<link rel="icon" href="/system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/system-design/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-building-blocks">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/system-design/" aria-label="System Design Interview Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/system-design/search/" method="get" data-index="/system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/system-design/learning-paths/">Learning paths</a>
+      <a href="/system-design/glossary/">Glossary</a>
+      <a href="/system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/learning-paths/">Learning Paths</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/learning-paths/system-design-interview/">System design interview</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/system-design/building-blocks/">System Design Building Blocks</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/back-of-the-envelope-estimation/">Back-of-the-envelope estimation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/scaling-from-zero-to-millions/">Scaling to millions of users</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/load-balancing/">Load balancing and proxies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/caching-strategies/">Caching strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/consistent-hashing/">Consistent hashing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/cap-theorem-and-pacelc/">CAP and PACELC</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/choosing-a-database/">Choosing a database</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/unique-id-generation/">Unique ID generation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Queues and delivery semantics</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/real-time-communication/">Real-time communication</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/deployment-strategies/">Deployment strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/security-fundamentals/">Security fundamentals</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/dns-and-web-request-lifecycle/" aria-current="page">DNS and the request lifecycle</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/probabilistic-data-structures/">Probabilistic data structures</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/case-studies/">System Design Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/order-management-system/">Order Management System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/url-shortener/">URL Shortener</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/rate-limiter/">Rate Limiter</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/payment-system/">Payment System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/proximity-service/">Proximity Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/chat-system/">Chat System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/news-feed/">News Feed</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/notification-service/">Notification Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/video-streaming/">Video Streaming</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/web-crawler/">Web Crawler</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/search-autocomplete/">Search Autocomplete</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-key-value-store/">Distributed Key-Value Store</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/collaborative-editing/">Collaborative Editing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/stock-exchange/">Stock Exchange</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ride-sharing/">Ride Sharing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/metrics-monitoring/">Metrics and Alerting</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/flash-sale/">Flash Sale</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/file-storage-sync/">File Storage and Sync</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/gaming-leaderboard/">Gaming leaderboard</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/hotel-reservation/">Hotel reservation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/nearby-friends/">Nearby friends</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/maps-and-routing/">Maps and routing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-message-queue/">Distributed message queue</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ad-click-aggregation/">Ad click aggregation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-email/">Distributed email</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/object-storage/">Object storage</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/digital-wallet/">Digital wallet</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/system-design/">Home</a></li>
+    <li><a href="/system-design/building-blocks/">System Design Building Blocks</a></li>
+    <li><span aria-current="page">DNS and the request lifecycle</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">DNS and What Happens When You Type a URL</h1><p class="article__lede" itemprop="description">The full journey of a web request: URL parsing, browser and OS caches, recursive DNS resolution through root, TLD and authoritative servers, record types and TTLs, DNS-based load balancing and GeoDNS, TCP and TLS handshakes, HTTP/1.1 versus HTTP/2 versus HTTP/3, CDNs, and how the browser renders the page.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--beginner">Beginner</span></li>
+  <li>5 min read</li>
+  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/dns/">#Dns</a><a class="tag" href="/system-design/tags/networking/">#Networking</a><a class="tag" href="/system-design/tags/http/">#Http</a><a class="tag" href="/system-design/tags/cdn/">#Cdn</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/system-design/introduction/">Introduction</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#step-1-parse-the-url">Step 1: parse the URL</a></li>
+    <li><a href="#step-2-dns-resolution">Step 2: DNS resolution</a>
+      <ul>
+        <li><a href="#common-record-types">Common record types</a></li>
+        <li><a href="#dns-in-system-design">DNS in system design</a></li>
+      </ul>
+    </li>
+    <li><a href="#step-3-tcp-connection">Step 3: TCP connection</a></li>
+    <li><a href="#step-4-tls-handshake">Step 4: TLS handshake</a></li>
+    <li><a href="#step-5-http-request-and-response">Step 5: HTTP request and response</a></li>
+    <li><a href="#step-6-rendering">Step 6: rendering</a></li>
+    <li><a href="#where-the-time-goes-and-how-to-cut-it">Where the time goes, and how to cut it</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="simple-definition">Simple definition<a class="heading-anchor" href="#simple-definition" aria-label="Link to this section">#</a></h2>
+<p>When you type <code>https://www.example.com/products</code> and press Enter, the browser must: find the server&rsquo;s IP address (<strong>DNS</strong>), open a connection (<strong>TCP</strong>), secure it (<strong>TLS</strong>), send an <strong>HTTP</strong> request, receive the response, and <strong>render</strong> the page. Each step adds latency and each is a lever in system design — which is why this classic walkthrough question is really a test of where the time goes.</p>
+<h2 id="step-1-parse-the-url">Step 1: parse the URL<a class="heading-anchor" href="#step-1-parse-the-url" aria-label="Link to this section">#</a></h2>
+<p><code>https://www.example.com:443/products?page=2#reviews</code> → scheme <code>https</code>, host <code>www.example.com</code>, port <code>443</code> (default for HTTPS), path <code>/products</code>, query <code>page=2</code>, fragment <code>reviews</code> (never sent to the server). If the domain is on the browser&rsquo;s HSTS list, <code>http://</code> is upgraded to <code>https://</code> before any request.</p>
+<h2 id="step-2-dns-resolution">Step 2: DNS resolution<a class="heading-anchor" href="#step-2-dns-resolution" aria-label="Link to this section">#</a></h2>
+<p>DNS translates names to IP addresses. Lookups are cached at several levels — browser, operating system, home router, and the <strong>recursive resolver</strong> (your ISP&rsquo;s, or public ones such as 1.1.1.1 and 8.8.8.8) — each for the record&rsquo;s <strong>TTL</strong>. An uncached lookup typically takes roughly 20–120 ms.</p>
+<p>On a full cache miss, the recursive resolver walks the hierarchy:</p>
+<p class="interactive-diagram">
+  <a class="button" href="/system-design/diagrams/dns-resolution.html">Open the interactive diagram: From DNS lookup to first byte</a>
+  <span class="interactive-diagram__note">Standalone page with zoom, light/dark themes and SVG/PNG export, generated with Archify.</span>
+</p>
+
+<figure class="diagram" aria-label="Recursive resolution"><figcaption class="diagram__title">Recursive resolution</figcaption>
+  <pre class="mermaid">sequenceDiagram
+    participant B as Browser / OS
+    participant R as Recursive resolver
+    participant Root as Root server (.)
+    participant TLD as TLD server (.com)
+    participant A as Authoritative (example.com)
+    B-&gt;&gt;R: A? www.example.com
+    R-&gt;&gt;Root: www.example.com?
+    Root--&gt;&gt;R: referral: .com servers
+    R-&gt;&gt;TLD: www.example.com?
+    TLD--&gt;&gt;R: referral: ns1.example.com
+    R-&gt;&gt;A: www.example.com?
+    A--&gt;&gt;R: A 93.184.215.14, TTL 300
+    R--&gt;&gt;B: 93.184.215.14 (cached)</pre>
+</figure>
+<p>There are three levels of DNS servers: <strong>root</strong> (13 named clusters, anycast worldwide), <strong>top-level domain</strong> (<code>.com</code>, <code>.org</code>, <code>.uk</code>), and <strong>authoritative</strong> servers for each domain. The client asks once (recursive query); the resolver does the iterative work.</p>
+<h3 id="common-record-types">Common record types<a class="heading-anchor" href="#common-record-types" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Record</th>
+      <th>Purpose</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>A / AAAA</td>
+      <td>Name → IPv4 / IPv6 address</td>
+    </tr>
+    <tr>
+      <td>CNAME</td>
+      <td>Alias to another name (e.g. <code>www</code> → <code>example.cdn-provider.net</code>)</td>
+    </tr>
+    <tr>
+      <td>MX</td>
+      <td>Mail servers</td>
+    </tr>
+    <tr>
+      <td>NS</td>
+      <td>Authoritative name servers for a zone</td>
+    </tr>
+    <tr>
+      <td>TXT</td>
+      <td>Verification, SPF/DKIM policies</td>
+    </tr>
+    <tr>
+      <td>SRV</td>
+      <td>Service host and port (used by some service discovery)</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h3 id="dns-in-system-design">DNS in system design<a class="heading-anchor" href="#dns-in-system-design" aria-label="Link to this section">#</a></h3>
+<ul>
+<li><strong>TTL trade-off:</strong> long TTLs mean fewer lookups but slow failover; short TTLs (30–60 s) allow quick traffic shifts at the cost of more queries.</li>
+<li><strong>DNS load balancing:</strong> return several A records (round robin) — coarse, because clients cache and DNS has no health awareness by default.</li>
+<li><strong>GeoDNS / latency-based routing:</strong> return the IP of the nearest data centre (Route 53, Cloudflare), the basis of multi-region designs (see <a href="/system-design/building-blocks/scaling-from-zero-to-millions/">Scaling to millions</a>).</li>
+<li><strong>Anycast:</strong> the same IP announced from many locations; routing delivers packets to the nearest one (used by CDNs and public resolvers).</li>
+<li><strong>Failover:</strong> health-checked DNS records switch traffic away from failed regions.</li>
+<li><strong>Security:</strong> DNSSEC signs records; DNS over HTTPS/TLS encrypts queries.</li>
+</ul>
+<h2 id="step-3-tcp-connection">Step 3: TCP connection<a class="heading-anchor" href="#step-3-tcp-connection" aria-label="Link to this section">#</a></h2>
+<p>The browser opens a TCP connection: SYN, SYN-ACK, ACK — one round trip. Browsers keep connections alive and reuse them.</p>
+<h2 id="step-4-tls-handshake">Step 4: TLS handshake<a class="heading-anchor" href="#step-4-tls-handshake" aria-label="Link to this section">#</a></h2>
+<p>For HTTPS, TLS 1.3 adds one round trip: key exchange, certificate verification against trusted CAs, and session keys. See <a href="/system-design/building-blocks/security-fundamentals/">HTTPS, Password Storage and API Signing</a>. SNI tells the server which certificate to present when one IP hosts many domains.</p>
+<h2 id="step-5-http-request-and-response">Step 5: HTTP request and response<a class="heading-anchor" href="#step-5-http-request-and-response" aria-label="Link to this section">#</a></h2>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-http" data-lang="http"><span class="line"><span class="cl"><span class="nf">GET</span> <span class="nn">/products?page=2</span> <span class="kr">HTTP</span><span class="o">/</span><span class="m">2</span>
+</span></span><span class="line"><span class="cl"><span class="n">Host</span><span class="o">:</span> <span class="l">www.example.com</span>
+</span></span><span class="line"><span class="cl"><span class="n">Accept</span><span class="o">:</span> <span class="l">text/html</span>
+</span></span><span class="line"><span class="cl"><span class="n">Cookie</span><span class="o">:</span> <span class="l">session=...</span>
+</span></span></code></pre></div><div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      <th>HTTP/1.1</th>
+      <th>HTTP/2</th>
+      <th>HTTP/3</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Transport</td>
+      <td>TCP</td>
+      <td>TCP</td>
+      <td><strong>QUIC over UDP</strong></td>
+    </tr>
+    <tr>
+      <td>Requests per connection</td>
+      <td>One at a time (pipelining rarely used)</td>
+      <td><strong>Multiplexed streams</strong></td>
+      <td>Multiplexed streams</td>
+    </tr>
+    <tr>
+      <td>Head-of-line blocking</td>
+      <td>Per connection</td>
+      <td>At TCP level (one lost packet stalls all streams)</td>
+      <td><strong>Removed</strong> (streams independent)</td>
+    </tr>
+    <tr>
+      <td>Headers</td>
+      <td>Text</td>
+      <td>Binary, compressed (HPACK)</td>
+      <td>Compressed (QPACK)</td>
+    </tr>
+    <tr>
+      <td>Handshake</td>
+      <td>TCP + TLS</td>
+      <td>TCP + TLS</td>
+      <td>Combined; 0-RTT resumption</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The request usually hits a <strong>CDN</strong> edge first (cached static assets), then a <a href="/system-design/building-blocks/load-balancing/">load balancer</a>, then application servers, caches and databases.</p>
+<h2 id="step-6-rendering">Step 6: rendering<a class="heading-anchor" href="#step-6-rendering" aria-label="Link to this section">#</a></h2>
+<p>The browser parses HTML into the DOM, CSS into the CSSOM, combines them into a render tree, computes layout, paints and composites. JavaScript can block parsing (use <code>defer</code>/<code>async</code>). Further resources (CSS, JS, images, fonts) trigger more requests, ideally over the same HTTP/2 or HTTP/3 connection and from the CDN.</p>
+<h2 id="where-the-time-goes-and-how-to-cut-it">Where the time goes, and how to cut it<a class="heading-anchor" href="#where-the-time-goes-and-how-to-cut-it" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Cost</th>
+      <th>Mitigation</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>DNS lookup</td>
+      <td>Caching, <code>dns-prefetch</code>, fewer distinct domains</td>
+    </tr>
+    <tr>
+      <td>TCP + TLS round trips</td>
+      <td>Keep-alive, TLS 1.3, HTTP/3, <code>preconnect</code>, edge termination near users</td>
+    </tr>
+    <tr>
+      <td>Distance to server</td>
+      <td>CDN, multi-region deployment, anycast</td>
+    </tr>
+    <tr>
+      <td>Server processing</td>
+      <td>Caching, efficient back ends</td>
+    </tr>
+    <tr>
+      <td>Payload size</td>
+      <td>Compression (Brotli), image formats, code splitting</td>
+    </tr>
+    <tr>
+      <td>Render blocking</td>
+      <td>Critical CSS, deferred JS</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h2 id="common-mistakes">Common mistakes<a class="heading-anchor" href="#common-mistakes" aria-label="Link to this section">#</a></h2>
+<aside class="callout callout--mistake" role="note">
+  <p class="callout__title"><span class="callout__label">Common mistake</span><span class="callout__heading">Relying on DNS for fast failover with long TTLs</span></p>
+  <div class="callout__body"><p>If records have a 24-hour TTL, clients keep using a dead IP for up to a day. Use short TTLs on records you may need to change, and combine DNS failover with load balancers.</p></div>
+</aside><ul>
+<li><strong>Forgetting DNS is a dependency</strong>: an outage of your DNS provider takes everything down; use two providers for critical domains.</li>
+<li><strong>Too many third-party domains</strong> on a page, each costing DNS, TCP and TLS setup.</li>
+</ul>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>What are the three levels of DNS servers?</strong>
+Root, top-level domain (TLD) and authoritative servers.</p>
+<p><strong>Who performs the iterative lookups?</strong>
+The recursive resolver; the client sends it one recursive query.</p>
+<p><strong>Why do DNS TTLs matter for failover?</strong>
+Clients and resolvers cache records for the TTL; long TTLs delay traffic moving away from a failed endpoint.</p>
+<p><strong>What problem does HTTP/3 solve that HTTP/2 does not?</strong>
+TCP-level head-of-line blocking: QUIC streams are independent, so one lost packet does not stall others.</p>
+<p><strong>Name three ways to reduce page-load latency.</strong>
+CDNs near users, HTTP/2 or HTTP/3 with TLS 1.3 and connection reuse, and caching plus compression.</p>
+<h2 id="summary">Summary<a class="heading-anchor" href="#summary" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>DNS resolves names through caches and the root → TLD → authoritative hierarchy.</li>
+<li>TTLs, GeoDNS and anycast make DNS a traffic-routing tool.</li>
+<li>TCP, TLS and HTTP add round trips; HTTP/2 multiplexes, HTTP/3 removes head-of-line blocking.</li>
+<li>CDNs and caching cut most of the distance; the browser then renders the page.</li>
+</ul>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/system-design/building-blocks/security-fundamentals/">HTTPS, Password Storage and API Request Signing</a></li>
+<li><a href="/system-design/building-blocks/load-balancing/">Load Balancing and Proxies</a></li>
+<li><a href="/system-design/building-blocks/caching-strategies/">Caching Strategies: CDNs</a></li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Alex Xu. <em>ByteByteGo System Design Handbook</em>: what happens when you type a URL into your browser; how does DNS work; what problem does each generation of HTTP solve; how do modern browsers work.</li>
+<li><a href="https://www.rfc-editor.org/rfc/rfc1034" rel="noopener">RFC 1034: Domain names — concepts and facilities</a>; <a href="https://www.rfc-editor.org/rfc/rfc9114" rel="noopener">RFC 9114: HTTP/3</a>.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/security-fundamentals/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Security fundamentals</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/load-balancing/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Load balancing and proxies</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/caching-strategies/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Caching strategies</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/real-time-communication/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Real-time communication</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/maps-and-routing/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Maps and routing</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/system-design/building-blocks/security-fundamentals/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Security fundamentals</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/system-design/building-blocks/probabilistic-data-structures/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Probabilistic data structures</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#step-1-parse-the-url">Step 1: parse the URL</a></li>
+    <li><a href="#step-2-dns-resolution">Step 2: DNS resolution</a>
+      <ul>
+        <li><a href="#common-record-types">Common record types</a></li>
+        <li><a href="#dns-in-system-design">DNS in system design</a></li>
+      </ul>
+    </li>
+    <li><a href="#step-3-tcp-connection">Step 3: TCP connection</a></li>
+    <li><a href="#step-4-tls-handshake">Step 4: TLS handshake</a></li>
+    <li><a href="#step-5-http-request-and-response">Step 5: HTTP request and response</a></li>
+    <li><a href="#step-6-rendering">Step 6: rendering</a></li>
+    <li><a href="#where-the-time-goes-and-how-to-cut-it">Where the time goes, and how to cut it</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">System Design Interview Knowledge Hub</p>
+      <p>Frame the problem. Size it. Defend the design.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/system-design/about/">About &amp; conventions</a></li><li><a href="/system-design/tags/">All tags</a></li>
+      <li><a href="/system-design/index.xml">RSS feed</a></li>
+      <li><a href="/system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/system-design/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+<script src="/system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

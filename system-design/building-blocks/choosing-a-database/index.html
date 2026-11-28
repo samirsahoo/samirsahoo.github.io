@@ -1,0 +1,563 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Choosing a Database: SQL, NoSQL, Indexes and Storage Types · System Design Interview Knowledge Hub</title>
+<meta name="description" content="A decision guide for data stores: relational versus the NoSQL families (key-value, document, wide-column, graph), time-series, search and in-memory stores, reasons to choose SQL or NoSQL, polyglot persistence, the role of indexes, and block versus file versus object storage.">
+<link rel="canonical" href="https://samirsahoo.github.io/system-design/building-blocks/choosing-a-database/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="System Design Interview Knowledge Hub">
+<meta property="og:title" content="Choosing a Database: SQL, NoSQL, Indexes and Storage Types">
+<meta property="og:description" content="A decision guide for data stores: relational versus the NoSQL families (key-value, document, wide-column, graph), time-series, search and in-memory stores, reasons to choose SQL or NoSQL, polyglot persistence, the role of indexes, and block versus file versus object storage.">
+<meta property="og:url" content="https://samirsahoo.github.io/system-design/building-blocks/choosing-a-database/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Choosing a Database: SQL, NoSQL, Indexes and Storage Types">
+<meta name="twitter:description" content="A decision guide for data stores: relational versus the NoSQL families (key-value, document, wide-column, graph), time-series, search and in-memory stores, reasons to choose SQL or NoSQL, polyglot persistence, the role of indexes, and block versus file versus object storage.">
+<meta name="keywords" content="system-design, databases, sql, nosql, storage">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"A decision guide for data stores: relational versus the NoSQL families (key-value, document, wide-column, graph), time-series, search and in-memory stores, reasons to choose SQL or NoSQL, polyglot persistence, the role of indexes, and block versus file versus object storage.","headline":"Choosing a Database: SQL, NoSQL, Indexes and Storage Types","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, databases, sql, nosql, storage","proficiencyLevel":"Intermediate","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/building-blocks/choosing-a-database/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/","name":"System Design Building Blocks","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/choosing-a-database/","name":"Choosing a database","position":3}]}
+</script>
+
+<link rel="icon" href="/system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/system-design/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-building-blocks">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/system-design/" aria-label="System Design Interview Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/system-design/search/" method="get" data-index="/system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/system-design/learning-paths/">Learning paths</a>
+      <a href="/system-design/glossary/">Glossary</a>
+      <a href="/system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/learning-paths/">Learning Paths</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/learning-paths/system-design-interview/">System design interview</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/system-design/building-blocks/">System Design Building Blocks</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/back-of-the-envelope-estimation/">Back-of-the-envelope estimation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/scaling-from-zero-to-millions/">Scaling to millions of users</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/load-balancing/">Load balancing and proxies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/caching-strategies/">Caching strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/consistent-hashing/">Consistent hashing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/cap-theorem-and-pacelc/">CAP and PACELC</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/choosing-a-database/" aria-current="page">Choosing a database</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/unique-id-generation/">Unique ID generation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Queues and delivery semantics</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/real-time-communication/">Real-time communication</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/deployment-strategies/">Deployment strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/security-fundamentals/">Security fundamentals</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/dns-and-web-request-lifecycle/">DNS and the request lifecycle</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/probabilistic-data-structures/">Probabilistic data structures</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/case-studies/">System Design Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/order-management-system/">Order Management System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/url-shortener/">URL Shortener</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/rate-limiter/">Rate Limiter</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/payment-system/">Payment System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/proximity-service/">Proximity Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/chat-system/">Chat System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/news-feed/">News Feed</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/notification-service/">Notification Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/video-streaming/">Video Streaming</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/web-crawler/">Web Crawler</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/search-autocomplete/">Search Autocomplete</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-key-value-store/">Distributed Key-Value Store</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/collaborative-editing/">Collaborative Editing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/stock-exchange/">Stock Exchange</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ride-sharing/">Ride Sharing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/metrics-monitoring/">Metrics and Alerting</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/flash-sale/">Flash Sale</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/file-storage-sync/">File Storage and Sync</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/gaming-leaderboard/">Gaming leaderboard</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/hotel-reservation/">Hotel reservation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/nearby-friends/">Nearby friends</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/maps-and-routing/">Maps and routing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-message-queue/">Distributed message queue</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ad-click-aggregation/">Ad click aggregation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-email/">Distributed email</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/object-storage/">Object storage</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/digital-wallet/">Digital wallet</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/system-design/">Home</a></li>
+    <li><a href="/system-design/building-blocks/">System Design Building Blocks</a></li>
+    <li><span aria-current="page">Choosing a database</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Choosing a Database: SQL, NoSQL, Indexes and Storage Types</h1><p class="article__lede" itemprop="description">A decision guide for data stores: relational versus the NoSQL families (key-value, document, wide-column, graph), time-series, search and in-memory stores, reasons to choose SQL or NoSQL, polyglot persistence, the role of indexes, and block versus file versus object storage.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--intermediate">Intermediate</span></li>
+  <li>6 min read</li>
+  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/databases/">#Databases</a><a class="tag" href="/system-design/tags/sql/">#Sql</a><a class="tag" href="/system-design/tags/nosql/">#Nosql</a><a class="tag" href="/system-design/tags/storage/">#Storage</a>
+  </li>
+</ul>
+
+    </header>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#sql-versus-nosql">SQL versus NoSQL</a>
+      <ul>
+        <li><a href="#reasons-to-choose-sql">Reasons to choose SQL</a></li>
+        <li><a href="#reasons-to-choose-nosql">Reasons to choose NoSQL</a></li>
+      </ul>
+    </li>
+    <li><a href="#the-nosql-families-and-other-specialised-stores">The NoSQL families and other specialised stores</a></li>
+    <li><a href="#a-decision-process">A decision process</a></li>
+    <li><a href="#polyglot-persistence">Polyglot persistence</a></li>
+    <li><a href="#indexes">Indexes</a></li>
+    <li><a href="#block-file-and-object-storage">Block, file and object storage</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="simple-definition">Simple definition<a class="heading-anchor" href="#simple-definition" aria-label="Link to this section">#</a></h2>
+<p>There is no best database, only the best fit for a <strong>workload</strong>: the shape of the data, how it is queried, how much there is, how fast it changes, and which guarantees it needs. Choosing well means asking those questions first and naming the technology last.</p>
+<h2 id="sql-versus-nosql">SQL versus NoSQL<a class="heading-anchor" href="#sql-versus-nosql" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      <th>SQL (relational)</th>
+      <th>NoSQL (non-relational)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Data</td>
+      <td>Structured rows and columns; one row is one entity, one column one attribute</td>
+      <td>Unstructured or semi-structured; documents, key-values, wide rows, graphs</td>
+    </tr>
+    <tr>
+      <td>Schema</td>
+      <td>Predefined (schema-on-write)</td>
+      <td>Dynamic (schema-on-read)</td>
+    </tr>
+    <tr>
+      <td>Queries</td>
+      <td>SQL, joins, ad-hoc queries</td>
+      <td>Mostly by key or a predefined access pattern; limited joins</td>
+    </tr>
+    <tr>
+      <td>Transactions</td>
+      <td>ACID, multi-row</td>
+      <td>Often single-item atomicity; some offer transactions</td>
+    </tr>
+    <tr>
+      <td>Scaling</td>
+      <td>Primarily vertical, plus read replicas; sharding is manual or via distributed SQL</td>
+      <td>Designed for horizontal scaling across commodity servers</td>
+    </tr>
+    <tr>
+      <td>Examples</td>
+      <td>PostgreSQL, MySQL, MariaDB, Oracle, SQL Server</td>
+      <td>MongoDB, Cassandra, DynamoDB, Redis, Neo4j, HBase</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h3 id="reasons-to-choose-sql">Reasons to choose SQL<a class="heading-anchor" href="#reasons-to-choose-sql" aria-label="Link to this section">#</a></h3>
+<ul>
+<li>You need <strong>ACID</strong> guarantees and integrity constraints — e-commerce orders, financial records — to reduce anomalies and protect data.</li>
+<li>Your data is <strong>structured and stable</strong>, and the business is not facing sudden, massive growth in volume or variety.</li>
+<li>You need flexible, ad-hoc queries and joins across entities.</li>
+</ul>
+<h3 id="reasons-to-choose-nosql">Reasons to choose NoSQL<a class="heading-anchor" href="#reasons-to-choose-nosql" aria-label="Link to this section">#</a></h3>
+<ul>
+<li>You must store <strong>large volumes</strong> of data with little or no structure, or with varying attributes.</li>
+<li>You want to make full use of <strong>cloud and commodity hardware</strong>, spreading data across many servers cheaply.</li>
+<li>You need <strong>rapid development</strong> with evolving data shapes, or very high write throughput with predictable key-based access.</li>
+</ul>
+<aside class="callout callout--tip" role="note">
+  <p class="callout__title"><span class="callout__label">Tip</span><span class="callout__heading">Default to a relational database</span></p>
+  <div class="callout__body"><p>PostgreSQL handles JSON documents, full-text search, geospatial queries (PostGIS) and terabytes of data on one primary. Start there unless a specific requirement — massive write throughput, global multi-region writes, graph traversals — points elsewhere.</p></div>
+</aside><h2 id="the-nosql-families-and-other-specialised-stores">The NoSQL families and other specialised stores<a class="heading-anchor" href="#the-nosql-families-and-other-specialised-stores" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Family</th>
+      <th>Model</th>
+      <th>Strengths</th>
+      <th>Examples</th>
+      <th>Typical uses</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Key-value</strong></td>
+      <td>Opaque value by key</td>
+      <td>Extreme speed and scale, simple API</td>
+      <td>Redis, DynamoDB, Riak, etcd</td>
+      <td>Caches, sessions, shopping carts, feature flags, rate-limit counters</td>
+    </tr>
+    <tr>
+      <td><strong>Document</strong></td>
+      <td>JSON-like documents, indexed fields</td>
+      <td>Flexible schema, locality for trees</td>
+      <td>MongoDB, Couchbase, Firestore</td>
+      <td>Catalogues, user profiles, content</td>
+    </tr>
+    <tr>
+      <td><strong>Wide-column</strong></td>
+      <td>Rows with dynamic columns grouped in families, partitioned and sorted</td>
+      <td>Massive write throughput, time-ordered data per key</td>
+      <td>Cassandra, ScyllaDB, HBase, Bigtable</td>
+      <td>Messaging, IoT, activity logs, time-series at scale</td>
+    </tr>
+    <tr>
+      <td><strong>Graph</strong></td>
+      <td>Vertices and edges</td>
+      <td>Relationship traversals</td>
+      <td>Neo4j, Neptune</td>
+      <td>Social networks, fraud detection, recommendations</td>
+    </tr>
+    <tr>
+      <td><strong>Time-series</strong></td>
+      <td>Timestamped measurements</td>
+      <td>Compression, downsampling, retention</td>
+      <td>InfluxDB, TimescaleDB, Prometheus</td>
+      <td>Metrics, monitoring, sensors</td>
+    </tr>
+    <tr>
+      <td><strong>Search</strong></td>
+      <td>Inverted index</td>
+      <td>Full-text relevance, faceting</td>
+      <td>Elasticsearch, OpenSearch, Solr</td>
+      <td>Product search, log search</td>
+    </tr>
+    <tr>
+      <td><strong>Columnar (OLAP)</strong></td>
+      <td>Column-oriented storage</td>
+      <td>Aggregations over billions of rows</td>
+      <td>ClickHouse, BigQuery, Redshift, Snowflake</td>
+      <td>Analytics, reporting</td>
+    </tr>
+    <tr>
+      <td><strong>NewSQL / distributed SQL</strong></td>
+      <td>Relational + horizontal scaling + consensus</td>
+      <td>SQL and transactions at scale</td>
+      <td>CockroachDB, Spanner, YugabyteDB, TiDB</td>
+      <td>Global transactional systems</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>See <a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/data-models-and-query-languages/" rel="noopener">Data Models</a> and <a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/storage-engines/" rel="noopener">Storage Engines</a> for how these work internally.</p>
+<h2 id="a-decision-process">A decision process<a class="heading-anchor" href="#a-decision-process" aria-label="Link to this section">#</a></h2>
+<figure class="diagram" aria-label="A simplified database decision flow"><figcaption class="diagram__title">A simplified database decision flow</figcaption>
+  <pre class="mermaid">flowchart TD
+    A[New data store needed] --&gt; B{Need multi-entity&lt;br/&gt;transactions and joins?}
+    B -- yes --&gt; C{Fits one primary&lt;br/&gt;with replicas?}
+    C -- yes --&gt; PG[Relational: PostgreSQL / MySQL]
+    C -- no --&gt; NS[Distributed SQL: CockroachDB / Spanner]
+    B -- no --&gt; D{Main access pattern?}
+    D -- &#34;by key, very fast&#34; --&gt; KV[Key-value: Redis / DynamoDB]
+    D -- &#34;documents, flexible fields&#34; --&gt; DOC[Document: MongoDB]
+    D -- &#34;huge write volume by partition key&#34; --&gt; WC[Wide-column: Cassandra]
+    D -- &#34;relationship traversal&#34; --&gt; G[Graph: Neo4j]
+    D -- &#34;full-text search&#34; --&gt; ES[Search: Elasticsearch]
+    D -- &#34;aggregations over history&#34; --&gt; OLAP[Columnar: ClickHouse / BigQuery]
+    D -- &#34;metrics over time&#34; --&gt; TS[Time-series: Prometheus / InfluxDB]</pre>
+</figure>
+<p>Questions to ask in an interview:</p>
+<ol>
+<li>What are the entities and relationships? (one-to-many trees vs many-to-many)</li>
+<li>What are the top queries, and their read/write ratio?</li>
+<li>What volume and growth? (estimate it)</li>
+<li>Which consistency is required for each operation? (see <a href="/system-design/building-blocks/cap-theorem-and-pacelc/">CAP and PACELC</a>)</li>
+<li>What latency, availability and geographic distribution are required?</li>
+<li>What does the team already know how to operate?</li>
+</ol>
+<h2 id="polyglot-persistence">Polyglot persistence<a class="heading-anchor" href="#polyglot-persistence" aria-label="Link to this section">#</a></h2>
+<p>Large systems use several stores, each for what it does best: PostgreSQL as the system of record, Redis for caching and rate limiting, Elasticsearch for search, a warehouse for analytics, object storage for files. Keep <strong>one system of record</strong> per piece of data and derive the others from it, ideally with <a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/stream-processing/" rel="noopener">change data capture</a>, to avoid inconsistent dual writes. Each additional technology adds operational cost.</p>
+<h2 id="indexes">Indexes<a class="heading-anchor" href="#indexes" aria-label="Link to this section">#</a></h2>
+<p>An index is a data structure that makes retrieval faster at the cost of <strong>extra storage</strong> and <strong>slower writes</strong> (every insert, update and delete must update every index). Indexes are well known from relational databases, but the same idea applies to any data set: a table of contents for large data spread across machines.</p>
+<ul>
+<li>Index the columns used in <code>WHERE</code>, <code>JOIN</code> and <code>ORDER BY</code> of frequent queries; verify with <code>EXPLAIN</code>.</li>
+<li>For write-heavy tables, keep indexes to a minimum.</li>
+<li>Composite indexes follow the leftmost-prefix rule.</li>
+</ul>
+<p>See <a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/storage-engines/" rel="noopener">Storage Engines: other indexing structures</a>.</p>
+<h2 id="block-file-and-object-storage">Block, file and object storage<a class="heading-anchor" href="#block-file-and-object-storage" aria-label="Link to this section">#</a></h2>
+<p>Not all data belongs in a database. Large binary content (images, videos, backups, logs) belongs in storage designed for it.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      <th>Block storage</th>
+      <th>File storage</th>
+      <th>Object storage</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Unit</td>
+      <td>Fixed-size blocks, raw volume</td>
+      <td>Files in a hierarchical directory tree</td>
+      <td>Objects (data + metadata) in a flat namespace with keys</td>
+    </tr>
+    <tr>
+      <td>Access</td>
+      <td>Attached to one server, formatted with a filesystem or used by a database</td>
+      <td>Network protocols (NFS, SMB), shared by many clients</td>
+      <td>HTTP API (<code>PUT</code>/<code>GET</code> by key)</td>
+    </tr>
+    <tr>
+      <td>Performance</td>
+      <td>Highest, lowest latency</td>
+      <td>Medium</td>
+      <td>Higher latency, very high throughput</td>
+    </tr>
+    <tr>
+      <td>Scalability</td>
+      <td>Limited per volume</td>
+      <td>Medium</td>
+      <td>Virtually unlimited, cheapest per GB</td>
+    </tr>
+    <tr>
+      <td>Mutability</td>
+      <td>In-place updates</td>
+      <td>In-place updates</td>
+      <td>Objects are typically immutable (replace whole object)</td>
+    </tr>
+    <tr>
+      <td>Examples</td>
+      <td>AWS EBS, SAN, local SSD</td>
+      <td>AWS EFS, NFS shares</td>
+      <td>Amazon S3, Google Cloud Storage, Azure Blob, MinIO</td>
+    </tr>
+    <tr>
+      <td>Use for</td>
+      <td>Databases, VM disks</td>
+      <td>Shared home directories, legacy apps</td>
+      <td>Media, backups, data lakes, static assets</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Object stores achieve durability with replication or <strong>erasure coding</strong> (splitting data into fragments plus parity, so it can be rebuilt from a subset at lower storage overhead than full copies). Large uploads use <strong>multipart upload</strong>: split the file into parts, upload them in parallel and independently (retrying only failed parts), then ask the store to assemble them.</p>
+<h2 id="common-mistakes">Common mistakes<a class="heading-anchor" href="#common-mistakes" aria-label="Link to this section">#</a></h2>
+<aside class="callout callout--mistake" role="note">
+  <p class="callout__title"><span class="callout__label">Common mistake</span><span class="callout__heading">Choosing NoSQL &ldquo;for scale&rdquo; without a scale problem</span></p>
+  <div class="callout__body"><p>Giving up joins, transactions and ad-hoc queries for scale you will not reach makes every feature harder. Estimate first.</p></div>
+</aside><ul>
+<li><strong>Storing large files as database BLOBs</strong> instead of object storage plus a metadata row.</li>
+<li><strong>Modelling NoSQL tables like relational ones</strong>; wide-column and key-value stores are designed around the queries, one table per access pattern.</li>
+<li><strong>Adding a technology per feature</strong>, multiplying operational burden.</li>
+</ul>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>Give two reasons to choose a relational database.</strong>
+ACID transactions and integrity for critical data, and structured, stable data with ad-hoc queries and joins.</p>
+<p><strong>Give two reasons to choose NoSQL.</strong>
+Large volumes of unstructured or varied data, and cheap horizontal scaling across commodity or cloud servers.</p>
+<p><strong>What is polyglot persistence and its main risk?</strong>
+Using several specialised data stores in one system; the risk is inconsistency and operational cost, mitigated by one system of record and change data capture.</p>
+<p><strong>What do indexes cost?</strong>
+Storage space and write performance, because every write must update each index.</p>
+<p><strong>When would you use object storage instead of block storage?</strong>
+For large, immutable binary objects accessed over HTTP at scale (media, backups, data lakes); block storage is for databases and VM disks needing low-latency in-place updates.</p>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/data-models-and-query-languages/" rel="noopener">Data Models and Query Languages</a></li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/storage-engines/" rel="noopener">Storage Engines</a></li>
+<li><a href="/system-design/building-blocks/cap-theorem-and-pacelc/">CAP Theorem and PACELC</a></li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/spring/data/spring-data-jpa-and-hibernate/" rel="noopener">Spring Data JPA and the Hibernate Lifecycle</a></li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Alex Xu. <em>ByteByteGo System Design Handbook</em>: a visual guide on how to choose the right database; block storage, file storage and object storage; erasure coding; upload large files.</li>
+<li>System Design Notes (handwritten, LinkedIn): SQL vs NoSQL, reasons to use SQL and NoSQL databases, indexes.</li>
+<li>Martin Kleppmann. <em>Designing Data-Intensive Applications</em>. O&rsquo;Reilly, 2017. Chapters 2 and 3.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/cap-theorem-and-pacelc/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">CAP and PACELC</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/distributed-email/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Distributed email</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/object-storage/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Object storage</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/back-of-the-envelope-estimation/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Back-of-the-envelope estimation</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/caching-strategies/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Caching strategies</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/system-design/building-blocks/cap-theorem-and-pacelc/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">CAP and PACELC</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/system-design/building-blocks/unique-id-generation/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Unique ID generation</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#sql-versus-nosql">SQL versus NoSQL</a>
+      <ul>
+        <li><a href="#reasons-to-choose-sql">Reasons to choose SQL</a></li>
+        <li><a href="#reasons-to-choose-nosql">Reasons to choose NoSQL</a></li>
+      </ul>
+    </li>
+    <li><a href="#the-nosql-families-and-other-specialised-stores">The NoSQL families and other specialised stores</a></li>
+    <li><a href="#a-decision-process">A decision process</a></li>
+    <li><a href="#polyglot-persistence">Polyglot persistence</a></li>
+    <li><a href="#indexes">Indexes</a></li>
+    <li><a href="#block-file-and-object-storage">Block, file and object storage</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">System Design Interview Knowledge Hub</p>
+      <p>Frame the problem. Size it. Defend the design.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/system-design/about/">About &amp; conventions</a></li><li><a href="/system-design/tags/">All tags</a></li>
+      <li><a href="/system-design/index.xml">RSS feed</a></li>
+      <li><a href="/system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/system-design/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+<script src="/system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,595 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Designing a Web Crawler · System Design Interview Knowledge Hub</title>
+<meta name="description" content="A distributed web crawler designed with the 18-step framework: the URL frontier with priority and per-host politeness queues, robots.txt, DNS caching, fetchers, parsing, URL normalisation and Bloom-filter deduplication, near-duplicate detection with SimHash, crawler traps, recrawl scheduling and storage.">
+<link rel="canonical" href="https://samirsahoo.github.io/system-design/case-studies/web-crawler/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="System Design Interview Knowledge Hub">
+<meta property="og:title" content="Designing a Web Crawler">
+<meta property="og:description" content="A distributed web crawler designed with the 18-step framework: the URL frontier with priority and per-host politeness queues, robots.txt, DNS caching, fetchers, parsing, URL normalisation and Bloom-filter deduplication, near-duplicate detection with SimHash, crawler traps, recrawl scheduling and storage.">
+<meta property="og:url" content="https://samirsahoo.github.io/system-design/case-studies/web-crawler/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Designing a Web Crawler">
+<meta name="twitter:description" content="A distributed web crawler designed with the 18-step framework: the URL frontier with priority and per-host politeness queues, robots.txt, DNS caching, fetchers, parsing, URL normalisation and Bloom-filter deduplication, near-duplicate detection with SimHash, crawler traps, recrawl scheduling and storage.">
+<meta name="keywords" content="system-design, case-study, web-crawler, bloom-filter, distributed-systems">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"A distributed web crawler designed with the 18-step framework: the URL frontier with priority and per-host politeness queues, robots.txt, DNS caching, fetchers, parsing, URL normalisation and Bloom-filter deduplication, near-duplicate detection with SimHash, crawler traps, recrawl scheduling and storage.","headline":"Designing a Web Crawler","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, case-study, web-crawler, bloom-filter, distributed-systems","proficiencyLevel":"Advanced","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/case-studies/web-crawler/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/","name":"System Design Case Studies","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/web-crawler/","name":"Web Crawler","position":3}]}
+</script>
+
+<link rel="icon" href="/system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/system-design/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-case-studies">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/system-design/" aria-label="System Design Interview Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/system-design/search/" method="get" data-index="/system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/system-design/learning-paths/">Learning paths</a>
+      <a href="/system-design/glossary/">Glossary</a>
+      <a href="/system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/learning-paths/">Learning Paths</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/learning-paths/system-design-interview/">System design interview</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/building-blocks/">System Design Building Blocks</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/back-of-the-envelope-estimation/">Back-of-the-envelope estimation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/scaling-from-zero-to-millions/">Scaling to millions of users</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/load-balancing/">Load balancing and proxies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/caching-strategies/">Caching strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/consistent-hashing/">Consistent hashing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/cap-theorem-and-pacelc/">CAP and PACELC</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/choosing-a-database/">Choosing a database</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/unique-id-generation/">Unique ID generation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Queues and delivery semantics</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/real-time-communication/">Real-time communication</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/deployment-strategies/">Deployment strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/security-fundamentals/">Security fundamentals</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/dns-and-web-request-lifecycle/">DNS and the request lifecycle</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/probabilistic-data-structures/">Probabilistic data structures</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/system-design/case-studies/">System Design Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/order-management-system/">Order Management System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/url-shortener/">URL Shortener</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/rate-limiter/">Rate Limiter</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/payment-system/">Payment System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/proximity-service/">Proximity Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/chat-system/">Chat System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/news-feed/">News Feed</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/notification-service/">Notification Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/video-streaming/">Video Streaming</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/web-crawler/" aria-current="page">Web Crawler</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/search-autocomplete/">Search Autocomplete</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-key-value-store/">Distributed Key-Value Store</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/collaborative-editing/">Collaborative Editing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/stock-exchange/">Stock Exchange</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ride-sharing/">Ride Sharing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/metrics-monitoring/">Metrics and Alerting</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/flash-sale/">Flash Sale</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/file-storage-sync/">File Storage and Sync</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/gaming-leaderboard/">Gaming leaderboard</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/hotel-reservation/">Hotel reservation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/nearby-friends/">Nearby friends</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/maps-and-routing/">Maps and routing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-message-queue/">Distributed message queue</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ad-click-aggregation/">Ad click aggregation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-email/">Distributed email</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/object-storage/">Object storage</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/digital-wallet/">Digital wallet</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/system-design/">Home</a></li>
+    <li><a href="/system-design/case-studies/">System Design Case Studies</a></li>
+    <li><span aria-current="page">Web Crawler</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Designing a Web Crawler</h1><p class="article__lede" itemprop="description">A distributed web crawler designed with the 18-step framework: the URL frontier with priority and per-host politeness queues, robots.txt, DNS caching, fetchers, parsing, URL normalisation and Bloom-filter deduplication, near-duplicate detection with SimHash, crawler traps, recrawl scheduling and storage.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--advanced">Advanced</span></li>
+  <li>11 min read</li>
+  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/case-study/">#Case-Study</a><a class="tag" href="/system-design/tags/web-crawler/">#Web-Crawler</a><a class="tag" href="/system-design/tags/bloom-filter/">#Bloom-Filter</a><a class="tag" href="/system-design/tags/distributed-systems/">#Distributed-Systems</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/system-design/introduction/">Introduction</a>, <a href="/system-design/building-blocks/probabilistic-data-structures/">Probabilistic data structures</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#functional-requirements">Functional requirements</a></li>
+    <li><a href="#nonfunctional-requirements">Nonfunctional requirements</a></li>
+    <li><a href="#capacity-estimates">Capacity estimates</a></li>
+    <li><a href="#high-level-architecture">High-level architecture</a></li>
+    <li><a href="#the-url-frontier">The URL frontier</a></li>
+    <li><a href="#fetching">Fetching</a></li>
+    <li><a href="#deduplication-in-layers">Deduplication in layers</a></li>
+    <li><a href="#deep-dive-politeness-is-the-binding-constraint">Deep dive: politeness is the binding constraint</a>
+      <ul>
+        <li><a href="#the-frontier-is-per-host-queues-plus-a-schedule">The frontier is per-host queues plus a schedule</a></li>
+        <li><a href="#the-delay-is-not-always-one-second">The delay is not always one second</a></li>
+        <li><a href="#robotstxt-is-a-protocol-not-a-suggestion"><code>robots.txt</code> is a protocol, not a suggestion</a></li>
+      </ul>
+    </li>
+    <li><a href="#deep-dive-the-scale-of-deduplication">Deep dive: the scale of deduplication</a></li>
+    <li><a href="#crawler-traps">Crawler traps</a></li>
+    <li><a href="#storage">Storage</a></li>
+    <li><a href="#recrawling-and-freshness">Recrawling and freshness</a></li>
+    <li><a href="#failure-handling-and-scaling">Failure handling and scaling</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="overview">Overview<a class="heading-anchor" href="#overview" aria-label="Link to this section">#</a></h2>
+<p>A <strong>web crawler</strong> downloads web pages, extracts their links and downloads those in turn. Search engines, archives, price monitors and AI training pipelines all rely on crawlers. The algorithm is a breadth-first traversal; the engineering problems are <strong>scale</strong>, <strong>politeness</strong> (not overloading websites), <strong>duplicate avoidance</strong> and <strong>robustness</strong> against a hostile, messy web. Duplicate avoidance at web scale is the part that forces a probabilistic structure rather than a set.</p>
+<h2 id="functional-requirements">Functional requirements<a class="heading-anchor" href="#functional-requirements" aria-label="Link to this section">#</a></h2>
+<ol>
+<li>Start from seed URLs; discover and fetch pages; extract links.</li>
+<li>Store page content for indexing.</li>
+<li>Respect <code>robots.txt</code> and crawl delays.</li>
+<li>Revisit pages according to how often they change.</li>
+</ol>
+<h2 id="nonfunctional-requirements">Nonfunctional requirements<a class="heading-anchor" href="#nonfunctional-requirements" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Throughput: 1 billion pages per month.</li>
+<li>Politeness: never send more than a few requests per second to one host.</li>
+<li>Robustness: malformed HTML, slow servers, crawler traps, huge pages.</li>
+<li>Extensibility: new content types and processing steps.</li>
+</ul>
+<h2 id="capacity-estimates">Capacity estimates<a class="heading-anchor" href="#capacity-estimates" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>1 B pages / 30 days ≈ <strong>400 pages/s</strong> (peak ~800).</li>
+<li>Average page 500 KB → <strong>200 MB/s</strong> download, ~500 TB/month raw; store compressed (~5×).</li>
+<li>URL seen-set: 10 B URLs. A Bloom filter at 1% false positives needs ~9.6 bits per URL ≈ <strong>12 GB</strong>; an exact set of hashes would need ~80 GB.</li>
+</ul>
+<h2 id="high-level-architecture">High-level architecture<a class="heading-anchor" href="#high-level-architecture" aria-label="Link to this section">#</a></h2>
+<p class="interactive-diagram">
+  <a class="button" href="/system-design/diagrams/web-crawler.html">Open the interactive diagram: Web crawler data flow</a>
+  <span class="interactive-diagram__note">Standalone page with zoom, light/dark themes and SVG/PNG export, generated with Archify.</span>
+</p>
+
+<figure class="diagram" aria-label="Crawler — main loop"><figcaption class="diagram__title">Crawler — main loop</figcaption>
+  <pre class="mermaid">flowchart LR
+    S[Seed URLs] --&gt; F[(URL frontier)]
+    F --&gt; FE[Fetchers]
+    R[robots.txt cache&lt;br/&gt;+ DNS cache] -.-&gt; FE
+    FE --&gt; P[Parser]
+    P -- page --&gt; CS[(Content store)]
+    P -- links --&gt; D{Seen before?&lt;br/&gt;Bloom filter}
+    D -- new --&gt; F
+    CS --&gt; IDX[Indexer]</pre>
+</figure>
+<h2 id="the-url-frontier">The URL frontier<a class="heading-anchor" href="#the-url-frontier" aria-label="Link to this section">#</a></h2>
+<p>The frontier is not a simple FIFO queue, because consecutive URLs often belong to the same host and would hammer it. The classic design (Mercator) has two layers:</p>
+<figure class="diagram" aria-label="Frontier: priority front queues, politeness back queues"><figcaption class="diagram__title">Frontier: priority front queues, politeness back queues</figcaption>
+  <pre class="mermaid">flowchart LR
+    IN[New URLs] --&gt; PR[Prioritiser]
+    PR --&gt; F1[Front queue: high]
+    PR --&gt; F2[Front queue: medium]
+    PR --&gt; F3[Front queue: low]
+    F1 &amp; F2 &amp; F3 --&gt; SEL[Biased selector]
+    SEL --&gt; RT[Router: host → back queue]
+    RT --&gt; B1[Back queue host A]
+    RT --&gt; B2[Back queue host B]
+    RT --&gt; B3[Back queue host C]
+    B1 &amp; B2 &amp; B3 --&gt; H[Heap of next-allowed times]
+    H --&gt; W[Fetch workers]</pre>
+</figure>
+<ul>
+<li><strong>Front queues</strong> implement <strong>priority</strong> (PageRank, change frequency, freshness).</li>
+<li><strong>Back queues</strong> implement <strong>politeness</strong>: each back queue holds URLs of one host; a heap records the earliest time each host may be contacted again (respecting <code>Crawl-delay</code> and adaptive delays based on response time).</li>
+<li>Distribute the frontier by <strong>hash of the host</strong> (<a href="/system-design/building-blocks/consistent-hashing/">consistent hashing</a>), so one host is always handled by one crawler node and politeness is local.</li>
+<li>Keep most of the frontier on disk with in-memory buffers at both ends.</li>
+</ul>
+<h2 id="fetching">Fetching<a class="heading-anchor" href="#fetching" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>robots.txt</strong> fetched per host, cached (e.g. 24 h), and checked before each URL.</li>
+<li><strong>DNS resolution</strong> is a hidden bottleneck (synchronous, 10–200 ms); run a local caching resolver and resolve asynchronously.</li>
+<li>Timeouts, maximum page size, redirect limits, and content-type filters.</li>
+<li>Fetchers are I/O bound: use asynchronous HTTP or <a href="https://samirsahoo.github.io/design-patterns-hub/java/advanced/virtual-threads-and-structured-concurrency/" rel="noopener">virtual threads</a>, thousands of concurrent fetches per node.</li>
+</ul>
+<h2 id="deduplication-in-layers">Deduplication in layers<a class="heading-anchor" href="#deduplication-in-layers" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Layer</th>
+      <th>Catches</th>
+      <th>Technique</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>URL normalisation</td>
+      <td><code>HTTP://Example.com:80/a/../b?utm_source=x</code> vs <code>http://example.com/b</code></td>
+      <td>Lowercase host, remove default ports, resolve paths, drop tracking parameters, sort query</td>
+    </tr>
+    <tr>
+      <td>URL seen-set</td>
+      <td>URLs already crawled or queued</td>
+      <td><strong>Bloom filter</strong> (fast &ldquo;definitely new&rdquo;), confirmed against a key-value store on &ldquo;maybe seen&rdquo;</td>
+    </tr>
+    <tr>
+      <td>Exact content</td>
+      <td>Identical pages under different URLs</td>
+      <td>Hash of the body (SHA-256)</td>
+    </tr>
+    <tr>
+      <td>Near-duplicate content</td>
+      <td>Pages differing only in ads, dates, session IDs</td>
+      <td><strong>SimHash</strong> fingerprints; pages within a small Hamming distance (≈3 bits of 64) are duplicates</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>See <a href="/system-design/building-blocks/probabilistic-data-structures/">Probabilistic Data Structures</a> for Bloom filters, and their inability to delete (rotate filters, or use counting/cuckoo filters).</p>
+<h2 id="deep-dive-politeness-is-the-binding-constraint">Deep dive: politeness is the binding constraint<a class="heading-anchor" href="#deep-dive-politeness-is-the-binding-constraint" aria-label="Link to this section">#</a></h2>
+<p>A crawler&rsquo;s throughput is not limited by bandwidth or by CPU. It is limited by <strong>how slowly it must crawl each individual site</strong>, and that constraint dominates every capacity calculation.</p>
+<p>Suppose the target is 1 billion pages a month: 1 × 10⁹ ÷ (30 × 10⁵) ≈ <strong>330 pages a second</strong>. That sounds trivial for a cluster. Now add the politeness rule — at most one request per host per second, which is the conventional default:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">pages/s needed            = 330
+</span></span><span class="line"><span class="cl">max pages/s per host      = 1
+</span></span><span class="line"><span class="cl">minimum distinct hosts    = 330 concurrently in flight
+</span></span></code></pre></div><p>So the crawler must be fetching from at least 330 different hosts at any instant, and in practice far more, because most hosts have few pages and will be exhausted quickly. The frontier&rsquo;s job is not &ldquo;hold URLs&rdquo; — it is <strong>to always have a URL available from a host that is not currently rate-limited.</strong></p>
+<p>This inverts the naive design. A single FIFO queue of URLs fails immediately: the web&rsquo;s link structure is clustered, so a breadth-first crawl of one site produces thousands of consecutive URLs for that host, and the crawler spends its time waiting out the politeness delay on one domain while 500 workers idle.</p>
+<h3 id="the-frontier-is-per-host-queues-plus-a-schedule">The frontier is per-host queues plus a schedule<a class="heading-anchor" href="#the-frontier-is-per-host-queues-plus-a-schedule" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Structure</th>
+      <th>Role</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Front queues (by priority)</strong></td>
+      <td>Hold URLs grouped by crawl priority, so important pages are scheduled sooner</td>
+    </tr>
+    <tr>
+      <td><strong>Back queues (one per host)</strong></td>
+      <td>Each holds URLs for exactly one host. A worker reads from one back queue at a time</td>
+    </tr>
+    <tr>
+      <td><strong>Host-to-queue mapping</strong></td>
+      <td>Ensures all URLs for a host land in the same back queue, which is what makes the per-host delay enforceable</td>
+    </tr>
+    <tr>
+      <td><strong>Heap of next-fetch times</strong></td>
+      <td><code>(nextAllowedTime, backQueueId)</code> — the worker takes the earliest ready queue</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>A worker&rsquo;s loop is: pop the earliest-ready back queue from the heap, fetch one URL, push the queue back with <code>now + delay</code>, repeat. Politeness is then structural rather than a check that can be forgotten.</p>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">The one insight about the frontier</span></p>
+  <div class="callout__body"><p>A crawler is a scheduler, not a downloader. Its hard problem is maintaining enough <em>host diversity</em> in flight to keep workers busy while never exceeding one request per second to any single host. Every structural choice in the frontier exists to serve that.</p></div>
+</aside><h3 id="the-delay-is-not-always-one-second">The delay is not always one second<a class="heading-anchor" href="#the-delay-is-not-always-one-second" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Signal</th>
+      <th>Effect on delay</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>Crawl-delay</code> in <code>robots.txt</code></td>
+      <td>Honour it, even if it is 30 seconds</td>
+    </tr>
+    <tr>
+      <td>Server response time</td>
+      <td>A host answering in 2 s gets a proportionally longer delay — adaptive politeness</td>
+    </tr>
+    <tr>
+      <td><code>429</code> or <code>503</code></td>
+      <td>Back off exponentially and reduce concurrency for that host</td>
+    </tr>
+    <tr>
+      <td>Site size</td>
+      <td>A host with 10 million pages needs a sustainable long-term rate, not a burst</td>
+    </tr>
+    <tr>
+      <td>Explicit agreement</td>
+      <td>Some large sites negotiate a higher rate</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Adaptive politeness — scaling the delay to the host&rsquo;s observed response time — is the single most effective courtesy a crawler can implement, because it automatically slows down for small, slow servers and speeds up for large, fast ones without any configuration.</p>
+<h3 id="robotstxt-is-a-protocol-not-a-suggestion"><code>robots.txt</code> is a protocol, not a suggestion<a class="heading-anchor" href="#robotstxt-is-a-protocol-not-a-suggestion" aria-label="Link to this section">#</a></h3>
+<p>Fetch it before anything else on a host, cache it (typically 24 hours), and re-check on expiry. Three details that matter:</p>
+<ul>
+<li><strong>A failure to fetch <code>robots.txt</code> is not permission.</strong> If it returns <code>5xx</code>, the conventional behaviour is to assume the site is disallowed until it can be read, not to crawl freely.</li>
+<li><strong>Match the most specific user-agent block</strong>, and honour <code>Disallow</code> prefixes exactly — including the sitemap directives, which are free high-quality seed URLs.</li>
+<li><strong>Identify yourself</strong> in the <code>User-Agent</code> with a URL explaining the crawler and how to contact you. A crawler that cannot be identified and asked to stop will be blocked, and should be.</li>
+</ul>
+<h2 id="deep-dive-the-scale-of-deduplication">Deep dive: the scale of deduplication<a class="heading-anchor" href="#deep-dive-the-scale-of-deduplication" aria-label="Link to this section">#</a></h2>
+<p>Two different dedup problems, with different structures and very different costs.</p>
+<p><strong>URL dedup — &ldquo;have I seen this URL?&rdquo;</strong> With 1 billion pages crawled and perhaps 10 URLs discovered per page, the crawler must test <strong>10 billion URL candidates</strong> against a set of 1 billion seen URLs.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">exact set, 1 B URLs × 60 B average          = 60 GB  (plus hash-table overhead)
+</span></span><span class="line"><span class="cl">hashed set, 1 B × 16 B (MD5-sized)          = 16 GB
+</span></span><span class="line"><span class="cl">Bloom filter, 1 B items, 1% false positive  ≈ 1.2 GB
+</span></span><span class="line"><span class="cl">Bloom filter, 1 B items, 0.1%               ≈ 1.8 GB
+</span></span></code></pre></div><p>A Bloom filter in front of an exact store is the standard arrangement: &ldquo;definitely not seen&rdquo; is authoritative and answers the overwhelming majority of queries in memory, and &ldquo;possibly seen&rdquo; falls through to the exact store. The false positives are the cost, and here they are the <em>safe</em> direction only if you accept skipping a page — a 0.1% false-positive rate means skipping about one page in a thousand, which for a web crawl is acceptable and must be a stated decision rather than an accident.</p>
+<p><strong>Content dedup — &ldquo;have I seen this page&rsquo;s content?&rdquo;</strong> The same content appears under many URLs: <code>www</code> and non-<code>www</code>, tracking parameters, print versions, mirrors, syndicated articles. Exact duplicates are caught by hashing the normalised content. <strong>Near-duplicates</strong> — a page differing only in a timestamp or an advert — need a similarity hash:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Technique</th>
+      <th>What it does</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Content hash (SHA-256 of normalised text)</td>
+      <td>Catches byte-identical duplicates only</td>
+    </tr>
+    <tr>
+      <td><strong>SimHash</strong></td>
+      <td>Produces a fingerprint where similar documents differ in few bits, so near-duplicates are found by Hamming distance</td>
+    </tr>
+    <tr>
+      <td>Shingling plus MinHash</td>
+      <td>Estimates Jaccard similarity of word n-grams; more accurate, more expensive</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>SimHash is the usual choice because near-duplicate detection becomes a bounded-Hamming-distance lookup, which can be indexed.</p>
+<p><strong>URL normalisation comes first and is underrated.</strong> Lower-casing the host, removing default ports, resolving <code>.</code> and <code>..</code>, sorting or stripping known tracking parameters, and removing fragments eliminates a large share of duplicates before any hashing. It is cheap, and skipping it means the dedup structures carry many copies of the same page.</p>
+<h2 id="crawler-traps">Crawler traps<a class="heading-anchor" href="#crawler-traps" aria-label="Link to this section">#</a></h2>
+<p>Infinite URL spaces — calendars with &ldquo;next month&rdquo; links forever, session IDs in URLs, generated directories — can absorb a crawler. Defences: maximum URL length and depth, per-host page budgets, detection of repeating path patterns, and ignoring known session parameters.</p>
+<h2 id="storage">Storage<a class="heading-anchor" href="#storage" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Page content: compressed in object storage or WARC files, keyed by URL hash.</li>
+<li>Metadata (URL, last crawl time, status, content hash, change rate) in a wide-column store.</li>
+<li>Output feeds <a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/batch-processing/" rel="noopener">batch processing</a> for indexing, link analysis (PageRank) and analytics.</li>
+</ul>
+<h2 id="recrawling-and-freshness">Recrawling and freshness<a class="heading-anchor" href="#recrawling-and-freshness" aria-label="Link to this section">#</a></h2>
+<p>Pages change at different rates. Track each URL&rsquo;s observed change frequency and schedule recrawls accordingly; use conditional requests (<code>If-Modified-Since</code>, <code>ETag</code>) and sitemaps&rsquo; <code>lastmod</code> to avoid downloading unchanged pages.</p>
+<h2 id="failure-handling-and-scaling">Failure handling and scaling<a class="heading-anchor" href="#failure-handling-and-scaling" aria-label="Link to this section">#</a></h2>
+<p>Crawl nodes checkpoint frontier state; a node failure reassigns its hosts. Scale by adding nodes and rebalancing host partitions. Monitor per-host error rates and back off from failing hosts.</p>
+<h2 id="trade-offs">Trade-offs<a class="heading-anchor" href="#trade-offs" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Bloom filters trade a small chance of skipping a never-seen URL for a ~7× memory saving.</li>
+<li>Politeness caps throughput per host; parallelism must come from crawling many hosts at once.</li>
+<li>Freshness versus coverage: crawl budget is finite.</li>
+</ul>
+<h2 id="interview-follow-up-questions">Interview follow-up questions<a class="heading-anchor" href="#interview-follow-up-questions" aria-label="Link to this section">#</a></h2>
+<p><strong>How do you avoid overloading a site?</strong> One back queue per host, a minimum delay between requests per host, adaptive slowing on errors, and robots.txt.</p>
+<p><strong>What happens on a Bloom filter false positive?</strong> A genuinely new URL is skipped. At 1% this is usually acceptable, or the &ldquo;maybe seen&rdquo; case is verified against an exact store.</p>
+<p><strong>How do you crawl JavaScript-heavy sites?</strong> A headless-browser rendering tier for selected pages, which is far more expensive, so it is prioritised.</p>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>Why is a single FIFO queue of URLs the wrong frontier?</strong> Because the web&rsquo;s link structure is clustered: a breadth-first crawl of one site yields thousands of consecutive URLs for that host. With a one-request-per-second politeness rule, the crawler then waits out that delay on a single domain while every other worker idles. The frontier needs per-host back queues and a next-fetch-time schedule so a ready host is always available.</p>
+<p><strong>What actually limits a crawler&rsquo;s throughput?</strong> Host diversity, not bandwidth. At 330 pages a second and one request per host per second, at least 330 distinct hosts must be in flight at every instant — and in practice many more, because most hosts have few pages and are exhausted quickly.</p>
+<p><strong><code>robots.txt</code> returns a 500. Do you crawl?</strong> No. By convention a failure to read <code>robots.txt</code> is treated as disallowed until it can be read, not as permission. Cache the file for about a day, match the most specific user-agent block, and take the sitemap directives as free seed URLs.</p>
+<p><strong>Why a Bloom filter for URL dedup, and what does it cost?</strong> Testing 10 billion discovered URLs against a billion seen ones needs 16–60 GB as an exact set but about 1.8 GB as a Bloom filter at a 0.1% false-positive rate. The cost is that roughly one page in a thousand is wrongly skipped — acceptable for a web crawl, and a decision that must be stated rather than stumbled into.</p>
+<p><strong>Why isn&rsquo;t a content hash enough for duplicate detection?</strong> Because the same page appears with trivial differences — a timestamp, a rotating advert, a tracking parameter — so byte-identical hashing misses most real duplication. SimHash gives a fingerprint where similar documents differ in few bits, turning near-duplicate detection into a bounded-Hamming-distance lookup. URL normalisation first removes a large share of duplicates more cheaply than any hash.</p>
+<p><strong>What is adaptive politeness and why does it matter more than a fixed delay?</strong> Scaling the per-host delay to the host&rsquo;s observed response time, so a slow small server is crawled gently and a fast large one is crawled faster, with no per-site configuration. It is the single most effective courtesy a crawler can implement, and it also keeps the crawler from being blocked.</p>
+<h2 id="summary">Summary<a class="heading-anchor" href="#summary" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>The frontier balances priority (front queues) and politeness (per-host back queues).</li>
+<li>Partition by host; cache DNS and robots.txt.</li>
+<li>Deduplicate in layers: normalisation, Bloom filter, content hash, SimHash.</li>
+<li>Defend against traps and schedule recrawls by change rate.</li>
+</ul>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/system-design/building-blocks/probabilistic-data-structures/">Probabilistic Data Structures</a></li>
+<li><a href="/system-design/building-blocks/consistent-hashing/">Consistent Hashing</a></li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/batch-processing/" rel="noopener">Batch Processing</a></li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Allan Heydon, Marc Najork. &ldquo;Mercator: A Scalable, Extensible Web Crawler.&rdquo; <em>World Wide Web</em> 2(4), 1999.</li>
+<li>Gurmeet Singh Manku et al. &ldquo;Detecting Near-Duplicates for Web Crawling.&rdquo; WWW 2007 (SimHash at Google).</li>
+<li>Alex Xu. <em>ByteByteGo System Design Handbook</em>: how to avoid crawling duplicate URLs at Google scale.</li>
+<li><a href="https://www.rfc-editor.org/rfc/rfc9309" rel="noopener">RFC 9309: Robots Exclusion Protocol</a>.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/consistent-hashing/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Consistent hashing</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/search-autocomplete/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Search Autocomplete</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/distributed-key-value-store/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Distributed Key-Value Store</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/cap-theorem-and-pacelc/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">CAP and PACELC</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/ad-click-aggregation/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Ad click aggregation</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/system-design/case-studies/video-streaming/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Video Streaming</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/system-design/case-studies/search-autocomplete/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Search Autocomplete</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#functional-requirements">Functional requirements</a></li>
+    <li><a href="#nonfunctional-requirements">Nonfunctional requirements</a></li>
+    <li><a href="#capacity-estimates">Capacity estimates</a></li>
+    <li><a href="#high-level-architecture">High-level architecture</a></li>
+    <li><a href="#the-url-frontier">The URL frontier</a></li>
+    <li><a href="#fetching">Fetching</a></li>
+    <li><a href="#deduplication-in-layers">Deduplication in layers</a></li>
+    <li><a href="#deep-dive-politeness-is-the-binding-constraint">Deep dive: politeness is the binding constraint</a>
+      <ul>
+        <li><a href="#the-frontier-is-per-host-queues-plus-a-schedule">The frontier is per-host queues plus a schedule</a></li>
+        <li><a href="#the-delay-is-not-always-one-second">The delay is not always one second</a></li>
+        <li><a href="#robotstxt-is-a-protocol-not-a-suggestion"><code>robots.txt</code> is a protocol, not a suggestion</a></li>
+      </ul>
+    </li>
+    <li><a href="#deep-dive-the-scale-of-deduplication">Deep dive: the scale of deduplication</a></li>
+    <li><a href="#crawler-traps">Crawler traps</a></li>
+    <li><a href="#storage">Storage</a></li>
+    <li><a href="#recrawling-and-freshness">Recrawling and freshness</a></li>
+    <li><a href="#failure-handling-and-scaling">Failure handling and scaling</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">System Design Interview Knowledge Hub</p>
+      <p>Frame the problem. Size it. Defend the design.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/system-design/about/">About &amp; conventions</a></li><li><a href="/system-design/tags/">All tags</a></li>
+      <li><a href="/system-design/index.xml">RSS feed</a></li>
+      <li><a href="/system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/system-design/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+<script src="/system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,655 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Designing a Metrics Monitoring and Alerting System · System Design Interview Knowledge Hub</title>
+<meta name="description" content="A Prometheus-style monitoring platform designed with the 18-step framework: the metrics data model and cardinality, pull versus push collection, Kafka buffering, time-series storage with compression and downsampling, query engines, rule evaluation, alert routing, deduplication and silencing, and SLO burn-rate alerts.">
+<link rel="canonical" href="https://samirsahoo.github.io/system-design/case-studies/metrics-monitoring/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="System Design Interview Knowledge Hub">
+<meta property="og:title" content="Designing a Metrics Monitoring and Alerting System">
+<meta property="og:description" content="A Prometheus-style monitoring platform designed with the 18-step framework: the metrics data model and cardinality, pull versus push collection, Kafka buffering, time-series storage with compression and downsampling, query engines, rule evaluation, alert routing, deduplication and silencing, and SLO burn-rate alerts.">
+<meta property="og:url" content="https://samirsahoo.github.io/system-design/case-studies/metrics-monitoring/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Designing a Metrics Monitoring and Alerting System">
+<meta name="twitter:description" content="A Prometheus-style monitoring platform designed with the 18-step framework: the metrics data model and cardinality, pull versus push collection, Kafka buffering, time-series storage with compression and downsampling, query engines, rule evaluation, alert routing, deduplication and silencing, and SLO burn-rate alerts.">
+<meta name="keywords" content="system-design, case-study, monitoring, time-series, alerting">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"A Prometheus-style monitoring platform designed with the 18-step framework: the metrics data model and cardinality, pull versus push collection, Kafka buffering, time-series storage with compression and downsampling, query engines, rule evaluation, alert routing, deduplication and silencing, and SLO burn-rate alerts.","headline":"Designing a Metrics Monitoring and Alerting System","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, case-study, monitoring, time-series, alerting","proficiencyLevel":"Intermediate","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/case-studies/metrics-monitoring/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/","name":"System Design Case Studies","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/metrics-monitoring/","name":"Metrics and Alerting","position":3}]}
+</script>
+
+<link rel="icon" href="/system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/system-design/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-case-studies">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/system-design/" aria-label="System Design Interview Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/system-design/search/" method="get" data-index="/system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/system-design/learning-paths/">Learning paths</a>
+      <a href="/system-design/glossary/">Glossary</a>
+      <a href="/system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/learning-paths/">Learning Paths</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/learning-paths/system-design-interview/">System design interview</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/building-blocks/">System Design Building Blocks</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/back-of-the-envelope-estimation/">Back-of-the-envelope estimation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/scaling-from-zero-to-millions/">Scaling to millions of users</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/load-balancing/">Load balancing and proxies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/caching-strategies/">Caching strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/consistent-hashing/">Consistent hashing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/cap-theorem-and-pacelc/">CAP and PACELC</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/choosing-a-database/">Choosing a database</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/unique-id-generation/">Unique ID generation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Queues and delivery semantics</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/real-time-communication/">Real-time communication</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/deployment-strategies/">Deployment strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/security-fundamentals/">Security fundamentals</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/dns-and-web-request-lifecycle/">DNS and the request lifecycle</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/probabilistic-data-structures/">Probabilistic data structures</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/system-design/case-studies/">System Design Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/order-management-system/">Order Management System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/url-shortener/">URL Shortener</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/rate-limiter/">Rate Limiter</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/payment-system/">Payment System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/proximity-service/">Proximity Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/chat-system/">Chat System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/news-feed/">News Feed</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/notification-service/">Notification Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/video-streaming/">Video Streaming</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/web-crawler/">Web Crawler</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/search-autocomplete/">Search Autocomplete</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-key-value-store/">Distributed Key-Value Store</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/collaborative-editing/">Collaborative Editing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/stock-exchange/">Stock Exchange</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ride-sharing/">Ride Sharing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/metrics-monitoring/" aria-current="page">Metrics and Alerting</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/flash-sale/">Flash Sale</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/file-storage-sync/">File Storage and Sync</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/gaming-leaderboard/">Gaming leaderboard</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/hotel-reservation/">Hotel reservation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/nearby-friends/">Nearby friends</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/maps-and-routing/">Maps and routing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-message-queue/">Distributed message queue</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ad-click-aggregation/">Ad click aggregation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-email/">Distributed email</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/object-storage/">Object storage</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/digital-wallet/">Digital wallet</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/system-design/">Home</a></li>
+    <li><a href="/system-design/case-studies/">System Design Case Studies</a></li>
+    <li><span aria-current="page">Metrics and Alerting</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Designing a Metrics Monitoring and Alerting System</h1><p class="article__lede" itemprop="description">A Prometheus-style monitoring platform designed with the 18-step framework: the metrics data model and cardinality, pull versus push collection, Kafka buffering, time-series storage with compression and downsampling, query engines, rule evaluation, alert routing, deduplication and silencing, and SLO burn-rate alerts.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--intermediate">Intermediate</span></li>
+  <li>11 min read</li>
+  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/case-study/">#Case-Study</a><a class="tag" href="/system-design/tags/monitoring/">#Monitoring</a><a class="tag" href="/system-design/tags/time-series/">#Time-Series</a><a class="tag" href="/system-design/tags/alerting/">#Alerting</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/system-design/introduction/">Introduction</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#functional-requirements">Functional requirements</a></li>
+    <li><a href="#nonfunctional-requirements">Nonfunctional requirements</a></li>
+    <li><a href="#capacity-estimates">Capacity estimates</a></li>
+    <li><a href="#data-model">Data model</a></li>
+    <li><a href="#collection-pull-versus-push">Collection: pull versus push</a></li>
+    <li><a href="#high-level-architecture">High-level architecture</a></li>
+    <li><a href="#storage-a-time-series-database">Storage: a time-series database</a></li>
+    <li><a href="#deep-dive-cardinality-is-the-thing-that-kills-monitoring-systems">Deep dive: cardinality is the thing that kills monitoring systems</a>
+      <ul>
+        <li><a href="#why-it-is-fatal-rather-than-merely-slow">Why it is fatal rather than merely slow</a></li>
+        <li><a href="#defences-worth-designing-in">Defences worth designing in</a></li>
+      </ul>
+    </li>
+    <li><a href="#deep-dive-why-a-general-purpose-database-does-not-fit">Deep dive: why a general-purpose database does not fit</a>
+      <ul>
+        <li><a href="#downsampling-is-the-design-not-an-optimisation">Downsampling is the design, not an optimisation</a></li>
+      </ul>
+    </li>
+    <li><a href="#querying">Querying</a></li>
+    <li><a href="#alerting">Alerting</a></li>
+    <li><a href="#reliability-of-the-monitoring-system">Reliability of the monitoring system</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="overview">Overview<a class="heading-anchor" href="#overview" aria-label="Link to this section">#</a></h2>
+<p>A monitoring system collects numeric measurements (CPU, request rate, error count, latency histograms) from thousands of servers, stores them as <strong>time series</strong>, draws dashboards and <strong>alerts</strong> humans when something is wrong. The design question that matters most is which store fits time-series data, and why a general-purpose database does not. Follows the <a href="/system-design/introduction/">18-step framework</a>.</p>
+<h2 id="functional-requirements">Functional requirements<a class="heading-anchor" href="#functional-requirements" aria-label="Link to this section">#</a></h2>
+<ol>
+<li>Collect metrics from services, hosts, containers and jobs.</li>
+<li>Query with aggregation (sum, rate, percentile) over time ranges; dashboards.</li>
+<li>Alert rules evaluated continuously; notifications via email, chat, paging.</li>
+<li>Retention: raw data 7 days, downsampled data 1 year.</li>
+</ol>
+<h2 id="nonfunctional-requirements">Nonfunctional requirements<a class="heading-anchor" href="#nonfunctional-requirements" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Scale: 1,000 services, 100,000 hosts/pods, ~10 million active series.</li>
+<li>Ingestion latency under a minute; dashboards load in seconds.</li>
+<li>The monitoring system must be <strong>more available than what it monitors</strong>, and must keep working during incidents (when load spikes).</li>
+</ul>
+<h2 id="capacity-estimates">Capacity estimates<a class="heading-anchor" href="#capacity-estimates" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>10 M series × 1 sample / 15 s ≈ <strong>670,000 samples/s</strong>.</li>
+<li>A sample is (timestamp, float64) = 16 bytes raw; <strong>Gorilla-style compression</strong> (delta-of-delta timestamps, XOR floats) brings it to ~1.4 bytes.</li>
+<li>670 k × 1.4 B × 86,400 ≈ <strong>80 GB/day</strong> compressed; 7 days ≈ 560 GB, plus downsampled long-term data.</li>
+</ul>
+<h2 id="data-model">Data model<a class="heading-anchor" href="#data-model" aria-label="Link to this section">#</a></h2>
+<p>A <strong>series</strong> is a metric name plus a set of labels; each series is a list of (timestamp, value) samples.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">http_server_requests_seconds_count{service=&#34;orders&#34;, method=&#34;POST&#34;, status=&#34;201&#34;, instance=&#34;10.0.4.7:8080&#34;}
+</span></span></code></pre></div><aside class="callout callout--warning" role="note">
+  <p class="callout__title"><span class="callout__label">Warning</span><span class="callout__heading">Cardinality is the main scaling risk</span></p>
+  <div class="callout__body"><p>Every unique label combination is a new series. A label such as <code>userId</code> or <code>orderId</code> can create millions of series and take down the database. Keep label values bounded.</p></div>
+</aside><p>Metric types: counters (monotonic), gauges, histograms (buckets for percentiles), summaries.</p>
+<h2 id="collection-pull-versus-push">Collection: pull versus push<a class="heading-anchor" href="#collection-pull-versus-push" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      <th>Pull (Prometheus scrapes <code>/metrics</code>)</th>
+      <th>Push (agents send to a collector, OTLP)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Discovery</td>
+      <td>Needs service discovery (Kubernetes, Consul)</td>
+      <td>Clients must know the endpoint</td>
+    </tr>
+    <tr>
+      <td>Liveness</td>
+      <td>A failed scrape is itself a signal</td>
+      <td>Silence is ambiguous</td>
+    </tr>
+    <tr>
+      <td>Short-lived jobs</td>
+      <td>Miss them (need a push gateway)</td>
+      <td>Natural</td>
+    </tr>
+    <tr>
+      <td>Firewalls / NAT</td>
+      <td>Collector must reach targets</td>
+      <td>Targets reach out</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Most large systems use both: pull inside clusters, push (OpenTelemetry) for jobs, serverless and edge. See <a href="https://samirsahoo.github.io/design-patterns-hub/microservices/operations/observability-micrometer-opentelemetry/" rel="noopener">Observability with Micrometer and OpenTelemetry</a>.</p>
+<h2 id="high-level-architecture">High-level architecture<a class="heading-anchor" href="#high-level-architecture" aria-label="Link to this section">#</a></h2>
+<p class="interactive-diagram">
+  <a class="button" href="/system-design/diagrams/metrics-monitoring.html">Open the interactive diagram: Metrics monitoring and alerting pipeline</a>
+  <span class="interactive-diagram__note">Standalone page with zoom, light/dark themes and SVG/PNG export, generated with Archify.</span>
+</p>
+
+<figure class="diagram" aria-label="Monitoring pipeline"><figcaption class="diagram__title">Monitoring pipeline</figcaption>
+  <pre class="mermaid">flowchart LR
+    S[Services /metrics] -- scrape --&gt; COL[Collectors]
+    H[Hosts, jobs] -- push --&gt; K[(Kafka buffer)]
+    COL --&gt; TS[(Time-series DB)]
+    K --&gt; TS
+    TS --&gt; Q[Query engine]
+    Q --&gt; DASH[Dashboards]
+    TS --&gt; RULES[Rule evaluator]
+    RULES -- firing --&gt; AM[Alert manager]
+    AM --&gt; N[PagerDuty · Slack · email]</pre>
+</figure>
+<h2 id="storage-a-time-series-database">Storage: a time-series database<a class="heading-anchor" href="#storage-a-time-series-database" aria-label="Link to this section">#</a></h2>
+<p>General-purpose databases struggle with this write pattern (huge append-only volume, queries over time ranges, rarely updates). A TSDB:</p>
+<ul>
+<li>appends samples to an in-memory <strong>head block</strong> per series and a WAL</li>
+<li>cuts immutable <strong>blocks</strong> (e.g. 2 hours) to disk, compressed per series, with an inverted index from labels to series IDs</li>
+<li><strong>compacts</strong> blocks into larger ones and applies <strong>retention</strong> and <strong>downsampling</strong> (5-minute and 1-hour rollups for old data)</li>
+<li>shards by series hash and replicates for availability; long-term storage goes to object storage (Thanos, Mimir, Cortex) with a query layer that fans out.</li>
+</ul>
+<p>Examples: Prometheus, VictoriaMetrics, InfluxDB, TimescaleDB, M3. The design is an LSM-style append-and-compact engine specialised for time; see <a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/storage-engines/" rel="noopener">Storage Engines</a>.</p>
+<p>A <strong>Kafka buffer</strong> decouples ingestion from storage, absorbs bursts and lets the TSDB be upgraded without data loss; stream processors (Flink) can compute aggregates before storage.</p>
+<h2 id="deep-dive-cardinality-is-the-thing-that-kills-monitoring-systems">Deep dive: cardinality is the thing that kills monitoring systems<a class="heading-anchor" href="#deep-dive-cardinality-is-the-thing-that-kills-monitoring-systems" aria-label="Link to this section">#</a></h2>
+<p>Every monitoring outage story is a cardinality story. It is the single most important concept in this design and the one most often absent from an answer.</p>
+<p>A <strong>time series</strong> is identified by its metric name plus the full set of label values. Cardinality is the number of distinct series, and it is <strong>multiplicative</strong>:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">http_requests_total{service, endpoint, method, status, region, instance}
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">services   20
+</span></span><span class="line"><span class="cl">endpoints  50
+</span></span><span class="line"><span class="cl">methods     5
+</span></span><span class="line"><span class="cl">statuses   8
+</span></span><span class="line"><span class="cl">regions     3
+</span></span><span class="line"><span class="cl">instances 500
+</span></span><span class="line"><span class="cl">           --------------------------------
+</span></span><span class="line"><span class="cl">series = 20 × 50 × 5 × 8 × 3 × 500 = 6 000 000 series for ONE metric
+</span></span></code></pre></div><p>Now someone adds a label that seemed harmless:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Added label</th>
+      <th>Distinct values</th>
+      <th>Resulting series</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>datacentre</code></td>
+      <td>3</td>
+      <td>18 million</td>
+    </tr>
+    <tr>
+      <td><code>customer_id</code></td>
+      <td>50,000</td>
+      <td><strong>300 billion</strong></td>
+    </tr>
+    <tr>
+      <td><code>user_id</code></td>
+      <td>10 million</td>
+      <td>60 trillion</td>
+    </tr>
+    <tr>
+      <td><code>request_id</code></td>
+      <td>unbounded</td>
+      <td>unbounded — the system dies</td>
+    </tr>
+    <tr>
+      <td><code>url</code> with ids in the path</td>
+      <td>effectively unbounded</td>
+      <td>unbounded</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The last three are not &ldquo;expensive&rdquo;, they are <strong>fatal</strong>. A time-series database holds an index entry and in-memory state per active series; an unbounded label turns every request into a new series that is written once and never again, so the index grows without limit while carrying no useful data.</p>
+<h3 id="why-it-is-fatal-rather-than-merely-slow">Why it is fatal rather than merely slow<a class="heading-anchor" href="#why-it-is-fatal-rather-than-merely-slow" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Resource</th>
+      <th>Effect of high cardinality</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Index memory</td>
+      <td>One entry per series, resident. Millions of series is gigabytes before any samples</td>
+    </tr>
+    <tr>
+      <td>Per-series write buffer</td>
+      <td>Each active series holds a partially filled compression block in memory</td>
+    </tr>
+    <tr>
+      <td>Compression ratio</td>
+      <td>Time-series compression relies on many samples per series. One sample per series compresses to nothing</td>
+    </tr>
+    <tr>
+      <td>Query planning</td>
+      <td>A query must resolve the label matchers to a series set; a huge set makes even a selective query expensive</td>
+    </tr>
+    <tr>
+      <td>Compaction</td>
+      <td>More series means more index merging work per block</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--warning" role="note">
+  <p class="callout__title"><span class="callout__label">Warning</span><span class="callout__heading">Never put an unbounded value in a label</span></p>
+  <div class="callout__body"><p>Request ids, user ids, session ids, raw URLs with embedded identifiers, error messages, and full stack traces. Those belong in <strong>logs or traces</strong>, which are designed for high-cardinality data. A metric label must take a value from a small, bounded, known set. This single rule prevents most monitoring-system outages.</p></div>
+</aside><h3 id="defences-worth-designing-in">Defences worth designing in<a class="heading-anchor" href="#defences-worth-designing-in" aria-label="Link to this section">#</a></h3>
+<ul>
+<li><strong>Per-tenant and per-metric cardinality limits</strong>, enforced at ingest, rejecting new series beyond a quota rather than accepting them and falling over later.</li>
+<li><strong>A cardinality report</strong> showing the top metrics and labels by series count. Teams cannot fix what they cannot see, and the offending label is usually obvious once it is listed.</li>
+<li><strong>Normalise URLs to route templates</strong> at instrumentation time: <code>/orders/{id}</code>, never <code>/orders/99f2a1</code>.</li>
+<li><strong>Alert on series growth rate</strong>, not just on absolute count. A deployment that adds a bad label shows up as a step change within minutes, which is when it is cheap to revert.</li>
+</ul>
+<h2 id="deep-dive-why-a-general-purpose-database-does-not-fit">Deep dive: why a general-purpose database does not fit<a class="heading-anchor" href="#deep-dive-why-a-general-purpose-database-does-not-fit" aria-label="Link to this section">#</a></h2>
+<p>The obvious design stores <code>(timestamp, metric, labels, value)</code> rows in a relational database. At 200,000 data points a second that is 17 billion rows a day, and the mismatch is structural rather than a matter of tuning.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Requirement</th>
+      <th>Time-series workload</th>
+      <th>What a row store does</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Writes</td>
+      <td>Append-only, always at the newest timestamp</td>
+      <td>B-tree index maintenance per row</td>
+    </tr>
+    <tr>
+      <td>Reads</td>
+      <td>Range scan over one series, or aggregate over many</td>
+      <td>Row-by-row fetch with per-row overhead</td>
+    </tr>
+    <tr>
+      <td>Updates</td>
+      <td>Essentially never</td>
+      <td>Full MVCC machinery maintained anyway</td>
+    </tr>
+    <tr>
+      <td>Deletes</td>
+      <td>Whole time ranges at once</td>
+      <td>Row-by-row deletion and vacuum</td>
+    </tr>
+    <tr>
+      <td>Compression</td>
+      <td>Adjacent samples are highly similar</td>
+      <td>Per-row storage, little exploitable redundancy</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>A time-series database exploits exactly those properties:</p>
+<p><strong>Delta-of-delta encoding for timestamps.</strong> Samples arrive at a near-fixed interval, so the second difference between timestamps is almost always zero. Storing that costs a bit or two instead of 8 bytes.</p>
+<p><strong>XOR encoding for values.</strong> Consecutive values of a gauge are usually similar, so the XOR of adjacent float64 values has many leading and trailing zero bits, which are cheap to encode.</p>
+<p>Together these routinely give <strong>1–2 bytes per data point</strong> against 16 or more in a naive layout — a 10× difference, which is what turns 109 TB of raw samples into something affordable.</p>
+<p><strong>Columnar, time-partitioned blocks.</strong> Data is written in immutable blocks covering a time window (two hours is a common choice), each with its own index. Three benefits follow: retention is a block deletion rather than a row scan; a query touches only the blocks overlapping its range; and the newest block can stay in memory while older ones are compacted and compressed further.</p>
+<h3 id="downsampling-is-the-design-not-an-optimisation">Downsampling is the design, not an optimisation<a class="heading-anchor" href="#downsampling-is-the-design-not-an-optimisation" aria-label="Link to this section">#</a></h3>
+<p>The retention arithmetic was done in the estimates: raw samples for 13 months is around 109 TB, and tiered rollups bring the same coverage to about 4 TB — a <strong>27× difference</strong> produced entirely by a retention policy.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Tier</th>
+      <th>Resolution</th>
+      <th>Retention</th>
+      <th>Share of storage</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Raw</td>
+      <td>10 s</td>
+      <td>7 days</td>
+      <td>~1.9 TB</td>
+    </tr>
+    <tr>
+      <td>1-minute rollup</td>
+      <td>1 min</td>
+      <td>30 days</td>
+      <td>~0.8 TB</td>
+    </tr>
+    <tr>
+      <td>1-hour rollup</td>
+      <td>1 hour</td>
+      <td>13 months</td>
+      <td>~1.1 TB</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Two details that matter:</p>
+<ul>
+<li><strong>Store aggregates, not just the mean.</strong> A rollup that keeps only the average destroys the information people actually need. Keep min, max, sum, count and, for latency, the histogram buckets — so percentiles remain computable after downsampling.</li>
+<li><strong>Percentiles do not average.</strong> The mean of twelve 5-minute p99 values is not the hourly p99. Percentiles must be computed from histogram buckets, which is why latency should be instrumented as a histogram rather than as a pre-computed percentile at the source.</li>
+</ul>
+<h2 id="querying">Querying<a class="heading-anchor" href="#querying" aria-label="Link to this section">#</a></h2>
+<p>Queries select series by labels, then aggregate over time (<code>rate</code>, <code>sum by (service)</code>, <code>histogram_quantile</code>). Precompute expensive, frequently used queries with <strong>recording rules</strong>. Cache dashboard query results for repeated time ranges.</p>
+<h2 id="alerting">Alerting<a class="heading-anchor" href="#alerting" aria-label="Link to this section">#</a></h2>
+<ol>
+<li>A <strong>rule evaluator</strong> runs alert expressions every 15–60 s, e.g. <code>error_ratio &gt; 0.02 for 5m</code>.</li>
+<li>Firing alerts go to an <strong>alert manager</strong>, which:
+<ul>
+<li><strong>deduplicates</strong> the same alert from replicas,</li>
+<li><strong>groups</strong> related alerts (one page for a whole cluster outage, not 500),</li>
+<li>applies <strong>inhibition</strong> (suppress symptoms when a root-cause alert fires) and <strong>silences</strong> (maintenance windows),</li>
+<li><strong>routes</strong> by team and severity, with escalation.</li>
+</ul>
+</li>
+<li>Notifications must be reliable (retries, multiple channels); test the alert path regularly (&ldquo;dead man&rsquo;s switch&rdquo; alert that always fires).</li>
+</ol>
+<p><strong>SLO burn-rate alerts</strong> page when the error budget is being consumed too fast (e.g. 2% of a 30-day budget in 1 hour), which catches real user impact with few false positives — better than alerting on raw CPU.</p>
+<h2 id="reliability-of-the-monitoring-system">Reliability of the monitoring system<a class="heading-anchor" href="#reliability-of-the-monitoring-system" aria-label="Link to this section">#</a></h2>
+<p>Run collectors and rule evaluators redundantly (two Prometheus replicas scraping the same targets), keep the alerting path independent of the main storage cluster, and monitor the monitoring (meta-monitoring) from a separate location.</p>
+<h2 id="trade-offs">Trade-offs<a class="heading-anchor" href="#trade-offs" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Pull is simple and gives liveness; push handles ephemeral workloads.</li>
+<li>Downsampling saves storage but loses detail for old incidents.</li>
+<li>Strict cardinality limits protect the system but restrict debugging; use logs and traces for high-cardinality detail.</li>
+</ul>
+<h2 id="interview-follow-up-questions">Interview follow-up questions<a class="heading-anchor" href="#interview-follow-up-questions" aria-label="Link to this section">#</a></h2>
+<p><strong>Why not use a relational database?</strong> Write volume, compression and time-range aggregation patterns favour a specialised TSDB; PostgreSQL with TimescaleDB is the middle ground.</p>
+<p><strong>How do you avoid alert storms?</strong> Group, inhibit and deduplicate in the alert manager; alert on symptoms and SLOs rather than every cause.</p>
+<p><strong>How do you compute p99 across servers?</strong> Aggregate histogram buckets, then compute the quantile; never average percentiles.</p>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>Why is cardinality multiplicative, and why does that matter?</strong> A series is identified by the metric name plus every label value, so the series count is the product of the distinct values of each label. Six labels with modest value counts already give 6 million series for one metric; adding a <code>customer_id</code> label with 50,000 values makes it 300 billion.</p>
+<p><strong>Which labels must never exist, and where does that data belong instead?</strong> Anything unbounded: request id, user id, session id, raw URLs with embedded identifiers, error messages, stack traces. They belong in logs or traces, which are built for high-cardinality data. A metric label must take values from a small, bounded, known set.</p>
+<p><strong>Why is high cardinality fatal rather than merely slow?</strong> The database holds an index entry and a partially filled compression block in memory per active series, and time-series compression depends on many samples per series. One sample per series means maximum index cost and no compression — so memory grows without bound while the data carries no signal.</p>
+<p><strong>Name the two compression techniques that make a time-series store viable.</strong> Delta-of-delta encoding for timestamps, since samples arrive at a near-fixed interval so the second difference is usually zero; and XOR encoding for values, since consecutive readings are similar so the XOR has many zero bits. Together they give 1–2 bytes per data point against 16 or more naively.</p>
+<p><strong>Raw samples for 13 months is 109 TB. How do you get to 4 TB?</strong> Tiered downsampling: 10-second raw for 7 days, 1-minute rollups for 30 days, 1-hour rollups for 13 months. The retention policy <em>is</em> the design decision — a metrics system without rollups is an arithmetic error, not a simpler architecture.</p>
+<p><strong>Why can&rsquo;t you average p99 values when downsampling?</strong> Percentiles are not linear, so the mean of twelve 5-minute p99s is not the hourly p99. Latency must be instrumented as histogram buckets and the percentile computed from the buckets at query time, which is also why rollups must keep min, max, sum and count rather than just the mean.</p>
+<h2 id="summary">Summary<a class="heading-anchor" href="#summary" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Series = metric + labels; watch cardinality.</li>
+<li>Collect by pull and push; buffer with Kafka at scale.</li>
+<li>Store in a compressed, append-only TSDB with retention and downsampling.</li>
+<li>Evaluate rules continuously; dedupe, group and route alerts; prefer SLO burn-rate alerts.</li>
+</ul>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/microservices/operations/observability-micrometer-opentelemetry/" rel="noopener">Observability with Micrometer and OpenTelemetry</a></li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/storage-engines/" rel="noopener">Storage Engines</a></li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/reliability-scalability-maintainability/" rel="noopener">Reliability, Scalability and Maintainability: percentiles</a></li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Alex Xu. <em>ByteByteGo System Design Handbook</em>: metrics monitoring and alerting system; which database shall I use for the metrics collecting system.</li>
+<li>Tuomas Pelkonen et al. &ldquo;Gorilla: A Fast, Scalable, In-Memory Time Series Database.&rdquo; VLDB 2015.</li>
+<li><a href="https://prometheus.io/docs/" rel="noopener">Prometheus documentation</a> and Google SRE Workbook, &ldquo;Alerting on SLOs.&rdquo;</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/choosing-a-database/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Choosing a database</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/ad-click-aggregation/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Ad click aggregation</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/collaborative-editing/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Collaborative Editing</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/file-storage-sync/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">File Storage and Sync</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/nearby-friends/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Nearby friends</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/system-design/case-studies/ride-sharing/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Ride Sharing</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/system-design/case-studies/flash-sale/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Flash Sale</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#functional-requirements">Functional requirements</a></li>
+    <li><a href="#nonfunctional-requirements">Nonfunctional requirements</a></li>
+    <li><a href="#capacity-estimates">Capacity estimates</a></li>
+    <li><a href="#data-model">Data model</a></li>
+    <li><a href="#collection-pull-versus-push">Collection: pull versus push</a></li>
+    <li><a href="#high-level-architecture">High-level architecture</a></li>
+    <li><a href="#storage-a-time-series-database">Storage: a time-series database</a></li>
+    <li><a href="#deep-dive-cardinality-is-the-thing-that-kills-monitoring-systems">Deep dive: cardinality is the thing that kills monitoring systems</a>
+      <ul>
+        <li><a href="#why-it-is-fatal-rather-than-merely-slow">Why it is fatal rather than merely slow</a></li>
+        <li><a href="#defences-worth-designing-in">Defences worth designing in</a></li>
+      </ul>
+    </li>
+    <li><a href="#deep-dive-why-a-general-purpose-database-does-not-fit">Deep dive: why a general-purpose database does not fit</a>
+      <ul>
+        <li><a href="#downsampling-is-the-design-not-an-optimisation">Downsampling is the design, not an optimisation</a></li>
+      </ul>
+    </li>
+    <li><a href="#querying">Querying</a></li>
+    <li><a href="#alerting">Alerting</a></li>
+    <li><a href="#reliability-of-the-monitoring-system">Reliability of the monitoring system</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">System Design Interview Knowledge Hub</p>
+      <p>Frame the problem. Size it. Defend the design.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/system-design/about/">About &amp; conventions</a></li><li><a href="/system-design/tags/">All tags</a></li>
+      <li><a href="/system-design/index.xml">RSS feed</a></li>
+      <li><a href="/system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/system-design/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+<script src="/system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

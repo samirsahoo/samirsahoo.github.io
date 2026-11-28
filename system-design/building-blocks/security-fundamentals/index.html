@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>HTTPS, Password Storage and API Request Signing · System Design Interview Knowledge Hub</title>
+<meta name="description" content="Three security building blocks every system design needs: how HTTPS and TLS work (handshake, certificates, why it switches from asymmetric to symmetric encryption), how to store passwords safely (salts, slow adaptive hashing with bcrypt, scrypt and Argon2), and securing API access with tokens or HMAC request signatures.">
+<link rel="canonical" href="https://samirsahoo.github.io/system-design/building-blocks/security-fundamentals/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="System Design Interview Knowledge Hub">
+<meta property="og:title" content="HTTPS, Password Storage and API Request Signing">
+<meta property="og:description" content="Three security building blocks every system design needs: how HTTPS and TLS work (handshake, certificates, why it switches from asymmetric to symmetric encryption), how to store passwords safely (salts, slow adaptive hashing with bcrypt, scrypt and Argon2), and securing API access with tokens or HMAC request signatures.">
+<meta property="og:url" content="https://samirsahoo.github.io/system-design/building-blocks/security-fundamentals/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="HTTPS, Password Storage and API Request Signing">
+<meta name="twitter:description" content="Three security building blocks every system design needs: how HTTPS and TLS work (handshake, certificates, why it switches from asymmetric to symmetric encryption), how to store passwords safely (salts, slow adaptive hashing with bcrypt, scrypt and Argon2), and securing API access with tokens or HMAC request signatures.">
+<meta name="keywords" content="system-design, security, tls, passwords, api-security">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"Three security building blocks every system design needs: how HTTPS and TLS work (handshake, certificates, why it switches from asymmetric to symmetric encryption), how to store passwords safely (salts, slow adaptive hashing with bcrypt, scrypt and Argon2), and securing API access with tokens or HMAC request signatures.","headline":"HTTPS, Password Storage and API Request Signing","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, security, tls, passwords, api-security","proficiencyLevel":"Intermediate","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/building-blocks/security-fundamentals/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/","name":"System Design Building Blocks","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/security-fundamentals/","name":"Security fundamentals","position":3}]}
+</script>
+
+<link rel="icon" href="/system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/system-design/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-building-blocks">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/system-design/" aria-label="System Design Interview Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/system-design/search/" method="get" data-index="/system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/system-design/learning-paths/">Learning paths</a>
+      <a href="/system-design/glossary/">Glossary</a>
+      <a href="/system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/learning-paths/">Learning Paths</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/learning-paths/system-design-interview/">System design interview</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/system-design/building-blocks/">System Design Building Blocks</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/back-of-the-envelope-estimation/">Back-of-the-envelope estimation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/scaling-from-zero-to-millions/">Scaling to millions of users</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/load-balancing/">Load balancing and proxies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/caching-strategies/">Caching strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/consistent-hashing/">Consistent hashing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/cap-theorem-and-pacelc/">CAP and PACELC</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/choosing-a-database/">Choosing a database</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/unique-id-generation/">Unique ID generation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Queues and delivery semantics</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/real-time-communication/">Real-time communication</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/deployment-strategies/">Deployment strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/security-fundamentals/" aria-current="page">Security fundamentals</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/dns-and-web-request-lifecycle/">DNS and the request lifecycle</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/probabilistic-data-structures/">Probabilistic data structures</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/case-studies/">System Design Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/order-management-system/">Order Management System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/url-shortener/">URL Shortener</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/rate-limiter/">Rate Limiter</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/payment-system/">Payment System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/proximity-service/">Proximity Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/chat-system/">Chat System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/news-feed/">News Feed</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/notification-service/">Notification Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/video-streaming/">Video Streaming</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/web-crawler/">Web Crawler</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/search-autocomplete/">Search Autocomplete</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-key-value-store/">Distributed Key-Value Store</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/collaborative-editing/">Collaborative Editing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/stock-exchange/">Stock Exchange</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ride-sharing/">Ride Sharing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/metrics-monitoring/">Metrics and Alerting</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/flash-sale/">Flash Sale</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/file-storage-sync/">File Storage and Sync</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/gaming-leaderboard/">Gaming leaderboard</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/hotel-reservation/">Hotel reservation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/nearby-friends/">Nearby friends</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/maps-and-routing/">Maps and routing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-message-queue/">Distributed message queue</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ad-click-aggregation/">Ad click aggregation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-email/">Distributed email</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/object-storage/">Object storage</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/digital-wallet/">Digital wallet</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/system-design/">Home</a></li>
+    <li><a href="/system-design/building-blocks/">System Design Building Blocks</a></li>
+    <li><span aria-current="page">Security fundamentals</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">HTTPS, Password Storage and API Request Signing</h1><p class="article__lede" itemprop="description">Three security building blocks every system design needs: how HTTPS and TLS work (handshake, certificates, why it switches from asymmetric to symmetric encryption), how to store passwords safely (salts, slow adaptive hashing with bcrypt, scrypt and Argon2), and securing API access with tokens or HMAC request signatures.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--intermediate">Intermediate</span></li>
+  <li>6 min read</li>
+  <li>Java 21</li>
+  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/security/">#Security</a><a class="tag" href="/system-design/tags/tls/">#Tls</a><a class="tag" href="/system-design/tags/passwords/">#Passwords</a><a class="tag" href="/system-design/tags/api-security/">#Api-Security</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/system-design/introduction/">Introduction</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#how-https-works">How HTTPS works</a></li>
+    <li><a href="#storing-passwords-safely">Storing passwords safely</a></li>
+    <li><a href="#securing-api-access">Securing API access</a>
+      <ul>
+        <li><a href="#token-based">Token-based</a></li>
+        <li><a href="#hmac-request-signing">HMAC request signing</a></li>
+      </ul>
+    </li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="simple-definition">Simple definition<a class="heading-anchor" href="#simple-definition" aria-label="Link to this section">#</a></h2>
+<p>Security is a requirement of every design, not an add-on. Three mechanisms appear in nearly every system design discussion:</p>
+<ul>
+<li><strong>HTTPS (HTTP over TLS)</strong> protects data in transit: confidentiality, integrity and server authentication.</li>
+<li><strong>Password hashing</strong> protects credentials at rest, even if the database leaks.</li>
+<li><strong>Authenticated API access</strong> — tokens or signed requests — proves who is calling an API and that the request was not tampered with.</li>
+</ul>
+<h2 id="how-https-works">How HTTPS works<a class="heading-anchor" href="#how-https-works" aria-label="Link to this section">#</a></h2>
+<p>HTTPS is HTTP sent through a <strong>TLS</strong> connection. TLS uses both kinds of cryptography:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      <th>Asymmetric (public-key)</th>
+      <th>Symmetric</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Keys</td>
+      <td>Public key (shared) + private key (secret)</td>
+      <td>One shared secret key</td>
+    </tr>
+    <tr>
+      <td>Speed</td>
+      <td>Slow</td>
+      <td>Fast</td>
+    </tr>
+    <tr>
+      <td>Used in TLS for</td>
+      <td>Authenticating the server and agreeing on a key</td>
+      <td>Encrypting all application data</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The flow (simplified, TLS 1.3):</p>
+<figure class="diagram" aria-label="TLS 1.3 handshake, then encrypted HTTP"><figcaption class="diagram__title">TLS 1.3 handshake, then encrypted HTTP</figcaption>
+  <pre class="mermaid">sequenceDiagram
+    participant C as Browser
+    participant S as Server
+    C-&gt;&gt;S: TCP handshake (SYN, SYN-ACK, ACK)
+    C-&gt;&gt;S: ClientHello: supported ciphers, key share (ephemeral public key)
+    S--&gt;&gt;C: ServerHello: chosen cipher, key share
+    S--&gt;&gt;C: Certificate (server public key, signed by a CA) + signature + Finished
+    Note over C: verify the certificate chain to a trusted CA and the hostname
+    Note over C,S: both derive the same session keys (Diffie-Hellman)
+    C-&gt;&gt;S: Finished
+    C-&gt;&gt;S: encrypted HTTP request (symmetric, e.g. AES-GCM)
+    S--&gt;&gt;C: encrypted HTTP response</pre>
+</figure>
+<ol>
+<li><strong>Certificate check:</strong> the server proves its identity with a certificate signed by a <strong>certificate authority (CA)</strong> the browser trusts, binding the domain name to the server&rsquo;s public key. This stops man-in-the-middle attacks.</li>
+<li><strong>Key exchange:</strong> client and server use <strong>ephemeral Diffie-Hellman</strong> to agree on a shared secret without ever sending it. Because keys are ephemeral, recorded traffic cannot be decrypted later even if the server&rsquo;s private key leaks (<strong>forward secrecy</strong>).</li>
+<li><strong>Session encryption:</strong> all data is encrypted with fast <strong>symmetric</strong> ciphers (AES-GCM, ChaCha20-Poly1305) with integrity protection.</li>
+</ol>
+<p><strong>Why switch to symmetric encryption?</strong> Asymmetric encryption is far too slow for bulk data and limits the size of what it can encrypt. It is used only to authenticate and agree on a key; symmetric encryption carries the data.</p>
+<p>Operational points: terminate TLS at the load balancer or gateway (and re-encrypt internally, or use <strong>mTLS</strong> between services in a zero-trust network), automate certificate renewal (ACME/Let&rsquo;s Encrypt), enable HSTS, and disable old protocol versions. TLS 1.3 needs one round trip for the handshake (zero for resumed sessions).</p>
+<h2 id="storing-passwords-safely">Storing passwords safely<a class="heading-anchor" href="#storing-passwords-safely" aria-label="Link to this section">#</a></h2>
+<p>Never store passwords in plain text, and never encrypt them reversibly. Store a <strong>salted, slow hash</strong>.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Mistake</th>
+      <th>Why it fails</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Plain text</td>
+      <td>One leak exposes every account, and every other site where users reused the password</td>
+    </tr>
+    <tr>
+      <td>Encryption</td>
+      <td>Whoever gets the key decrypts everything</td>
+    </tr>
+    <tr>
+      <td>Fast hash (MD5, SHA-256)</td>
+      <td>Attackers try billions of guesses per second on GPUs; identical passwords have identical hashes; precomputed <strong>rainbow tables</strong> reverse common ones</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The correct scheme:</p>
+<ol>
+<li>Generate a unique random <strong>salt</strong> per password (16+ bytes). It need not be secret; it is stored next to the hash.</li>
+<li>Compute <code>hash = slowHash(password, salt, costParameters)</code> with a <strong>deliberately slow, adaptive</strong> algorithm: <strong>Argon2id</strong> (recommended), <strong>scrypt</strong>, <strong>bcrypt</strong> or PBKDF2.</li>
+<li>Store the algorithm, parameters, salt and hash together (bcrypt&rsquo;s output string contains all of them).</li>
+<li>To verify a login, recompute with the stored salt and parameters and compare in constant time.</li>
+</ol>
+<p>Salts make each hash unique, defeating rainbow tables and revealing nothing when two users share a password. Slowness (and memory hardness for Argon2 and scrypt) makes brute force expensive; increase the cost as hardware improves and rehash on next login.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="n">PasswordEncoder</span><span class="w"> </span><span class="n">encoder</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">PasswordEncoderFactories</span><span class="p">.</span><span class="na">createDelegatingPasswordEncoder</span><span class="p">();</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="n">String</span><span class="w"> </span><span class="n">stored</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">encoder</span><span class="p">.</span><span class="na">encode</span><span class="p">(</span><span class="s">&#34;correct horse battery staple&#34;</span><span class="p">);</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c1">// {bcrypt}$2a$10$N9qo8uLOickgx2ZMRZoMye...   ← algorithm id, cost, salt and hash in one string</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="kt">boolean</span><span class="w"> </span><span class="n">ok</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">encoder</span><span class="p">.</span><span class="na">matches</span><span class="p">(</span><span class="n">attempt</span><span class="p">,</span><span class="w"> </span><span class="n">stored</span><span class="p">);</span><span class="w">
+</span></span></span></code></pre></div><p>Spring Security&rsquo;s <code>DelegatingPasswordEncoder</code> stores the algorithm ID as a prefix, so you can migrate from bcrypt to Argon2 without forcing password resets. Add a <strong>pepper</strong> (a secret key held outside the database, e.g. in an HSM) for defence in depth, rate-limit login attempts, and support multi-factor authentication.</p>
+<h2 id="securing-api-access">Securing API access<a class="heading-anchor" href="#securing-api-access" aria-label="Link to this section">#</a></h2>
+<p>Two common designs:</p>
+<h3 id="token-based">Token-based<a class="heading-anchor" href="#token-based" aria-label="Link to this section">#</a></h3>
+<p>The client authenticates once (login, OAuth 2.0 flow) and receives an <strong>access token</strong>, sent on each request in <code>Authorization: Bearer ...</code>. Tokens are either opaque (looked up in a store) or self-contained <strong>JWTs</strong> signed by the issuer and verified by any service. Short lifetimes plus refresh tokens limit damage from theft. This is the standard for user-facing APIs; see <a href="https://samirsahoo.github.io/design-patterns-hub/spring/security/oauth2-oidc-and-jwt/" rel="noopener">OAuth 2.0, OpenID Connect and JWT</a>.</p>
+<h3 id="hmac-request-signing">HMAC request signing<a class="heading-anchor" href="#hmac-request-signing" aria-label="Link to this section">#</a></h3>
+<p>For server-to-server APIs (payment providers, cloud APIs like AWS Signature V4), each client has an <strong>access key ID</strong> and a <strong>secret key</strong>. The client signs each request; the secret never travels over the network.</p>
+<ol>
+<li>Build a canonical string: method, path, sorted query parameters, important headers, a <strong>timestamp</strong>, a <strong>nonce</strong> and a hash of the body.</li>
+<li>Compute <code>signature = HMAC-SHA256(secretKey, canonicalString)</code>.</li>
+<li>Send the key ID, timestamp, nonce and signature in headers.</li>
+<li>The server looks up the secret by key ID, recomputes the HMAC and compares in constant time.</li>
+<li>It rejects requests whose timestamp is outside a short window (e.g. 5 minutes) or whose nonce was already used, preventing <strong>replay attacks</strong>.</li>
+</ol>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="n">Mac</span><span class="w"> </span><span class="n">mac</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Mac</span><span class="p">.</span><span class="na">getInstance</span><span class="p">(</span><span class="s">&#34;HmacSHA256&#34;</span><span class="p">);</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="n">mac</span><span class="p">.</span><span class="na">init</span><span class="p">(</span><span class="k">new</span><span class="w"> </span><span class="n">SecretKeySpec</span><span class="p">(</span><span class="n">secret</span><span class="p">,</span><span class="w"> </span><span class="s">&#34;HmacSHA256&#34;</span><span class="p">));</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="n">String</span><span class="w"> </span><span class="n">canonical</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">String</span><span class="p">.</span><span class="na">join</span><span class="p">(</span><span class="s">&#34;\n&#34;</span><span class="p">,</span><span class="w"> </span><span class="n">method</span><span class="p">,</span><span class="w"> </span><span class="n">path</span><span class="p">,</span><span class="w"> </span><span class="n">sortedQuery</span><span class="p">,</span><span class="w"> </span><span class="n">timestamp</span><span class="p">,</span><span class="w"> </span><span class="n">nonce</span><span class="p">,</span><span class="w"> </span><span class="n">sha256Hex</span><span class="p">(</span><span class="n">body</span><span class="p">));</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="n">String</span><span class="w"> </span><span class="n">signature</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">HexFormat</span><span class="p">.</span><span class="na">of</span><span class="p">().</span><span class="na">formatHex</span><span class="p">(</span><span class="n">mac</span><span class="p">.</span><span class="na">doFinal</span><span class="p">(</span><span class="n">canonical</span><span class="p">.</span><span class="na">getBytes</span><span class="p">(</span><span class="n">StandardCharsets</span><span class="p">.</span><span class="na">UTF_8</span><span class="p">)));</span><span class="w">
+</span></span></span></code></pre></div><p>HMAC signing proves the caller holds the secret <strong>and</strong> that the request content was not modified — something a bearer token alone does not do.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      <th>Bearer token</th>
+      <th>HMAC signature</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Secret sent on each request</td>
+      <td>The token itself</td>
+      <td>Never</td>
+    </tr>
+    <tr>
+      <td>Protects request integrity</td>
+      <td>No (rely on TLS)</td>
+      <td>Yes</td>
+    </tr>
+    <tr>
+      <td>Replay protection</td>
+      <td>Token expiry</td>
+      <td>Timestamp + nonce</td>
+    </tr>
+    <tr>
+      <td>Typical use</td>
+      <td>User-facing APIs, OAuth 2.0</td>
+      <td>Server-to-server, webhooks, cloud APIs</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Webhooks</strong> use the same idea in reverse: the provider signs the payload so the receiver can verify it came from the provider.</p>
+<h2 id="common-mistakes">Common mistakes<a class="heading-anchor" href="#common-mistakes" aria-label="Link to this section">#</a></h2>
+<aside class="callout callout--mistake" role="note">
+  <p class="callout__title"><span class="callout__label">Common mistake</span><span class="callout__heading">Hashing passwords with SHA-256</span></p>
+  <div class="callout__body"><p>A general-purpose hash is designed to be fast, which is exactly what an attacker wants. Use Argon2id, scrypt or bcrypt with a per-user salt.</p></div>
+</aside><ul>
+<li><strong>Comparing signatures with <code>equals</code></strong>, leaking timing information; use <code>MessageDigest.isEqual</code>.</li>
+<li><strong>Disabling certificate validation</strong> in HTTP clients &ldquo;for testing&rdquo; and shipping it.</li>
+<li><strong>Long-lived tokens without revocation.</strong></li>
+<li><strong>Logging secrets, tokens or full request bodies with credentials.</strong></li>
+</ul>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>Why does HTTPS use both asymmetric and symmetric encryption?</strong>
+Asymmetric cryptography authenticates the server and establishes a shared key; symmetric encryption is much faster for the actual data.</p>
+<p><strong>What does the certificate prove?</strong>
+That the public key belongs to the domain, as vouched for by a trusted certificate authority.</p>
+<p><strong>Why salt password hashes?</strong>
+So identical passwords produce different hashes and precomputed tables are useless.</p>
+<p><strong>Why must password hashing be slow?</strong>
+To make brute-force guessing expensive if the hashes leak.</p>
+<p><strong>How does HMAC signing prevent replay attacks?</strong>
+The signed request includes a timestamp and nonce; the server rejects old timestamps and reused nonces.</p>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/spring/security/security-filter-chain/" rel="noopener">Spring Security Filter Chain</a></li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/spring/security/oauth2-oidc-and-jwt/" rel="noopener">OAuth 2.0, OpenID Connect and JWT</a></li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/microservices/fundamentals/api-gateway/" rel="noopener">API Gateway with Spring Cloud Gateway</a></li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Alex Xu. <em>ByteByteGo System Design Handbook</em>: how does HTTPS work; how to store passwords safely in the database; how to design a secure web API access for your website; payment security.</li>
+<li><a href="https://www.rfc-editor.org/rfc/rfc8446" rel="noopener">RFC 8446: TLS 1.3</a>.</li>
+<li><a href="https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html" rel="noopener">OWASP Password Storage Cheat Sheet</a>.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/back-of-the-envelope-estimation/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Back-of-the-envelope estimation</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/cap-theorem-and-pacelc/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">CAP and PACELC</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/caching-strategies/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Caching strategies</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/choosing-a-database/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Choosing a database</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/consistent-hashing/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Consistent hashing</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/system-design/building-blocks/deployment-strategies/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Deployment strategies</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/system-design/building-blocks/dns-and-web-request-lifecycle/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">DNS and the request lifecycle</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#how-https-works">How HTTPS works</a></li>
+    <li><a href="#storing-passwords-safely">Storing passwords safely</a></li>
+    <li><a href="#securing-api-access">Securing API access</a>
+      <ul>
+        <li><a href="#token-based">Token-based</a></li>
+        <li><a href="#hmac-request-signing">HMAC request signing</a></li>
+      </ul>
+    </li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">System Design Interview Knowledge Hub</p>
+      <p>Frame the problem. Size it. Defend the design.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/system-design/about/">About &amp; conventions</a></li><li><a href="/system-design/tags/">All tags</a></li>
+      <li><a href="/system-design/index.xml">RSS feed</a></li>
+      <li><a href="/system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/system-design/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+<script src="/system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

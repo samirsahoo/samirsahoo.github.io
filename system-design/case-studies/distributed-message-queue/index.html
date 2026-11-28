@@ -1,0 +1,902 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Designing a Distributed Message Queue · System Design Interview Knowledge Hub</title>
+<meta name="description" content="Building the broker itself: the partitioned append-only log, why sequential disk writes beat memory-based queues, the replication protocol and in-sync replicas, consumer groups and rebalancing, offset management, exactly-once semantics, and the retention and compaction that make a log a database.">
+<link rel="canonical" href="https://samirsahoo.github.io/system-design/case-studies/distributed-message-queue/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="System Design Interview Knowledge Hub">
+<meta property="og:title" content="Designing a Distributed Message Queue">
+<meta property="og:description" content="Building the broker itself: the partitioned append-only log, why sequential disk writes beat memory-based queues, the replication protocol and in-sync replicas, consumer groups and rebalancing, offset management, exactly-once semantics, and the retention and compaction that make a log a database.">
+<meta property="og:url" content="https://samirsahoo.github.io/system-design/case-studies/distributed-message-queue/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Designing a Distributed Message Queue">
+<meta name="twitter:description" content="Building the broker itself: the partitioned append-only log, why sequential disk writes beat memory-based queues, the replication protocol and in-sync replicas, consumer groups and rebalancing, offset management, exactly-once semantics, and the retention and compaction that make a log a database.">
+<meta name="keywords" content="system-design, case-study, message-queue, kafka, replication, log, streaming">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"Building the broker itself: the partitioned append-only log, why sequential disk writes beat memory-based queues, the replication protocol and in-sync replicas, consumer groups and rebalancing, offset management, exactly-once semantics, and the retention and compaction that make a log a database.","headline":"Designing a Distributed Message Queue","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, case-study, message-queue, kafka, replication, log, streaming","proficiencyLevel":"Advanced","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/case-studies/distributed-message-queue/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/","name":"System Design Case Studies","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/distributed-message-queue/","name":"Distributed message queue","position":3}]}
+</script>
+
+<link rel="icon" href="/system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/system-design/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-case-studies">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/system-design/" aria-label="System Design Interview Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/system-design/search/" method="get" data-index="/system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/system-design/learning-paths/">Learning paths</a>
+      <a href="/system-design/glossary/">Glossary</a>
+      <a href="/system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/learning-paths/">Learning Paths</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/learning-paths/system-design-interview/">System design interview</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/building-blocks/">System Design Building Blocks</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/back-of-the-envelope-estimation/">Back-of-the-envelope estimation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/scaling-from-zero-to-millions/">Scaling to millions of users</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/load-balancing/">Load balancing and proxies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/caching-strategies/">Caching strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/consistent-hashing/">Consistent hashing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/cap-theorem-and-pacelc/">CAP and PACELC</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/choosing-a-database/">Choosing a database</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/unique-id-generation/">Unique ID generation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Queues and delivery semantics</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/real-time-communication/">Real-time communication</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/deployment-strategies/">Deployment strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/security-fundamentals/">Security fundamentals</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/dns-and-web-request-lifecycle/">DNS and the request lifecycle</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/probabilistic-data-structures/">Probabilistic data structures</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/system-design/case-studies/">System Design Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/order-management-system/">Order Management System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/url-shortener/">URL Shortener</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/rate-limiter/">Rate Limiter</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/payment-system/">Payment System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/proximity-service/">Proximity Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/chat-system/">Chat System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/news-feed/">News Feed</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/notification-service/">Notification Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/video-streaming/">Video Streaming</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/web-crawler/">Web Crawler</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/search-autocomplete/">Search Autocomplete</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-key-value-store/">Distributed Key-Value Store</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/collaborative-editing/">Collaborative Editing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/stock-exchange/">Stock Exchange</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ride-sharing/">Ride Sharing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/metrics-monitoring/">Metrics and Alerting</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/flash-sale/">Flash Sale</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/file-storage-sync/">File Storage and Sync</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/gaming-leaderboard/">Gaming leaderboard</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/hotel-reservation/">Hotel reservation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/nearby-friends/">Nearby friends</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/maps-and-routing/">Maps and routing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-message-queue/" aria-current="page">Distributed message queue</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ad-click-aggregation/">Ad click aggregation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-email/">Distributed email</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/object-storage/">Object storage</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/digital-wallet/">Digital wallet</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/system-design/">Home</a></li>
+    <li><a href="/system-design/case-studies/">System Design Case Studies</a></li>
+    <li><span aria-current="page">Distributed message queue</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Designing a Distributed Message Queue</h1><p class="article__lede" itemprop="description">Building the broker itself: the partitioned append-only log, why sequential disk writes beat memory-based queues, the replication protocol and in-sync replicas, consumer groups and rebalancing, offset management, exactly-once semantics, and the retention and compaction that make a log a database.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--advanced">Advanced</span></li>
+  <li>30 min read</li>
+  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/case-study/">#Case-Study</a><a class="tag" href="/system-design/tags/message-queue/">#Message-Queue</a><a class="tag" href="/system-design/tags/kafka/">#Kafka</a><a class="tag" href="/system-design/tags/replication/">#Replication</a><a class="tag" href="/system-design/tags/log/">#Log</a><a class="tag" href="/system-design/tags/streaming/">#Streaming</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/system-design/introduction/">Introduction</a>, <a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Queues and delivery semantics</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#functional-requirements">Functional requirements</a></li>
+    <li><a href="#nonfunctional-requirements">Nonfunctional requirements</a></li>
+    <li><a href="#traffic-and-capacity-estimates">Traffic and capacity estimates</a></li>
+    <li><a href="#api-design">API design</a></li>
+    <li><a href="#data-model-the-partitioned-log">Data model: the partitioned log</a></li>
+    <li><a href="#why-an-append-only-log-not-a-queue">Why an append-only log, not a queue</a></li>
+    <li><a href="#replication">Replication</a>
+      <ul>
+        <li><a href="#the-in-sync-replica-set">The in-sync replica set</a></li>
+        <li><a href="#leader-election">Leader election</a></li>
+      </ul>
+    </li>
+    <li><a href="#consumer-groups-and-rebalancing">Consumer groups and rebalancing</a></li>
+    <li><a href="#deep-dive-exactly-once-semantics">Deep dive: exactly-once semantics</a></li>
+    <li><a href="#deep-dive-retention-and-compaction">Deep dive: retention and compaction</a></li>
+    <li><a href="#component-responsibilities">Component responsibilities</a></li>
+    <li><a href="#scaling">Scaling</a></li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#security">Security</a></li>
+    <li><a href="#observability">Observability</a></li>
+    <li><a href="#bottlenecks">Bottlenecks</a></li>
+    <li><a href="#design-alternatives">Design alternatives</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="overview">Overview<a class="heading-anchor" href="#overview" aria-label="Link to this section">#</a></h2>
+<p>Most system designs <em>use</em> a message queue. This one <em>is</em> the message queue. The question is not &ldquo;where does Kafka go in my architecture&rdquo; but &ldquo;how would you build Kafka&rdquo;, and it is a good interview question because the answer is dominated by one unglamorous insight: <strong>a sequential append to disk is faster than almost anything you can do in memory</strong>, so the right data structure for a queue is a log file, not a queue.</p>
+<p>Everything else follows from that choice. A log gives ordering for free. A log can be replicated by shipping bytes. A log can be read by many consumers at different positions without copying. A log can be retained after consumption, which turns the broker from a transport into a short-term database — and that is what distinguishes a modern log-based broker from a traditional one.</p>
+<p>This design handles one million messages a second and follows the <a href="/system-design/introduction/">18-step framework</a>.</p>
+<h2 id="functional-requirements">Functional requirements<a class="heading-anchor" href="#functional-requirements" aria-label="Link to this section">#</a></h2>
+<ol>
+<li><strong>Produce</strong> messages to a named topic, optionally with a key.</li>
+<li><strong>Consume</strong> messages from a topic, in order within a partition, with each consumer in a group receiving a disjoint subset.</li>
+<li><strong>Durability:</strong> an acknowledged message survives the loss of a broker.</li>
+<li><strong>Retention:</strong> messages are kept for a configured period or size, independent of whether they have been consumed.</li>
+<li><strong>At-least-once delivery</strong> by default, with configuration for at-most-once and for exactly-once effect.</li>
+<li><strong>Replay:</strong> a consumer can reset to an earlier position and re-read.</li>
+<li>Topics can be created, partitioned and configured at runtime.</li>
+</ol>
+<p>Out of scope: a query language over the log, stream-processing operators (joins, windows — see <a href="/system-design/case-studies/ad-click-aggregation/">ad click aggregation</a>), schema management, cross-datacentre mirroring (mentioned under Design alternatives), and per-message acknowledgement with arbitrary redelivery, which is a deliberately rejected model discussed below.</p>
+<h2 id="nonfunctional-requirements">Nonfunctional requirements<a class="heading-anchor" href="#nonfunctional-requirements" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Throughput: 1 million messages/s</strong> sustained, with an average message of 1 KB.</li>
+<li><strong>Produce latency:</strong> p99 under <strong>10 ms</strong> with <code>acks=all</code>.</li>
+<li><strong>Durability:</strong> no acknowledged message is lost while a majority of replicas survive. This is the hard requirement.</li>
+<li><strong>Availability 99.99%</strong> for produce and consume.</li>
+<li><strong>Ordering:</strong> total order <strong>within a partition</strong>. No global ordering across a topic — that is a deliberate limitation, and the reason throughput scales.</li>
+<li><strong>Retention:</strong> 7 days by default, configurable per topic.</li>
+<li><strong>Horizontal scalability:</strong> adding a broker adds capacity without downtime.</li>
+</ul>
+<h2 id="traffic-and-capacity-estimates">Traffic and capacity estimates<a class="heading-anchor" href="#traffic-and-capacity-estimates" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Assumption</th>
+      <th>Value</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Messages per second</td>
+      <td>1 million</td>
+    </tr>
+    <tr>
+      <td>Average message size</td>
+      <td>1 KB</td>
+    </tr>
+    <tr>
+      <td>Replication factor</td>
+      <td>3</td>
+    </tr>
+    <tr>
+      <td>Retention</td>
+      <td>7 days</td>
+    </tr>
+    <tr>
+      <td>Consumer groups per topic (average)</td>
+      <td>3</td>
+    </tr>
+    <tr>
+      <td>Peak factor</td>
+      <td>2×</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Ingest.</strong> 1 M/s × 1 KB = <strong>1 GB/s</strong> of logical writes, <strong>2 GB/s</strong> at peak.</p>
+<p><strong>Replicated write throughput.</strong> Each message is written to 3 replicas: <strong>3 GB/s</strong> of disk writes across the cluster, 6 GB/s at peak.</p>
+<p><strong>Storage.</strong> 1 GB/s × 86,400 = <strong>86 TB a day</strong> logical, <strong>604 TB</strong> over 7 days, <strong>1.8 PB</strong> replicated.</p>
+<p><strong>Read throughput.</strong> Three consumer groups each read everything: 3 × 1 GB/s = <strong>3 GB/s</strong> of reads, 6 GB/s at peak. Note that reads and writes are comparable in volume, which is unlike almost every other system in this hub — and it is why the broker&rsquo;s I/O path, not its logic, is the design.</p>
+<p><strong>Network.</strong> Ingest 2 GB/s + replication 4 GB/s (each leader ships to two followers) + consumer reads 6 GB/s = <strong>12 GB/s ≈ 96 Gbps</strong> at peak across the cluster.</p>
+<p><strong>Broker count.</strong> A broker with NVMe storage sustains perhaps 500 MB/s of combined sequential write and read without latency suffering, and holds 20 TB. By throughput: 6 GB/s ÷ 500 MB/s = <strong>12 brokers</strong>. By storage: 1.8 PB ÷ 20 TB = <strong>90 brokers</strong>. <strong>Storage dominates</strong>, so size the cluster at roughly 100 brokers and treat throughput as comfortably satisfied.</p>
+<p><strong>Partitions.</strong> To let 100 brokers share the load and to allow consumer parallelism, a busy topic needs on the order of several hundred partitions. One partition sustaining 1 million messages a second alone is not feasible: a single leader&rsquo;s disk and network bound it to perhaps 50,000–100,000 messages a second, so <strong>at least 10–20 partitions are required for the throughput</strong>, and more for headroom and consumer parallelism.</p>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">Storage, not throughput, sizes the cluster</span></p>
+  <div class="callout__body"><p>12 brokers would carry the traffic; 90 are needed to hold 1.8 PB for seven days. Retention is the expensive requirement, and it is the one most often set without thinking. Halving retention halves the cluster.</p></div>
+</aside><h2 id="api-design">API design<a class="heading-anchor" href="#api-design" aria-label="Link to this section">#</a></h2>
+<p>A binary protocol over TCP in practice; shown here as logical operations.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">PRODUCE topic=clicks partition=null key=user-8831 value=&lt;1 KB&gt; acks=all
+</span></span><span class="line"><span class="cl">  -&gt; { partition: 17, offset: 94817223, timestamp: 1764320042000 }
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">FETCH topic=clicks partition=17 offset=94817223 maxBytes=1048576
+</span></span><span class="line"><span class="cl">  -&gt; { records: [ {offset, timestamp, key, value, headers}, ... ],
+</span></span><span class="line"><span class="cl">       highWatermark: 94819001 }
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">COMMIT_OFFSET group=aggregator topic=clicks partition=17 offset=94818500
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">JOIN_GROUP group=aggregator topics=[clicks] memberId=...
+</span></span><span class="line"><span class="cl">  -&gt; { generationId: 42, assignment: [ {topic: clicks, partitions: [17, 18, 19]} ] }
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">LIST_OFFSETS topic=clicks partition=17 timestamp=1764300000000
+</span></span><span class="line"><span class="cl">  -&gt; { offset: 94101002 }   # first offset at or after a time
+</span></span></code></pre></div><p>Four protocol decisions worth defending:</p>
+<ul>
+<li><strong>The broker assigns the offset, and the offset is the message&rsquo;s identity.</strong> It is a monotonic position in a partition&rsquo;s log, not a globally unique id. This is what makes consumption a cursor rather than a set of acknowledgements.</li>
+<li><strong>Consumers pull, brokers do not push.</strong> Pull lets each consumer control its own rate and batch size, makes backpressure implicit, and means a slow consumer cannot be overwhelmed by the broker. Push requires flow control that is far harder to get right. The cost is polling latency, mitigated by long-poll fetches that block until data arrives or a timeout elapses.</li>
+<li><strong>Offsets are committed by the consumer, not tracked by the broker.</strong> The broker does not know or care which messages a consumer has processed. It stores a committed offset per (group, partition) as ordinary data — in an internal topic — and that is all. This is the single biggest simplification in the design.</li>
+<li><strong>Fetch is by offset and returns a byte range.</strong> The broker does not deserialise messages, filter them, or build per-consumer views. It locates a position and sends bytes, which is what makes zero-copy possible.</li>
+</ul>
+<h2 id="data-model-the-partitioned-log">Data model: the partitioned log<a class="heading-anchor" href="#data-model-the-partitioned-log" aria-label="Link to this section">#</a></h2>
+<p>A topic is a logical name. A <strong>partition</strong> is the unit of storage, ordering, replication and parallelism.</p>
+<figure class="diagram" aria-label="Topic, partitions, offsets"><figcaption class="diagram__title">Topic, partitions, offsets</figcaption>
+  <pre class="mermaid">flowchart LR
+    subgraph T[&#34;Topic: clicks&#34;]
+        subgraph P0[&#34;Partition 0 — leader on broker 3&#34;]
+            A0[&#34;off 0&#34;] --&gt; A1[&#34;off 1&#34;] --&gt; A2[&#34;off 2&#34;] --&gt; A3[&#34;off 3 (next write)&#34;]
+        end
+        subgraph P1[&#34;Partition 1 — leader on broker 7&#34;]
+            B0[&#34;off 0&#34;] --&gt; B1[&#34;off 1&#34;] --&gt; B2[&#34;off 2 (next write)&#34;]
+        end
+        subgraph P2[&#34;Partition 2 — leader on broker 11&#34;]
+            C0[&#34;off 0&#34;] --&gt; C1[&#34;off 1 (next write)&#34;]
+        end
+    end</pre>
+</figure>
+<p>Each partition on disk is a directory of <strong>segment</strong> files:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>File</th>
+      <th>Contents</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>00000000000094000000.log</code></td>
+      <td>The records themselves, appended sequentially</td>
+    </tr>
+    <tr>
+      <td><code>00000000000094000000.index</code></td>
+      <td>Sparse map from offset to byte position in the <code>.log</code></td>
+    </tr>
+    <tr>
+      <td><code>00000000000094000000.timeindex</code></td>
+      <td>Sparse map from timestamp to offset</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The file name is the <strong>base offset</strong> of the segment. A segment is rolled when it reaches a size (1 GB) or an age, and retention deletes whole segments rather than individual records — which is why a <code>DELETE</code> of one message is not an operation this system offers.</p>
+<p>Looking up an offset is: binary-search the segment file names to find the segment, binary-search the sparse index to find the nearest byte position, then scan forward a short distance. Sparse indexes keep the index small — one entry every few kilobytes rather than per record — at the cost of a short linear scan.</p>
+<p>A record on disk:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Field</th>
+      <th>Purpose</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Offset delta, timestamp delta</td>
+      <td>Varint-encoded relative to the batch header</td>
+    </tr>
+    <tr>
+      <td>Key length, key</td>
+      <td>Determines partition and is the compaction key</td>
+    </tr>
+    <tr>
+      <td>Value length, value</td>
+      <td>The payload; the broker never inspects it</td>
+    </tr>
+    <tr>
+      <td>Headers</td>
+      <td>Application metadata</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Records are grouped into <strong>batches</strong> that are compressed and CRC-checked as a unit, and the batch is what is written, replicated and often what is handed to a consumer uncompressed. Batching is not an optimisation bolted on — it is the reason the numbers above are achievable.</p>
+<h2 id="why-an-append-only-log-not-a-queue">Why an append-only log, not a queue<a class="heading-anchor" href="#why-an-append-only-log-not-a-queue" aria-label="Link to this section">#</a></h2>
+<p>The instinctive design is an in-memory queue per topic with messages removed on acknowledgement. It is worse in almost every respect, and saying why demonstrates real understanding.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Property</th>
+      <th>In-memory queue with per-message ack</th>
+      <th>Append-only log</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Write cost</td>
+      <td>Memory write, then an eventual disk write for durability</td>
+      <td>One sequential disk append</td>
+    </tr>
+    <tr>
+      <td>Durability</td>
+      <td>Needs an explicit, usually random-access, persistence path</td>
+      <td>Durable by construction</td>
+    </tr>
+    <tr>
+      <td>Capacity</td>
+      <td>Bounded by RAM</td>
+      <td>Bounded by disk — 1,000× cheaper per byte</td>
+    </tr>
+    <tr>
+      <td>Ordering</td>
+      <td>Lost once messages are acked out of order</td>
+      <td>Inherent</td>
+    </tr>
+    <tr>
+      <td>Multiple consumers</td>
+      <td>Requires copying the message per consumer</td>
+      <td>Each consumer holds its own offset; one copy serves all</td>
+    </tr>
+    <tr>
+      <td>Replay</td>
+      <td>Impossible, messages are gone</td>
+      <td>Reset the offset</td>
+    </tr>
+    <tr>
+      <td>Replication</td>
+      <td>Replicate a mutable structure — hard</td>
+      <td>Ship an immutable byte range — easy</td>
+    </tr>
+    <tr>
+      <td>Per-message retry</td>
+      <td>Natural</td>
+      <td>Not supported; see below</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The performance claim deserves its numbers. Sequential disk access on an NVMe drive runs at hundreds of megabytes to gigabytes a second; random access is one to two orders of magnitude slower. A log only ever appends, so <strong>every write is sequential</strong>, and a consumer reading in order issues <strong>sequential reads</strong> that the operating system&rsquo;s readahead serves well. Three operating-system features then do most of the work:</p>
+<ul>
+<li><strong>Page cache.</strong> Written data stays in the kernel&rsquo;s page cache, so a consumer reading recent data — which is most consumers, most of the time — never touches the disk. The broker does not implement its own cache, which means no duplicated memory and no cache coherence to maintain.</li>
+<li><strong>Zero-copy</strong> (<code>sendfile</code>). Serving a fetch means transferring a byte range from the page cache to a socket, which the kernel can do without copying into user space. The broker&rsquo;s process never sees the message bytes, so serving 6 GB/s of reads costs almost no CPU.</li>
+<li><strong>Batching plus compression.</strong> Producers accumulate records into a batch, compress it once, and the broker stores and ships that compressed batch untouched. Compression ratio is far better over a batch than per message, and the broker avoids decompressing at all.</li>
+</ul>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">The design is &ldquo;do nothing to the bytes&rdquo;</span></p>
+  <div class="callout__body"><p>Produce writes a compressed batch to a file. Replication ships the same bytes. Consume sends the same bytes to a socket with <code>sendfile</code>. The broker never deserialises a message. That discipline, not clever data structures, is what makes a million messages a second ordinary.</p></div>
+</aside><p><strong>What the log model gives up:</strong> per-message acknowledgement and arbitrary redelivery. A consumer cannot say &ldquo;I processed offsets 5 and 7 but not 6&rdquo; and have 6 redelivered later. A cursor is a single number. For work-queue patterns where tasks have wildly varying durations and must be individually retried, a traditional broker with per-message acks is genuinely the better tool. Saying this unprompted is worth more than defending the log as universally superior.</p>
+<h2 id="replication">Replication<a class="heading-anchor" href="#replication" aria-label="Link to this section">#</a></h2>
+<p>Each partition has one <strong>leader</strong> and N−1 <strong>followers</strong>. All produce and consume traffic for a partition goes to its leader; followers exist for durability and failover.</p>
+<h3 id="the-in-sync-replica-set">The in-sync replica set<a class="heading-anchor" href="#the-in-sync-replica-set" aria-label="Link to this section">#</a></h3>
+<p>Followers fetch from the leader exactly as consumers do — the same fetch protocol, which is a pleasing simplification. The leader tracks which followers have caught up to within a configured lag; those form the <strong>in-sync replicas (ISR)</strong>.</p>
+<figure class="diagram" aria-label="Replication and the high watermark"><figcaption class="diagram__title">Replication and the high watermark</figcaption>
+  <pre class="mermaid">sequenceDiagram
+    participant P as Producer
+    participant L as Leader (broker 3)
+    participant F1 as Follower (broker 7)
+    participant F2 as Follower (broker 11)
+    participant C as Consumer
+    P-&gt;&gt;L: produce batch, acks=all
+    L-&gt;&gt;L: append to log at offset 100
+    F1-&gt;&gt;L: fetch from offset 100
+    L--&gt;&gt;F1: batch
+    F2-&gt;&gt;L: fetch from offset 100
+    L--&gt;&gt;F2: batch
+    F1-&gt;&gt;L: fetch from offset 101 (implies 100 replicated)
+    F2-&gt;&gt;L: fetch from offset 101
+    L-&gt;&gt;L: high watermark advances to 101
+    L--&gt;&gt;P: ack offset 100
+    C-&gt;&gt;L: fetch
+    L--&gt;&gt;C: records up to high watermark only</pre>
+</figure>
+<p>Two mechanisms carry the durability guarantee:</p>
+<p><strong>The high watermark</strong> is the highest offset replicated to every in-sync replica. <strong>Consumers can only read up to the high watermark.</strong> This is what prevents a consumer from seeing a message that could still be lost: if the leader dies before a record is replicated, a new leader may not have it, and a consumer that had already read it would have seen a message that never existed. Withholding unreplicated records makes the log consistent across failover.</p>
+<p><strong>Acknowledgement levels</strong> let the producer choose its durability:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th><code>acks</code></th>
+      <th>Leader waits for</th>
+      <th>Latency</th>
+      <th>Risk</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>0</code></td>
+      <td>nothing; fire and forget</td>
+      <td>lowest</td>
+      <td>Messages lost on any failure, silently</td>
+    </tr>
+    <tr>
+      <td><code>1</code></td>
+      <td>its own log write</td>
+      <td>low</td>
+      <td>Lost if the leader dies before replication</td>
+    </tr>
+    <tr>
+      <td><code>all</code></td>
+      <td>every in-sync replica</td>
+      <td>highest</td>
+      <td>None, while <code>min.insync.replicas</code> is met</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><code>acks=all</code> alone is not enough. With a replication factor of 3, if two followers fall out of the ISR the ISR is just the leader, and <code>acks=all</code> degrades to <code>acks=1</code> without the producer noticing. <strong><code>min.insync.replicas=2</code></strong> closes this: if fewer than two replicas are in sync, the leader rejects writes rather than accepting ones it cannot guarantee. This pairing — <code>acks=all</code> plus <code>min.insync.replicas=2</code> with a replication factor of 3 — is the configuration that actually delivers the stated durability requirement, and the trade is explicit: the partition becomes unavailable for writes when two replicas are down.</p>
+<h3 id="leader-election">Leader election<a class="heading-anchor" href="#leader-election" aria-label="Link to this section">#</a></h3>
+<p>Metadata — which broker leads which partition, the ISR for each, topic configuration — lives in a <strong>replicated metadata store</strong> that is itself consensus-backed (Raft). When a leader fails:</p>
+<ol>
+<li>The controller detects it (session timeout).</li>
+<li>It picks a new leader <strong>from the ISR</strong>, because only an in-sync replica is guaranteed to have every acknowledged record.</li>
+<li>It updates the metadata and propagates the new leadership.</li>
+<li>Producers and consumers discover the change — by error-and-refresh — and reconnect.</li>
+</ol>
+<p>Electing a leader from outside the ISR (&ldquo;unclean leader election&rdquo;) restores availability at the cost of losing acknowledged messages. It must be a deliberate, per-topic choice, and the default must be off: a system that silently loses acknowledged writes to stay available has broken its only hard guarantee.</p>
+<p>The controller itself must not be a single point of failure, which is why metadata uses a consensus protocol with its own quorum. Using an external coordination service (ZooKeeper, historically) works and adds an operational dependency; a built-in Raft quorum removes it at the cost of implementing consensus.</p>
+<h2 id="consumer-groups-and-rebalancing">Consumer groups and rebalancing<a class="heading-anchor" href="#consumer-groups-and-rebalancing" aria-label="Link to this section">#</a></h2>
+<p>A <strong>consumer group</strong> is a set of consumers that share a subscription, with each partition assigned to exactly one member. This is where parallelism and ordering meet: ordering holds within a partition because one consumer reads it; parallelism comes from having many partitions.</p>
+<figure class="diagram" aria-label="Partition assignment within a consumer group"><figcaption class="diagram__title">Partition assignment within a consumer group</figcaption>
+  <pre class="mermaid">flowchart LR
+    subgraph TOPIC[&#34;Topic: clicks, 6 partitions&#34;]
+        P0[p0] &amp; P1[p1] &amp; P2[p2] &amp; P3[p3] &amp; P4[p4] &amp; P5[p5]
+    end
+    subgraph G[&#34;Consumer group: aggregator&#34;]
+        C1[consumer 1] &amp; C2[consumer 2] &amp; C3[consumer 3]
+    end
+    P0 --&gt; C1
+    P1 --&gt; C1
+    P2 --&gt; C2
+    P3 --&gt; C2
+    P4 --&gt; C3
+    P5 --&gt; C3</pre>
+</figure>
+<p><strong>Partition count caps consumer parallelism.</strong> Six partitions means at most six useful consumers; a seventh sits idle. Partition count can be increased but not decreased, and increasing it changes key-to-partition mapping, which breaks per-key ordering for keys that move. So partition count is a capacity decision made early and over-provisioned deliberately — hundreds of partitions for a topic that needs twenty, because adding them later is disruptive.</p>
+<p><strong>Rebalancing</strong> reassigns partitions when a member joins, leaves or dies. The naive protocol is stop-the-world: every member revokes everything, a leader computes a new assignment, everyone resumes. Simple, and it pauses the whole group for every change — unacceptable when a group has hundreds of members and rolling deploys are routine.</p>
+<p>Two refinements matter:</p>
+<ul>
+<li><strong>Cooperative (incremental) rebalancing.</strong> Only the partitions that actually need to move are revoked. A member keeps the partitions it retains and continues processing them throughout. Requires two rounds but removes the global pause.</li>
+<li><strong>Static membership.</strong> A member supplies a stable identity, so a restart within a session timeout does not trigger a rebalance at all. This alone eliminates most rebalances in practice, since most are caused by deploys rather than failures.</li>
+</ul>
+<p><strong>Offset commits.</strong> The consumer periodically commits its position to an internal <code>__consumer_offsets</code> topic, keyed by (group, topic, partition) and log-compacted so only the latest value is retained. Storing offsets as compacted log records rather than in a separate database means the broker needs no second storage system, and the offset store inherits the log&rsquo;s replication and durability.</p>
+<p>The commit point determines the delivery semantic, and this is the crux of at-least-once versus at-most-once:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Order</th>
+      <th>Semantic</th>
+      <th>Failure outcome</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Process, <strong>then</strong> commit</td>
+      <td>At-least-once</td>
+      <td>Crash after processing, before commit: reprocessed</td>
+    </tr>
+    <tr>
+      <td>Commit, <strong>then</strong> process</td>
+      <td>At-most-once</td>
+      <td>Crash after commit, before processing: lost</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>There is no third ordering that gives exactly-once by itself, which is the point of the next section.</p>
+<h2 id="deep-dive-exactly-once-semantics">Deep dive: exactly-once semantics<a class="heading-anchor" href="#deep-dive-exactly-once-semantics" aria-label="Link to this section">#</a></h2>
+<p>&ldquo;Exactly-once delivery&rdquo; over a network is impossible: the sender cannot distinguish a lost message from a lost acknowledgement, so it must either retry (risking duplicates) or not (risking loss). What <em>is</em> achievable is <strong>exactly-once effect</strong>, through three mechanisms.</p>
+<p><strong>1. Idempotent producer.</strong> Each producer gets a producer id, and each message carries a per-partition sequence number. The leader tracks the last sequence it accepted per producer per partition and rejects a duplicate. This removes duplicates caused by <em>producer retries</em> — which are the most common source, since a producer that times out cannot know whether the write landed. It costs a small amount of broker state and is cheap enough to be the default.</p>
+<p><strong>2. Transactions across partitions.</strong> A producer opens a transaction, writes to several partitions, and commits. Readers configured for <code>read_committed</code> see either all of those records or none. Implemented with a <strong>transaction coordinator</strong> (itself backed by a log) and <strong>control records</strong> written into each partition marking commit or abort. A consumer filters aborted records using the last stable offset — the point up to which all transactions are resolved.</p>
+<p><strong>3. Read-process-write atomicity.</strong> The case that matters in practice: a stream processor consumes from topic A, computes, and produces to topic B. Exactly-once requires that the output write and the input offset commit happen atomically. The trick is to <strong>make the offset commit part of the transaction</strong> — the consumer&rsquo;s offset is written to <code>__consumer_offsets</code> inside the same transaction as the output records. Either both land or neither does, so a crash leaves the consumer re-reading from a position consistent with the output that exists.</p>
+<figure class="diagram" aria-label="Exactly-once effect: offset commit inside the transaction"><figcaption class="diagram__title">Exactly-once effect: offset commit inside the transaction</figcaption>
+  <pre class="mermaid">sequenceDiagram
+    participant C as Processor
+    participant TC as Transaction coordinator
+    participant A as Topic A (input)
+    participant B as Topic B (output)
+    participant O as __consumer_offsets
+    C-&gt;&gt;A: fetch offsets 100-199
+    C-&gt;&gt;TC: begin transaction
+    C-&gt;&gt;B: produce derived records
+    C-&gt;&gt;O: commit offset 200 (inside txn)
+    C-&gt;&gt;TC: commit transaction
+    TC-&gt;&gt;B: write commit marker
+    TC-&gt;&gt;O: write commit marker
+    Note over B,O: read_committed consumers now see the output;&lt;br/&gt;a crash before commit leaves nothing visible and re-reads from 100</pre>
+</figure>
+<p>The honest caveat: this gives exactly-once <strong>within the system</strong>. The moment a side effect leaves it — an email sent, a payment charged, a row written to an external database — the transaction cannot cover it, and the consumer must be idempotent on its own. Exactly-once is a property of a closed loop, not a property you can hand to arbitrary consumers.</p>
+<h2 id="deep-dive-retention-and-compaction">Deep dive: retention and compaction<a class="heading-anchor" href="#deep-dive-retention-and-compaction" aria-label="Link to this section">#</a></h2>
+<p>Retention is what makes the broker more than a transport, and it comes in two flavours.</p>
+<p><strong>Time or size retention.</strong> Delete whole segments older than 7 days, or beyond a size cap. Because deletion is per segment, retention is cheap: unlink a file. It also means the oldest retained message may be older than the policy — up to one segment&rsquo;s worth — which is a surprise worth knowing.</p>
+<p><strong>Log compaction.</strong> Instead of deleting by age, retain the <strong>latest record per key</strong> and delete older records for the same key. The result is a log that can be replayed to reconstruct the current state of every key — a changelog, or a durable key-value snapshot with a log interface.</p>
+<figure class="diagram" aria-label="Compaction keeps the latest value per key"><figcaption class="diagram__title">Compaction keeps the latest value per key</figcaption>
+  <pre class="mermaid">flowchart TB
+    subgraph BEFORE[&#34;Before compaction&#34;]
+        B1[&#34;off 0: k=a v=1&#34;] --&gt; B2[&#34;off 1: k=b v=1&#34;] --&gt; B3[&#34;off 2: k=a v=2&#34;] --&gt; B4[&#34;off 3: k=c v=1&#34;] --&gt; B5[&#34;off 4: k=a v=3&#34;] --&gt; B6[&#34;off 5: k=b v=null&#34;]
+    end
+    subgraph AFTER[&#34;After compaction&#34;]
+        A1[&#34;off 3: k=c v=1&#34;] --&gt; A2[&#34;off 4: k=a v=3&#34;] --&gt; A3[&#34;off 5: k=b v=null (tombstone)&#34;]
+    end
+    BEFORE --&gt;|&#34;compact&#34;| AFTER</pre>
+</figure>
+<p>Three properties to note. <strong>Offsets are preserved, not renumbered</strong> — gaps appear where records were removed, so offsets remain stable identities. <strong>A null value is a tombstone</strong>, retained for a configured period so that consumers which are catching up still observe the delete before it is removed. And <strong>compaction is background work</strong> on closed segments; the active segment is never compacted, so recent duplicates always remain.</p>
+<p>Compacted topics are what make <code>__consumer_offsets</code> work, and they are the mechanism behind stateful stream processing: a processor&rsquo;s local state store is backed by a compacted changelog topic, so a restarted instance rebuilds its state by replaying it. That is also the clearest example of the log as a database rather than a queue.</p>
+<h2 id="component-responsibilities">Component responsibilities<a class="heading-anchor" href="#component-responsibilities" aria-label="Link to this section">#</a></h2>
+<p class="interactive-diagram">
+  <a class="button" href="/system-design/diagrams/message-queue.html">Open the interactive diagram: Distributed message queue architecture</a>
+  <span class="interactive-diagram__note">Standalone page with zoom, light/dark themes and SVG/PNG export, generated with Archify.</span>
+</p>
+
+<ul>
+<li><strong>Broker</strong> — hosts partition replicas, appends to logs, serves fetches, replicates as a follower, manages segments and retention. A broker is both leader for some partitions and follower for others; there is no special node type.</li>
+<li><strong>Controller quorum</strong> — a small set of brokers running a consensus protocol over cluster metadata: topic configuration, partition assignment, ISR membership, leadership. Elects partition leaders and propagates metadata.</li>
+<li><strong>Transaction coordinator</strong> — per-transactional-producer state, backed by an internal log topic. Writes commit and abort markers.</li>
+<li><strong>Group coordinator</strong> — one broker per consumer group; tracks membership, drives rebalancing, and owns the group&rsquo;s offset partitions.</li>
+<li><strong>Producer client</strong> — partitions by key, batches, compresses, retries with sequence numbers, and handles leadership changes by refreshing metadata.</li>
+<li><strong>Consumer client</strong> — joins the group, fetches by offset with long polling, tracks and commits position, and handles rebalance callbacks.</li>
+</ul>
+<p>Note how much lives in the clients. A deliberate choice: client-side partitioning, batching and offset tracking keep the broker simple and let it do nothing but move bytes.</p>
+<h2 id="scaling">Scaling<a class="heading-anchor" href="#scaling" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Throughput</strong> scales with partitions and brokers. More partitions spread leadership across more brokers; each partition&rsquo;s leader handles its own writes, replication and reads.</li>
+<li><strong>Storage</strong> scales with brokers, and in this design it is the binding constraint at ~100 brokers. <strong>Tiered storage</strong> changes that picture entirely: keep recent segments on local disk and move older ones to object storage, with the broker fetching remote segments for consumers reading old data. 1.8 PB of replicated local storage becomes perhaps 100 TB local plus 600 TB in object storage at a fraction of the cost and with no replication factor (object storage replicates internally). This is the most consequential scaling decision available.</li>
+<li><strong>Adding a broker</strong> requires reassigning partition replicas to it, which means copying data — potentially terabytes. Throttle the reassignment traffic, or it starves the production traffic. A cluster rebalance is a planned, hours-long operation, not an elastic autoscale.</li>
+<li><strong>Hot partitions.</strong> A key with disproportionate volume concentrates on one leader. Fixes: include a random suffix in the key where per-key ordering is not needed, or use a custom partitioner that splits the hot key across several partitions and accept that its ordering is lost.</li>
+<li><strong>Consumer scaling</strong> is capped by partition count, which is the argument for over-provisioning partitions up front.</li>
+<li><strong>Multi-tenancy</strong> needs per-client quotas on produce and fetch byte rates, enforced by delaying responses rather than rejecting them, so one noisy tenant cannot consume the cluster&rsquo;s I/O.</li>
+</ul>
+<h2 id="failure-handling">Failure handling<a class="heading-anchor" href="#failure-handling" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Failure</th>
+      <th>Behaviour</th>
+      <th>Recovery</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Follower fails</td>
+      <td>Dropped from the ISR after the lag timeout; writes continue if <code>min.insync.replicas</code> still met</td>
+      <td>Rejoins, fetches the gap, rejoins the ISR</td>
+    </tr>
+    <tr>
+      <td>Leader fails</td>
+      <td>Partition unavailable for seconds</td>
+      <td>Controller elects a new leader from the ISR; clients refresh metadata and reconnect</td>
+    </tr>
+    <tr>
+      <td>Two of three replicas fail</td>
+      <td>With <code>min.insync.replicas=2</code>, <strong>writes rejected</strong></td>
+      <td>Deliberate: unavailability over silent loss. Reads of committed data continue from the surviving replica</td>
+    </tr>
+    <tr>
+      <td>Controller quorum loses majority</td>
+      <td>No metadata changes, no leader elections</td>
+      <td>Existing leaders keep serving; the cluster is frozen but not down. Restore a quorum</td>
+    </tr>
+    <tr>
+      <td>Disk fails on a broker</td>
+      <td>Replicas on that disk are lost</td>
+      <td>Re-replicate from leaders. With one log directory per disk, only that directory&rsquo;s partitions are affected</td>
+    </tr>
+    <tr>
+      <td>Unclean shutdown</td>
+      <td>Log may end mid-batch</td>
+      <td>Recovery scans the tail of the active segment, validates CRCs, and truncates to the last valid batch</td>
+    </tr>
+    <tr>
+      <td>Follower has diverged after an election</td>
+      <td>Follower&rsquo;s log conflicts with the new leader&rsquo;s</td>
+      <td>Truncate the follower to the new leader&rsquo;s high watermark and refetch. Leader epochs make the divergence point unambiguous</td>
+    </tr>
+    <tr>
+      <td>Consumer fails</td>
+      <td>Its partitions are unprocessed</td>
+      <td>Rebalance reassigns them; the new owner resumes from the last committed offset, reprocessing anything after it</td>
+    </tr>
+    <tr>
+      <td>Consumer lags beyond retention</td>
+      <td>Its next offset has been deleted</td>
+      <td>Reset to the earliest or latest offset per policy — <strong>and this is data loss from the application&rsquo;s point of view</strong>. Alert on lag against retention, not just on lag</td>
+    </tr>
+    <tr>
+      <td>Poison message</td>
+      <td>A consumer crashes on every attempt and blocks the partition</td>
+      <td>The broker cannot help: a cursor cannot skip. The consumer must catch, route to a dead-letter topic, and advance</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--warning" role="note">
+  <p class="callout__title"><span class="callout__label">Warning</span><span class="callout__heading">Consumer lag approaching retention is the silent killer</span></p>
+  <div class="callout__body"><p>A broker will happily delete data a consumer has not read. Monitoring lag in messages is not enough; monitor the <em>time</em> margin between a consumer&rsquo;s position and the retention boundary. By the time the offset is gone, the data is gone, and no amount of consumer scaling recovers it.</p></div>
+</aside><h2 id="security">Security<a class="heading-anchor" href="#security" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Authenticate every connection</strong> — mutual TLS or SASL. An unauthenticated broker port is a complete data breach, because any client can read every topic from offset zero.</li>
+<li><strong>Authorise per topic and per operation.</strong> Read, write, create and describe are distinct. A producer that can also read everything, or a consumer that can delete topics, is a lateral-movement path.</li>
+<li><strong>Encrypt in transit</strong>, and be clear that the broker does not encrypt payloads. Message bodies are opaque bytes written to disk as received, so <strong>sensitive fields must be encrypted by the producer</strong> if disk encryption is insufficient. The zero-copy design makes broker-side payload encryption impossible by construction — a genuine trade-off of the architecture.</li>
+<li><strong>Retention is a data-protection control.</strong> A seven-day retention of personal data is a seven-day record. Deletion requests cannot be satisfied by deleting one record from a log, so personal data either stays out of topics, or goes in a compacted topic where a tombstone removes it, or is encrypted per subject with the key destroyed on request.</li>
+<li><strong>Quotas as abuse protection.</strong> Per-principal byte-rate limits prevent a compromised or buggy client from consuming cluster I/O.</li>
+<li><strong>Audit administrative operations.</strong> Topic deletion, configuration changes and especially enabling unclean leader election must be recorded with the principal that made them.</li>
+</ul>
+<h2 id="observability">Observability<a class="heading-anchor" href="#observability" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Produce and fetch rates in messages and bytes, per topic and per broker.</li>
+<li><strong>Under-replicated partitions.</strong> The single most important health metric. Non-zero means durability is degraded; sustained non-zero is an incident.</li>
+<li>ISR shrink and expand events per partition. Frequent flapping points at network or disk saturation.</li>
+<li>Partitions without a leader — should be zero outside a failover window.</li>
+<li>Produce latency at p99, split by <code>acks</code> level.</li>
+<li><strong>Consumer lag</strong> per group per partition, in messages <em>and</em> in time, with the time margin against retention.</li>
+<li>Disk usage per broker and per log directory, with headroom against retention growth.</li>
+<li>Page cache hit rate for fetches: a falling rate means consumers are reading cold data, which turns cheap sequential reads into disk reads and changes the cluster&rsquo;s performance profile.</li>
+<li>Rebalance frequency and duration per group. A group rebalancing every few minutes is not processing.</li>
+<li>Controller quorum health and metadata propagation lag.</li>
+</ul>
+<h2 id="bottlenecks">Bottlenecks<a class="heading-anchor" href="#bottlenecks" aria-label="Link to this section">#</a></h2>
+<p>The primary bottleneck is <strong>disk I/O on partition leaders</strong>, and specifically the interaction between writes and <em>cold</em> reads. While consumers read recent data, fetches come from the page cache and cost nothing; a consumer that falls behind and starts reading from disk competes with the write path for the same device, and latency for everyone on that broker degrades. This is why consumer lag is a cluster-health metric, not just an application metric, and why isolating lagging consumers — or using tiered storage so historical reads hit object storage instead — is worth real effort.</p>
+<p>The secondary bottleneck is <strong>replication network bandwidth</strong>: 4 GB/s at peak just to keep followers current. A cross-rack or cross-zone replica placement multiplies that across the more expensive links, which is the usual reason replica placement is rack-aware but not zone-spanning for the highest-volume topics.</p>
+<p>A third, less obvious limit is <strong>partition count per broker</strong>. Each partition is open files, a replication fetch, and metadata; a few thousand per broker is practical, tens of thousands is not. A cluster with a hundred thousand partitions spends its time on bookkeeping.</p>
+<h2 id="design-alternatives">Design alternatives<a class="heading-anchor" href="#design-alternatives" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Traditional broker with per-message acknowledgement</strong> (RabbitMQ, ActiveMQ, SQS). Messages are removed on ack, individual messages can be retried and dead-lettered, and consumers need no offset management. Better for work queues with heterogeneous task durations; no replay, no multiple independent consumers of the same stream, and throughput orders of magnitude lower. Genuinely the right choice for many problems.</li>
+<li><strong>Shared-storage brokers</strong> (object storage as the log). Write segments directly to object storage, with brokers as stateless caches. Eliminates replication, rebalancing and storage-driven cluster sizing entirely, and raises write latency to object-storage latency — tens of milliseconds, buffered to amortise. The direction several modern systems have taken, and it changes almost every number in this design.</li>
+<li><strong>Pulsar-style separation of serving and storage.</strong> Brokers are stateless; a separate storage layer holds segments. Partition reassignment becomes instant because no data moves. More moving parts to operate.</li>
+<li><strong>Cross-datacentre replication.</strong> Mirror topics between clusters asynchronously. Offsets do not match between clusters, which makes consumer failover awkward; this is why active-active messaging is hard and usually solved by making consumers idempotent and tolerant of duplicates rather than by making the broker transparent.</li>
+<li><strong>Single global ordering per topic.</strong> Achievable with one partition, at perhaps 50,000–100,000 messages a second and no consumer parallelism. Occasionally the right call for a low-volume topic where total order is a genuine requirement.</li>
+</ul>
+<h2 id="trade-offs">Trade-offs<a class="heading-anchor" href="#trade-offs" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Partition-level ordering, not topic-level.</strong> This is the central trade: giving up global order is what buys linear scalability. Any requirement for total order across a topic caps it at one partition&rsquo;s throughput.</li>
+<li><strong>Pull over push.</strong> Consumers control their rate and backpressure is implicit, at the cost of polling latency — mitigated by long-poll fetches but never eliminated.</li>
+<li><strong>Offsets in the client, not the broker.</strong> Enormous broker simplification; the consumer now owns the hardest correctness question in the system (when to commit), and gets it wrong in both directions.</li>
+<li><strong><code>acks=all</code> with <code>min.insync.replicas=2</code></strong> delivers the durability guarantee and makes a partition unavailable for writes when two of three replicas are down. The alternative — unclean leader election — trades acknowledged data for availability and should stay off.</li>
+<li><strong>Retention makes the broker a database</strong> and makes storage, not throughput, the cost driver. Tiered storage is the lever that decouples them.</li>
+<li><strong>Zero-copy forbids broker-side payload processing.</strong> No filtering, no transformation, no server-side encryption. Producers and consumers must do that work, which is the price of the performance.</li>
+<li><strong>Exactly-once is real but bounded.</strong> Within the system it is genuine; the moment an effect escapes to an external system, idempotency becomes the consumer&rsquo;s problem again.</li>
+</ul>
+<h2 id="interview-follow-up-questions">Interview follow-up questions<a class="heading-anchor" href="#interview-follow-up-questions" aria-label="Link to this section">#</a></h2>
+<p><strong>&ldquo;Why is writing to disk faster than keeping messages in memory?&rdquo;</strong> Because the comparison is wrong: it is sequential disk access versus random access, not disk versus memory. Appending to a log is sequential at hundreds of MB/s to GB/s; the page cache keeps recent data in memory anyway, so recent reads never touch the disk; and zero-copy means serving a fetch costs almost no CPU. An in-memory queue still needs a durability path, which is usually random access.</p>
+<p><strong>&ldquo;A producer gets a timeout. Did the write land?&rdquo;</strong> Unknown, which is exactly why the idempotent producer exists. The producer retries with the same producer id and sequence number, and the leader recognises the duplicate and rejects it, returning the original offset. Without that, the retry is a duplicate.</p>
+<p><strong>&ldquo;Why can&rsquo;t consumers read past the high watermark?&rdquo;</strong> Because records above it are not yet on every in-sync replica, so a leader failure could lose them. A consumer that had read such a record would have observed a message that, after failover, does not exist in the log — an inconsistency no amount of retrying fixes.</p>
+<p><strong>&quot;<code>acks=all</code> is set and a message is still lost. How?&quot;</strong> Two followers fell out of the ISR, leaving the leader alone in it, so <code>acks=all</code> meant &ldquo;acknowledged by the leader only&rdquo;. The leader then died. The fix is <code>min.insync.replicas=2</code>, which makes the leader reject writes it cannot replicate rather than acknowledging them.</p>
+<p><strong>&ldquo;A consumer group has 20 members and 6 partitions. What happens?&rdquo;</strong> Six members get one partition each and 14 idle. Partition count is the hard ceiling on consumer parallelism, which is why it is set generously up front — increasing it later changes key-to-partition mapping and breaks per-key ordering.</p>
+<p><strong>&ldquo;Explain exactly-once for a read-process-write pipeline.&rdquo;</strong> Wrap the output writes and the input offset commit in one transaction, writing the offset to the internal offsets topic inside it. Downstream consumers read with <code>read_committed</code> so they see the output only after the commit marker. A crash before commit leaves no visible output and no advanced offset, so reprocessing produces the same result.</p>
+<p><strong>&ldquo;How do you remove one person&rsquo;s data from a topic?&rdquo;</strong> You cannot delete a single record: retention deletes whole segments. Either keep personal data out of topics, or use a compacted topic where writing a tombstone for the key removes it, or encrypt per subject and destroy the key. This is a design decision made before the data is produced, not an operation performed afterwards.</p>
+<p><strong>&ldquo;The cluster is 90 brokers for storage but only needs 12 for throughput. What would you change?&rdquo;</strong> Tiered storage: recent segments local, older segments in object storage fetched on demand. Local storage drops from 1.8 PB to perhaps 100 TB, the replication factor stops applying to historical data, and the cluster can be sized for throughput. It also moves lagging-consumer reads off the brokers&rsquo; disks, which fixes the main latency bottleneck as a side effect.</p>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>What is the unit of ordering, parallelism and replication, and why is it the same unit?</strong> The partition. Ordering holds within a partition because exactly one consumer per group reads it; parallelism comes from having many partitions; replication copies a partition&rsquo;s log to followers. Making them the same unit is what keeps the design simple, and it is why total ordering and scalability are mutually exclusive here.</p>
+<p><strong>Why does the broker never deserialise a message?</strong> Because the whole performance argument depends on not touching the bytes: a compressed batch is written to a file, shipped to followers, and sent to consumers with <code>sendfile</code> without ever entering user space. The cost is that the broker cannot filter, transform or encrypt payloads.</p>
+<p><strong>What does the high watermark protect against?</strong> A consumer seeing a record that a subsequent leader election could erase. Only records replicated to every in-sync replica are readable, so the log a consumer observes survives failover.</p>
+<p><strong><code>acks=all</code> plus which second setting actually delivers durability, and what does it cost?</strong> <code>min.insync.replicas=2</code> with a replication factor of 3. It costs write availability: when two replicas are down, the leader rejects writes instead of acknowledging data it cannot guarantee.</p>
+<p><strong>How does log compaction differ from time retention, and what is it for?</strong> Time retention deletes whole segments by age. Compaction retains the latest record per key, preserving offsets and leaving gaps, so the log can be replayed to rebuild current state. It is what makes a topic a durable changelog — used for consumer offsets and for stream-processor state stores.</p>
+<p><strong>Why is a poison message a consumer problem rather than a broker problem?</strong> Because consumption is a cursor, not a set of acknowledgements. The broker has no concept of &ldquo;this one message failed&rdquo;, so it cannot redeliver one record later. The consumer must catch the failure, write the message to a dead-letter topic, and advance its offset.</p>
+<h2 id="summary">Summary<a class="heading-anchor" href="#summary" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>A message queue&rsquo;s right data structure is an <strong>append-only log</strong>, not a queue: sequential writes, free ordering, byte-range replication, many independent readers, and replay.</li>
+<li>Performance comes from <strong>doing nothing to the bytes</strong> — batching and compressing in the producer, the OS page cache, and zero-copy <code>sendfile</code> on fetch. The broker never deserialises a message.</li>
+<li>The <strong>partition</strong> is simultaneously the unit of ordering, parallelism, replication and storage. Partition-level ordering is the price of linear scalability.</li>
+<li>Durability needs <strong><code>acks=all</code> <em>and</em> <code>min.insync.replicas</code></strong>, with leaders elected only from the in-sync replica set, and consumers limited to the <strong>high watermark</strong>.</li>
+<li><strong>Consumers own their offsets</strong>, committed to a compacted internal topic. The commit order relative to processing is what makes delivery at-least-once or at-most-once.</li>
+<li><strong>Exactly-once effect</strong> comes from an idempotent producer plus transactions that include the offset commit — and it stops at the system boundary.</li>
+<li><strong>Retention turns the broker into a database</strong> and makes storage the cost driver: 12 brokers carry the traffic, 90 hold the data. Tiered storage decouples them.</li>
+<li>The real operational risks are <strong>under-replicated partitions</strong>, <strong>consumer lag approaching retention</strong>, and <strong>rebalance storms</strong> — not throughput.</li>
+</ul>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Message Queues and Delivery Semantics</a> — the consumer&rsquo;s view of what this broker provides</li>
+<li><a href="/system-design/case-studies/ad-click-aggregation/">Designing Ad Click Event Aggregation</a> — a stream processor built on this log</li>
+<li><a href="/system-design/case-studies/metrics-monitoring/">Designing a Metrics and Alerting System</a></li>
+<li><a href="/system-design/building-blocks/choosing-a-database/">Choosing a Database</a></li>
+<li><a href="/system-design/case-studies/distributed-key-value-store/">Designing a Distributed Key-Value Store</a> — quorum replication from the storage side</li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Alex Xu and Sahn Lam. <em>System Design Interview — An Insider&rsquo;s Guide, Volume 2</em>. Chapter on a distributed message queue.</li>
+<li>Jay Kreps, Neha Narkhede and Jun Rao. <em>Kafka: a Distributed Messaging System for Log Processing</em> (NetDB 2011) — the original design paper.</li>
+<li>Jay Kreps. <em>The Log: What every software engineer should know about real-time data&rsquo;s unifying abstraction</em> (2013) — the argument for the log as a primitive.</li>
+<li>Apache Kafka documentation: replication and the ISR protocol, log compaction, the transactional producer, and KIP-392 (fetch from follower) and KIP-405 (tiered storage).</li>
+<li>Martin Kleppmann. <em>Designing Data-Intensive Applications</em>, Chapter 11, on logs, partitioning and delivery semantics.</li>
+<li>Diego Ongaro and John Ousterhout. <em>In Search of an Understandable Consensus Algorithm</em> (Raft, 2014) — the protocol behind the metadata quorum.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/message-queues-and-delivery-semantics/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Queues and delivery semantics</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/ad-click-aggregation/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Ad click aggregation</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/metrics-monitoring/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Metrics and Alerting</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/object-storage/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Object storage</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/collaborative-editing/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Collaborative Editing</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/system-design/case-studies/maps-and-routing/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Maps and routing</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/system-design/case-studies/ad-click-aggregation/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Ad click aggregation</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#functional-requirements">Functional requirements</a></li>
+    <li><a href="#nonfunctional-requirements">Nonfunctional requirements</a></li>
+    <li><a href="#traffic-and-capacity-estimates">Traffic and capacity estimates</a></li>
+    <li><a href="#api-design">API design</a></li>
+    <li><a href="#data-model-the-partitioned-log">Data model: the partitioned log</a></li>
+    <li><a href="#why-an-append-only-log-not-a-queue">Why an append-only log, not a queue</a></li>
+    <li><a href="#replication">Replication</a>
+      <ul>
+        <li><a href="#the-in-sync-replica-set">The in-sync replica set</a></li>
+        <li><a href="#leader-election">Leader election</a></li>
+      </ul>
+    </li>
+    <li><a href="#consumer-groups-and-rebalancing">Consumer groups and rebalancing</a></li>
+    <li><a href="#deep-dive-exactly-once-semantics">Deep dive: exactly-once semantics</a></li>
+    <li><a href="#deep-dive-retention-and-compaction">Deep dive: retention and compaction</a></li>
+    <li><a href="#component-responsibilities">Component responsibilities</a></li>
+    <li><a href="#scaling">Scaling</a></li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#security">Security</a></li>
+    <li><a href="#observability">Observability</a></li>
+    <li><a href="#bottlenecks">Bottlenecks</a></li>
+    <li><a href="#design-alternatives">Design alternatives</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">System Design Interview Knowledge Hub</p>
+      <p>Frame the problem. Size it. Defend the design.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/system-design/about/">About &amp; conventions</a></li><li><a href="/system-design/tags/">All tags</a></li>
+      <li><a href="/system-design/index.xml">RSS feed</a></li>
+      <li><a href="/system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/system-design/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+<script src="/system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

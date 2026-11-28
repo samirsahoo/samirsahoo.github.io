@@ -1,0 +1,620 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Designing a Notification Service · System Design Interview Knowledge Hub</title>
+<meta name="description" content="A multi-channel notification system (push, SMS, email, in-app) designed with the 18-step framework: event intake with idempotency, user preferences and quiet hours, templates and localisation, per-channel queues and workers, provider integration, retries and dead letters, rate limiting, delivery tracking and the decision flow that suppresses unwanted notifications.">
+<link rel="canonical" href="https://samirsahoo.github.io/system-design/case-studies/notification-service/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="System Design Interview Knowledge Hub">
+<meta property="og:title" content="Designing a Notification Service">
+<meta property="og:description" content="A multi-channel notification system (push, SMS, email, in-app) designed with the 18-step framework: event intake with idempotency, user preferences and quiet hours, templates and localisation, per-channel queues and workers, provider integration, retries and dead letters, rate limiting, delivery tracking and the decision flow that suppresses unwanted notifications.">
+<meta property="og:url" content="https://samirsahoo.github.io/system-design/case-studies/notification-service/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Designing a Notification Service">
+<meta name="twitter:description" content="A multi-channel notification system (push, SMS, email, in-app) designed with the 18-step framework: event intake with idempotency, user preferences and quiet hours, templates and localisation, per-channel queues and workers, provider integration, retries and dead letters, rate limiting, delivery tracking and the decision flow that suppresses unwanted notifications.">
+<meta name="keywords" content="system-design, case-study, notifications, messaging, queues">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"A multi-channel notification system (push, SMS, email, in-app) designed with the 18-step framework: event intake with idempotency, user preferences and quiet hours, templates and localisation, per-channel queues and workers, provider integration, retries and dead letters, rate limiting, delivery tracking and the decision flow that suppresses unwanted notifications.","headline":"Designing a Notification Service","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, case-study, notifications, messaging, queues","proficiencyLevel":"Intermediate","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/case-studies/notification-service/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/","name":"System Design Case Studies","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/notification-service/","name":"Notification Service","position":3}]}
+</script>
+
+<link rel="icon" href="/system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/system-design/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-case-studies">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/system-design/" aria-label="System Design Interview Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/system-design/search/" method="get" data-index="/system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/system-design/learning-paths/">Learning paths</a>
+      <a href="/system-design/glossary/">Glossary</a>
+      <a href="/system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/learning-paths/">Learning Paths</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/learning-paths/system-design-interview/">System design interview</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/building-blocks/">System Design Building Blocks</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/back-of-the-envelope-estimation/">Back-of-the-envelope estimation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/scaling-from-zero-to-millions/">Scaling to millions of users</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/load-balancing/">Load balancing and proxies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/caching-strategies/">Caching strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/consistent-hashing/">Consistent hashing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/cap-theorem-and-pacelc/">CAP and PACELC</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/choosing-a-database/">Choosing a database</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/unique-id-generation/">Unique ID generation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Queues and delivery semantics</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/real-time-communication/">Real-time communication</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/deployment-strategies/">Deployment strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/security-fundamentals/">Security fundamentals</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/dns-and-web-request-lifecycle/">DNS and the request lifecycle</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/probabilistic-data-structures/">Probabilistic data structures</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/system-design/case-studies/">System Design Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/order-management-system/">Order Management System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/url-shortener/">URL Shortener</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/rate-limiter/">Rate Limiter</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/payment-system/">Payment System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/proximity-service/">Proximity Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/chat-system/">Chat System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/news-feed/">News Feed</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/notification-service/" aria-current="page">Notification Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/video-streaming/">Video Streaming</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/web-crawler/">Web Crawler</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/search-autocomplete/">Search Autocomplete</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-key-value-store/">Distributed Key-Value Store</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/collaborative-editing/">Collaborative Editing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/stock-exchange/">Stock Exchange</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ride-sharing/">Ride Sharing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/metrics-monitoring/">Metrics and Alerting</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/flash-sale/">Flash Sale</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/file-storage-sync/">File Storage and Sync</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/gaming-leaderboard/">Gaming leaderboard</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/hotel-reservation/">Hotel reservation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/nearby-friends/">Nearby friends</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/maps-and-routing/">Maps and routing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-message-queue/">Distributed message queue</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ad-click-aggregation/">Ad click aggregation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-email/">Distributed email</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/object-storage/">Object storage</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/digital-wallet/">Digital wallet</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/system-design/">Home</a></li>
+    <li><a href="/system-design/case-studies/">System Design Case Studies</a></li>
+    <li><span aria-current="page">Notification Service</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Designing a Notification Service</h1><p class="article__lede" itemprop="description">A multi-channel notification system (push, SMS, email, in-app) designed with the 18-step framework: event intake with idempotency, user preferences and quiet hours, templates and localisation, per-channel queues and workers, provider integration, retries and dead letters, rate limiting, delivery tracking and the decision flow that suppresses unwanted notifications.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--intermediate">Intermediate</span></li>
+  <li>11 min read</li>
+  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/case-study/">#Case-Study</a><a class="tag" href="/system-design/tags/notifications/">#Notifications</a><a class="tag" href="/system-design/tags/messaging/">#Messaging</a><a class="tag" href="/system-design/tags/queues/">#Queues</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/system-design/introduction/">Introduction</a>, <a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Queues and delivery semantics</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#functional-requirements">Functional requirements</a></li>
+    <li><a href="#nonfunctional-requirements">Nonfunctional requirements</a></li>
+    <li><a href="#capacity-estimates">Capacity estimates</a></li>
+    <li><a href="#api-design">API design</a></li>
+    <li><a href="#data-model">Data model</a></li>
+    <li><a href="#high-level-architecture">High-level architecture</a></li>
+    <li><a href="#the-decision-flow">The decision flow</a></li>
+    <li><a href="#component-responsibilities">Component responsibilities</a></li>
+    <li><a href="#deep-dive-the-providers-you-do-not-control">Deep dive: the providers you do not control</a></li>
+    <li><a href="#deep-dive-deduplication-batching-and-not-being-annoying">Deep dive: deduplication, batching and not being annoying</a>
+      <ul>
+        <li><a href="#why-the-decision-engine-is-centralised">Why the decision engine is centralised</a></li>
+      </ul>
+    </li>
+    <li><a href="#reliability">Reliability</a></li>
+    <li><a href="#rate-limiting-and-provider-limits">Rate limiting and provider limits</a></li>
+    <li><a href="#tracking">Tracking</a></li>
+    <li><a href="#security-and-compliance">Security and compliance</a></li>
+    <li><a href="#template-rendering-and-localisation">Template rendering and localisation</a></li>
+    <li><a href="#observability">Observability</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="overview">Overview<a class="heading-anchor" href="#overview" aria-label="Link to this section">#</a></h2>
+<p>Almost every product sends notifications: order confirmations, password resets, chat messages, marketing campaigns. A <strong>notification service</strong> centralises this so product teams send an event (&ldquo;order shipped to user 42&rdquo;) and the service decides <strong>whether, where and how</strong> to deliver it. What makes &ldquo;a simple feature&rdquo; complicated is the decision, not the delivery: a dozen checks — muted channels, do-not-disturb, already active on desktop, mention type, thread settings — run before anything is sent.</p>
+<h2 id="functional-requirements">Functional requirements<a class="heading-anchor" href="#functional-requirements" aria-label="Link to this section">#</a></h2>
+<ol>
+<li>Channels: mobile push (APNs, FCM), SMS, email, in-app.</li>
+<li>Producers send events with a type, recipient and data; the service renders templates per channel and locale.</li>
+<li>Respect user preferences: opt-outs per type and channel, quiet hours, frequency caps.</li>
+<li>Scheduled and bulk (campaign) notifications.</li>
+<li>Track status: sent, delivered, opened, failed.</li>
+</ol>
+<h2 id="nonfunctional-requirements">Nonfunctional requirements<a class="heading-anchor" href="#nonfunctional-requirements" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Transactional notifications (password reset) within seconds; marketing can be slower.</li>
+<li>No duplicates for the same event; no lost notifications for critical types.</li>
+<li>Isolation: a slow SMS provider must not delay push notifications.</li>
+<li>Scalable for bursts (campaigns, breaking news).</li>
+</ul>
+<h2 id="capacity-estimates">Capacity estimates<a class="heading-anchor" href="#capacity-estimates" aria-label="Link to this section">#</a></h2>
+<p>Assumptions: 10 million push, 1 million SMS and 5 million emails per day; campaigns reach 50 million users within 30 minutes.</p>
+<ul>
+<li>Average ~200/s, but campaigns need <strong>~28,000/s</strong> for 30 minutes — design for bursts with queues and horizontally scaled workers.</li>
+<li>Delivery log: 66 M events/day × 200 B ≈ 13 GB/day.</li>
+</ul>
+<h2 id="api-design">API design<a class="heading-anchor" href="#api-design" aria-label="Link to this section">#</a></h2>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-http" data-lang="http"><span class="line"><span class="cl"><span class="err">POST /v1/notifications
+</span></span></span><span class="line"><span class="cl"><span class="err">Idempotency-Key: order-981-shipped
+</span></span></span><span class="line"><span class="cl"><span class="err">
+</span></span></span><span class="line"><span class="cl"><span class="err">{ &#34;type&#34;: &#34;ORDER_SHIPPED&#34;, &#34;userId&#34;: &#34;u-42&#34;, &#34;data&#34;: { &#34;orderId&#34;: &#34;981&#34;, &#34;eta&#34;: &#34;2026-11-03&#34; },
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;priority&#34;: &#34;transactional&#34; }
+</span></span></span><span class="line"><span class="cl"><span class="err">
+</span></span></span><span class="line"><span class="cl"><span class="err">202 Accepted { &#34;notificationId&#34;: &#34;n-77&#34; }
+</span></span></span></code></pre></div><h2 id="data-model">Data model<a class="heading-anchor" href="#data-model" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><code>user_preferences(user_id, type, channel, enabled)</code>, <code>quiet_hours</code>, <code>locale</code>, <code>timezone</code>.</li>
+<li><code>devices(user_id, device_token, platform, last_seen)</code> — push tokens; remove tokens the provider reports invalid.</li>
+<li><code>templates(type, channel, locale, version, body)</code>.</li>
+<li><code>notification_log(notification_id, user_id, channel, status, provider_id, timestamps)</code>.</li>
+</ul>
+<h2 id="high-level-architecture">High-level architecture<a class="heading-anchor" href="#high-level-architecture" aria-label="Link to this section">#</a></h2>
+<p class="interactive-diagram">
+  <a class="button" href="/system-design/diagrams/notification-service.html">Open the interactive diagram: Notification service architecture</a>
+  <span class="interactive-diagram__note">Standalone page with zoom, light/dark themes and SVG/PNG export, generated with Archify.</span>
+</p>
+
+<figure class="diagram" aria-label="Notification service — components"><figcaption class="diagram__title">Notification service — components</figcaption>
+  <pre class="mermaid">flowchart LR
+    P[Producer services] -- event --&gt; API[Notification API]
+    API -- check --&gt; PR[(Preferences)]
+    API -- enqueue --&gt; Q[(Channel queues&lt;br/&gt;push · SMS · email)]
+    Q --&gt; W[Channel workers]
+    W -- render --&gt; T[(Templates)]
+    W -- deliver --&gt; V[APNs · FCM · Twilio · SES]
+    W --&gt; L[(Delivery log)]
+    W -- after retries --&gt; DLQ[(Dead letters)]</pre>
+</figure>
+<h2 id="the-decision-flow">The decision flow<a class="heading-anchor" href="#the-decision-flow" aria-label="Link to this section">#</a></h2>
+<figure class="diagram" aria-label="Should this notification be sent?"><figcaption class="diagram__title">Should this notification be sent?</figcaption>
+  <pre class="mermaid">flowchart TD
+    E[Event received] --&gt; D{Duplicate&lt;br/&gt;idempotency key?}
+    D -- yes --&gt; X[Drop]
+    D -- no --&gt; O{User opted in for&lt;br/&gt;this type + channel?}
+    O -- no --&gt; X
+    O -- yes --&gt; Q{Quiet hours or&lt;br/&gt;frequency cap hit?}
+    Q -- yes, transactional --&gt; S[Send now]
+    Q -- yes, marketing --&gt; L[Delay or drop]
+    Q -- no --&gt; A{User active in app?}
+    A -- yes --&gt; I[In-app only]
+    A -- no --&gt; S</pre>
+</figure>
+<h2 id="component-responsibilities">Component responsibilities<a class="heading-anchor" href="#component-responsibilities" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>API</strong>: authenticates producers, validates payloads, enforces idempotency (unique key with a TTL), and writes the request.</li>
+<li><strong>Preference and suppression checks</strong>: opt-outs, quiet hours in the user&rsquo;s time zone, caps, and &ldquo;already seen in app&rdquo;.</li>
+<li><strong>Channel queues</strong>: one per channel and priority, so a burst of marketing email cannot delay password resets.</li>
+<li><strong>Workers</strong>: render templates, call providers, handle provider responses, retry with backoff, update status.</li>
+<li><strong>Scheduler</strong>: holds delayed and scheduled notifications; campaign service expands audiences in batches.</li>
+</ul>
+<h2 id="deep-dive-the-providers-you-do-not-control">Deep dive: the providers you do not control<a class="heading-anchor" href="#deep-dive-the-providers-you-do-not-control" aria-label="Link to this section">#</a></h2>
+<p>Every channel ends at a third party, and each one has different failure semantics. A notification service is mostly an adapter layer plus a queueing strategy around other people&rsquo;s limits.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Channel</th>
+      <th>Provider</th>
+      <th>What they control that you do not</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>iOS push</td>
+      <td>APNs</td>
+      <td>Token validity, per-connection throughput, feedback on unregistered devices</td>
+    </tr>
+    <tr>
+      <td>Android push</td>
+      <td>FCM</td>
+      <td>Delivery priority, batching, quota per project</td>
+    </tr>
+    <tr>
+      <td>SMS</td>
+      <td>Carrier aggregators</td>
+      <td>Per-country throughput, sender-id rules, cost per message</td>
+    </tr>
+    <tr>
+      <td>Email</td>
+      <td>SMTP relay or provider</td>
+      <td>IP and domain reputation, complaint-driven throttling</td>
+    </tr>
+    <tr>
+      <td>Web push</td>
+      <td>Browser vendors</td>
+      <td>Subscription expiry, payload limits</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Four consequences shape the design.</p>
+<p><strong>Per-provider queues, not one queue.</strong> A single outbound queue means one throttled provider blocks every channel behind it. Partition by (channel, provider, and for SMS the destination country), so SMS congestion in one market cannot delay password-reset emails.</p>
+<p><strong>Rate limits are theirs, not yours.</strong> Providers throttle, and the correct response to a <code>429</code> is to slow down for <em>that</em> provider, not to retry immediately. Each queue needs its own concurrency limit and its own backoff state, tuned to a published or negotiated rate.</p>
+<p><strong>Invalid tokens must be pruned.</strong> A device token becomes invalid when an app is uninstalled or reinstalled. Providers report this, and ignoring the report means an ever-growing share of sends going nowhere — wasting quota and, for providers that score sender quality, damaging it. Consume the feedback and delete the token.</p>
+<p><strong>Cost differs by three orders of magnitude.</strong> Push is effectively free, email is fractions of a cent, SMS is cents per message. A notification policy that silently falls back from push to SMS can produce a very large bill from a bug. Make channel escalation explicit, per notification type, with a cost ceiling.</p>
+<figure class="diagram" aria-label="Per-provider queues isolate failures"><figcaption class="diagram__title">Per-provider queues isolate failures</figcaption>
+  <pre class="mermaid">flowchart LR
+    D[&#34;Decision engine&lt;br/&gt;should we send, where&#34;] --&gt; R[&#34;Router&#34;]
+    R --&gt; QP[(queue: APNs)]
+    R --&gt; QF[(queue: FCM)]
+    R --&gt; QE[(queue: email)]
+    R --&gt; QS1[(queue: SMS / IN)]
+    R --&gt; QS2[(queue: SMS / FR)]
+    QP --&gt; WP[&#34;APNs worker&lt;br/&gt;own concurrency cap&#34;]
+    QF --&gt; WF[&#34;FCM worker&#34;]
+    QE --&gt; WE[&#34;Email worker&#34;]
+    QS1 --&gt; WS1[&#34;SMS worker, IN&#34;]
+    QS2 --&gt; WS2[&#34;SMS worker, FR&#34;]
+    WP -.-&gt;|&#34;invalid token&#34;| PRUNE[&#34;Token pruning&#34;]
+    WS1 -.-&gt;|&#34;429&#34;| BO[&#34;Per-provider backoff&#34;]</pre>
+</figure>
+<h2 id="deep-dive-deduplication-batching-and-not-being-annoying">Deep dive: deduplication, batching and not being annoying<a class="heading-anchor" href="#deep-dive-deduplication-batching-and-not-being-annoying" aria-label="Link to this section">#</a></h2>
+<p>The hardest requirement in a notification system is not delivery. It is <strong>not sending too much</strong>, because the cost of over-notifying is that users disable notifications entirely — after which the channel is worth nothing for anything, including the password reset you actually needed to deliver.</p>
+<p>Three mechanisms, all of which belong in the decision engine rather than in each calling service.</p>
+<p><strong>Deduplication.</strong> The same event can be published twice, by a retry or by two services. A <code>dedupeKey</code> per (user, event type, subject) with a short window collapses them. Without it, a retried order-shipped event sends two push notifications for one parcel.</p>
+<p><strong>Batching and digesting.</strong> Twenty likes in a minute is one notification, not twenty. The decision engine holds a short window per (user, notification type) and coalesces — &ldquo;Ana and 19 others liked your post&rdquo;. The window is a product decision: seconds for chat, minutes for social, hours or days for a digest.</p>
+<p><strong>Frequency capping.</strong> A hard ceiling per user per period, applied across notification types with priority. When the cap is reached, low-priority notifications are dropped rather than queued, because a marketing message delivered six hours late is worse than not delivered. Transactional notifications — security alerts, password resets, payment failures — bypass the cap entirely, and that exemption list must be short and explicit.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Notification class</th>
+      <th>Dedupe</th>
+      <th>Batch</th>
+      <th>Frequency cap</th>
+      <th>Quiet hours</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Security and auth</td>
+      <td>Yes</td>
+      <td>No</td>
+      <td><strong>Exempt</strong></td>
+      <td><strong>Exempt</strong></td>
+    </tr>
+    <tr>
+      <td>Payment and billing</td>
+      <td>Yes</td>
+      <td>No</td>
+      <td>Exempt</td>
+      <td>Respect</td>
+    </tr>
+    <tr>
+      <td>Direct message</td>
+      <td>Yes</td>
+      <td>Short window</td>
+      <td>Generous</td>
+      <td>Respect</td>
+    </tr>
+    <tr>
+      <td>Social engagement</td>
+      <td>Yes</td>
+      <td>Minutes</td>
+      <td>Yes</td>
+      <td>Respect</td>
+    </tr>
+    <tr>
+      <td>Marketing</td>
+      <td>Yes</td>
+      <td>Hours</td>
+      <td>Strict</td>
+      <td><strong>Respect, strictly</strong></td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--warning" role="note">
+  <p class="callout__title"><span class="callout__label">Warning</span><span class="callout__heading">Quiet hours need the user&rsquo;s timezone, not the server&rsquo;s</span></p>
+  <div class="callout__body"><p>A marketing notification sent at 02:00 local time is the fastest way to lose the channel permanently. Store the user&rsquo;s timezone, resolve send windows in it, and treat a missing timezone as a reason to delay rather than to guess. The exemption list for this rule should contain security alerts and nothing else.</p></div>
+</aside><h3 id="why-the-decision-engine-is-centralised">Why the decision engine is centralised<a class="heading-anchor" href="#why-the-decision-engine-is-centralised" aria-label="Link to this section">#</a></h3>
+<p>Each individual check — is the channel muted, is the user already active on desktop, is it a mention or a broadcast, is it quiet hours, has the cap been reached — is simple. Having a dozen of them implemented slightly differently in eight calling services is how products end up sending duplicate and badly timed notifications.</p>
+<p>Centralising means a calling service publishes a fact (&ldquo;order 99f2a1 shipped to user 42&rdquo;) and never decides anything about delivery. The decision engine owns preferences, caps, batching and channel selection, so a change to the policy is one deployment rather than eight.</p>
+<h2 id="reliability">Reliability<a class="heading-anchor" href="#reliability" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Producers publish events through a <a href="https://samirsahoo.github.io/design-patterns-hub/microservices/data-consistency/transactional-outbox/" rel="noopener">transactional outbox</a> so notifications are not lost when a business transaction commits.</li>
+<li>Delivery is <strong>at least once</strong>; dedupe with the idempotency key and a per-channel <code>(notification_id, channel)</code> unique constraint.</li>
+<li>Retries with exponential backoff and jitter for transient provider errors (5xx, 429); no retry for permanent errors (invalid token, unsubscribed number) — clean those up.</li>
+<li>After N attempts, move to a dead-letter queue and alert.</li>
+<li>Fallback channels for critical messages (push failed → SMS).</li>
+</ul>
+<h2 id="rate-limiting-and-provider-limits">Rate limiting and provider limits<a class="heading-anchor" href="#rate-limiting-and-provider-limits" aria-label="Link to this section">#</a></h2>
+<p>Providers impose throughput limits (SMS per sender number, email sending quotas). Workers apply a <a href="/system-design/case-studies/rate-limiter/">token bucket</a> per provider and per user, and campaigns are throttled to protect both providers and users.</p>
+<h2 id="tracking">Tracking<a class="heading-anchor" href="#tracking" aria-label="Link to this section">#</a></h2>
+<p>Providers return message IDs and later callbacks (delivered, bounced, opened via tracking pixel or app event). Store events in the delivery log, stream them to analytics, and expose status to producers.</p>
+<h2 id="security-and-compliance">Security and compliance<a class="heading-anchor" href="#security-and-compliance" aria-label="Link to this section">#</a></h2>
+<p>Do not put sensitive data in push payloads (they appear on lock screens); send a reference and let the app fetch details. Honour unsubscribe links and legal requirements (CAN-SPAM, GDPR consent, TCPA for SMS). Sign provider callbacks (verify webhooks).</p>
+<h2 id="template-rendering-and-localisation">Template rendering and localisation<a class="heading-anchor" href="#template-rendering-and-localisation" aria-label="Link to this section">#</a></h2>
+<p>A notification body is not a string the calling service supplies. If it were, every service would hard-code copy, and changing a word would mean eight deployments and eight translation workflows.</p>
+<p>Instead the caller publishes a <strong>fact plus parameters</strong> and the notification service owns the rendering:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-json" data-lang="json"><span class="line"><span class="cl"><span class="p">{</span> <span class="nt">&#34;event&#34;</span><span class="p">:</span> <span class="s2">&#34;order.shipped&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&#34;userId&#34;</span><span class="p">:</span> <span class="s2">&#34;u-8831&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&#34;params&#34;</span><span class="p">:</span> <span class="p">{</span> <span class="nt">&#34;orderId&#34;</span><span class="p">:</span> <span class="s2">&#34;99f2a1&#34;</span><span class="p">,</span> <span class="nt">&#34;itemCount&#34;</span><span class="p">:</span> <span class="mi">3</span><span class="p">,</span> <span class="nt">&#34;carrier&#34;</span><span class="p">:</span> <span class="s2">&#34;DHL&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">              <span class="nt">&#34;estimatedArrival&#34;</span><span class="p">:</span> <span class="s2">&#34;2026-12-02&#34;</span> <span class="p">}</span> <span class="p">}</span>
+</span></span></code></pre></div><p>The service then selects a template by (event, channel, locale), renders it, and sends. That split gives three things worth having:</p>
+<ul>
+<li><strong>Copy changes without code changes.</strong> Marketing or content teams edit templates; no service is redeployed.</li>
+<li><strong>Per-channel variants.</strong> The same event becomes a 40-character push title, a one-line SMS and a full HTML email. Each channel has hard limits — push payloads are capped at a few kilobytes, SMS at 160 characters per segment — and truncating a rendered email to fit an SMS produces nonsense.</li>
+<li><strong>Localisation in one place.</strong> Templates are per locale, with pluralisation rules that differ by language. &ldquo;3 items&rdquo; is not a format string with a number substituted; several languages need different forms for one, two, few and many.</li>
+</ul>
+<p>Three practical requirements:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Requirement</th>
+      <th>Why</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Validate templates at publish time</td>
+      <td>A template referencing a missing parameter must fail in a review step, not at send time for 50,000 users</td>
+    </tr>
+    <tr>
+      <td>Version templates</td>
+      <td>A notification sent yesterday must be explicable; the rendered body is also worth storing for support</td>
+    </tr>
+    <tr>
+      <td>Escape by channel</td>
+      <td>HTML-escape for email, strip markup for SMS and push. An unescaped user-supplied name is an injection vector in an email client</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Fall back deliberately.</strong> A missing locale falls back to a default language rather than sending an untranslated template key — and a missing <em>template</em> must fail loudly rather than sending a blank notification, which users report as a bug in the product rather than in the notification service.</p>
+<h2 id="observability">Observability<a class="heading-anchor" href="#observability" aria-label="Link to this section">#</a></h2>
+<p>Queue depth and age per channel, provider latency and error rates, delivery and open rates per type, DLQ volume, duplicates suppressed.</p>
+<h2 id="trade-offs">Trade-offs<a class="heading-anchor" href="#trade-offs" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Centralising notifications gives consistent preferences and tracking, but creates a shared dependency that must be highly available.</li>
+<li>Per-channel queues add components but isolate failures.</li>
+<li>At-least-once with dedup rather than exactly-once.</li>
+</ul>
+<h2 id="interview-follow-up-questions">Interview follow-up questions<a class="heading-anchor" href="#interview-follow-up-questions" aria-label="Link to this section">#</a></h2>
+<p><strong>How do you avoid sending a notification twice when the producer retries?</strong> The idempotency key is stored with a unique constraint; repeats return the original notification ID.</p>
+<p><strong>How do you send a campaign to 50 million users?</strong> Expand the audience in batches into the queue, throttle by provider limits, and spread over a time window, honouring preferences and time zones.</p>
+<p><strong>How do you handle invalid push tokens?</strong> Providers report them; remove or mark the device so you stop sending.</p>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>Why per-provider queues rather than one outbound queue?</strong> Because a single queue means one throttled or unreachable provider blocks everything behind it — SMS congestion in one country would delay password-reset emails. Partitioning by channel, provider and destination isolates failures and gives each queue its own concurrency cap and backoff state.</p>
+<p><strong>What is the correct response to a <code>429</code> from a push provider?</strong> Slow down for that provider specifically and retry with backoff. Retrying immediately makes the throttling worse and, with providers that score sender behaviour, damages the reputation that every future send depends on.</p>
+<p><strong>Why must invalid device tokens be pruned, and how do you learn about them?</strong> Providers report tokens that belong to uninstalled or reinstalled apps. Ignoring the report means a growing share of sends going nowhere, wasting quota and lowering sender quality scores. Consume the feedback channel and delete the token.</p>
+<p><strong>What is the real failure mode of a notification system?</strong> Over-notifying. Users disable notifications entirely, after which the channel is worthless for everything — including the security alert you genuinely needed to deliver. Deduplication, batching and frequency caps are correctness features, not polish.</p>
+<p><strong>Which notifications bypass quiet hours and frequency caps, and why keep that list short?</strong> Security and authentication alerts, and little else. Every exemption is a chance to wake someone at 02:00 for something that could have waited, and each one erodes the trust that makes the exempt notifications effective.</p>
+<p><strong>Why centralise the decision about whether to send?</strong> Because a dozen checks — muted, do-not-disturb, already active, mention type, cap reached, quiet hours — implemented slightly differently across eight calling services is how products send duplicate and badly timed notifications. Services publish facts; the decision engine owns policy.</p>
+<h2 id="summary">Summary<a class="heading-anchor" href="#summary" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Producers send events; the service decides whether, where and how to notify.</li>
+<li>Preferences, quiet hours, caps and dedup run before delivery.</li>
+<li>Per-channel queues and workers isolate providers; retries, DLQs and fallbacks give reliability.</li>
+<li>Track every notification&rsquo;s lifecycle.</li>
+</ul>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Message Queues and Delivery Semantics</a></li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/microservices/reliability/idempotency/" rel="noopener">Idempotency</a></li>
+<li><a href="/system-design/case-studies/rate-limiter/">Designing a Rate Limiter</a></li>
+<li><a href="/system-design/case-studies/chat-system/">Designing a Chat System</a></li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Alex Xu. <em>ByteByteGo System Design Handbook</em>: flowchart of how Slack decides to send a notification.</li>
+<li>Alex Xu. <em>System Design Interview – An Insider&rsquo;s Guide</em>. Chapter 10: Design a notification system.</li>
+<li>Apple. <a href="https://developer.apple.com/documentation/usernotifications/sending-notification-requests-to-apns" rel="noopener">Sending notification requests to APNs</a>; Firebase Cloud Messaging documentation.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/chat-system/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Chat System</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/rate-limiter/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Rate Limiter</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/ad-click-aggregation/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Ad click aggregation</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/collaborative-editing/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Collaborative Editing</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/file-storage-sync/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">File Storage and Sync</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/system-design/case-studies/news-feed/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">News Feed</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/system-design/case-studies/video-streaming/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Video Streaming</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#functional-requirements">Functional requirements</a></li>
+    <li><a href="#nonfunctional-requirements">Nonfunctional requirements</a></li>
+    <li><a href="#capacity-estimates">Capacity estimates</a></li>
+    <li><a href="#api-design">API design</a></li>
+    <li><a href="#data-model">Data model</a></li>
+    <li><a href="#high-level-architecture">High-level architecture</a></li>
+    <li><a href="#the-decision-flow">The decision flow</a></li>
+    <li><a href="#component-responsibilities">Component responsibilities</a></li>
+    <li><a href="#deep-dive-the-providers-you-do-not-control">Deep dive: the providers you do not control</a></li>
+    <li><a href="#deep-dive-deduplication-batching-and-not-being-annoying">Deep dive: deduplication, batching and not being annoying</a>
+      <ul>
+        <li><a href="#why-the-decision-engine-is-centralised">Why the decision engine is centralised</a></li>
+      </ul>
+    </li>
+    <li><a href="#reliability">Reliability</a></li>
+    <li><a href="#rate-limiting-and-provider-limits">Rate limiting and provider limits</a></li>
+    <li><a href="#tracking">Tracking</a></li>
+    <li><a href="#security-and-compliance">Security and compliance</a></li>
+    <li><a href="#template-rendering-and-localisation">Template rendering and localisation</a></li>
+    <li><a href="#observability">Observability</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">System Design Interview Knowledge Hub</p>
+      <p>Frame the problem. Size it. Defend the design.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/system-design/about/">About &amp; conventions</a></li><li><a href="/system-design/tags/">All tags</a></li>
+      <li><a href="/system-design/index.xml">RSS feed</a></li>
+      <li><a href="/system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/system-design/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+<script src="/system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

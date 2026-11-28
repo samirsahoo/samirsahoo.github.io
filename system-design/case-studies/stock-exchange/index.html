@@ -1,0 +1,574 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Designing a Stock Exchange · System Design Interview Knowledge Hub</title>
+<meta name="description" content="An exchange designed for microsecond latency with the 18-step framework: the critical path from gateway to matching engine, order books with price-time priority, a sequencer and event journal for determinism, single-threaded in-memory matching (the LMAX architecture and Disruptor), market data distribution, hot-warm failover and why ordinary web architecture does not apply.">
+<link rel="canonical" href="https://samirsahoo.github.io/system-design/case-studies/stock-exchange/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="System Design Interview Knowledge Hub">
+<meta property="og:title" content="Designing a Stock Exchange">
+<meta property="og:description" content="An exchange designed for microsecond latency with the 18-step framework: the critical path from gateway to matching engine, order books with price-time priority, a sequencer and event journal for determinism, single-threaded in-memory matching (the LMAX architecture and Disruptor), market data distribution, hot-warm failover and why ordinary web architecture does not apply.">
+<meta property="og:url" content="https://samirsahoo.github.io/system-design/case-studies/stock-exchange/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Designing a Stock Exchange">
+<meta name="twitter:description" content="An exchange designed for microsecond latency with the 18-step framework: the critical path from gateway to matching engine, order books with price-time priority, a sequencer and event journal for determinism, single-threaded in-memory matching (the LMAX architecture and Disruptor), market data distribution, hot-warm failover and why ordinary web architecture does not apply.">
+<meta name="keywords" content="system-design, case-study, low-latency, event-sourcing, matching-engine">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"An exchange designed for microsecond latency with the 18-step framework: the critical path from gateway to matching engine, order books with price-time priority, a sequencer and event journal for determinism, single-threaded in-memory matching (the LMAX architecture and Disruptor), market data distribution, hot-warm failover and why ordinary web architecture does not apply.","headline":"Designing a Stock Exchange","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, case-study, low-latency, event-sourcing, matching-engine","proficiencyLevel":"Advanced","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/case-studies/stock-exchange/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/","name":"System Design Case Studies","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/stock-exchange/","name":"Stock Exchange","position":3}]}
+</script>
+
+<link rel="icon" href="/system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/system-design/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-case-studies">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/system-design/" aria-label="System Design Interview Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/system-design/search/" method="get" data-index="/system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/system-design/learning-paths/">Learning paths</a>
+      <a href="/system-design/glossary/">Glossary</a>
+      <a href="/system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/learning-paths/">Learning Paths</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/learning-paths/system-design-interview/">System design interview</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/building-blocks/">System Design Building Blocks</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/back-of-the-envelope-estimation/">Back-of-the-envelope estimation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/scaling-from-zero-to-millions/">Scaling to millions of users</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/load-balancing/">Load balancing and proxies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/caching-strategies/">Caching strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/consistent-hashing/">Consistent hashing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/cap-theorem-and-pacelc/">CAP and PACELC</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/choosing-a-database/">Choosing a database</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/unique-id-generation/">Unique ID generation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Queues and delivery semantics</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/real-time-communication/">Real-time communication</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/deployment-strategies/">Deployment strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/security-fundamentals/">Security fundamentals</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/dns-and-web-request-lifecycle/">DNS and the request lifecycle</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/probabilistic-data-structures/">Probabilistic data structures</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/system-design/case-studies/">System Design Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/order-management-system/">Order Management System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/url-shortener/">URL Shortener</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/rate-limiter/">Rate Limiter</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/payment-system/">Payment System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/proximity-service/">Proximity Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/chat-system/">Chat System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/news-feed/">News Feed</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/notification-service/">Notification Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/video-streaming/">Video Streaming</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/web-crawler/">Web Crawler</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/search-autocomplete/">Search Autocomplete</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-key-value-store/">Distributed Key-Value Store</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/collaborative-editing/">Collaborative Editing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/stock-exchange/" aria-current="page">Stock Exchange</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ride-sharing/">Ride Sharing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/metrics-monitoring/">Metrics and Alerting</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/flash-sale/">Flash Sale</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/file-storage-sync/">File Storage and Sync</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/gaming-leaderboard/">Gaming leaderboard</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/hotel-reservation/">Hotel reservation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/nearby-friends/">Nearby friends</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/maps-and-routing/">Maps and routing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-message-queue/">Distributed message queue</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ad-click-aggregation/">Ad click aggregation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-email/">Distributed email</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/object-storage/">Object storage</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/digital-wallet/">Digital wallet</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/system-design/">Home</a></li>
+    <li><a href="/system-design/case-studies/">System Design Case Studies</a></li>
+    <li><span aria-current="page">Stock Exchange</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Designing a Stock Exchange</h1><p class="article__lede" itemprop="description">An exchange designed for microsecond latency with the 18-step framework: the critical path from gateway to matching engine, order books with price-time priority, a sequencer and event journal for determinism, single-threaded in-memory matching (the LMAX architecture and Disruptor), market data distribution, hot-warm failover and why ordinary web architecture does not apply.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--advanced">Advanced</span></li>
+  <li>11 min read</li>
+  <li>Java 21</li>
+  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/case-study/">#Case-Study</a><a class="tag" href="/system-design/tags/low-latency/">#Low-Latency</a><a class="tag" href="/system-design/tags/event-sourcing/">#Event-Sourcing</a><a class="tag" href="/system-design/tags/matching-engine/">#Matching-Engine</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/system-design/introduction/">Introduction</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#functional-requirements">Functional requirements</a></li>
+    <li><a href="#nonfunctional-requirements">Nonfunctional requirements</a></li>
+    <li><a href="#the-critical-path">The critical path</a></li>
+    <li><a href="#the-order-book">The order book</a></li>
+    <li><a href="#determinism-sequencer-and-journal">Determinism: sequencer and journal</a></li>
+    <li><a href="#single-threaded-in-memory-matching">Single-threaded, in-memory matching</a></li>
+    <li><a href="#market-data">Market data</a></li>
+    <li><a href="#risk-and-gateway">Risk and gateway</a></li>
+    <li><a href="#high-availability">High availability</a></li>
+    <li><a href="#deep-dive-mechanical-sympathy-on-the-critical-path">Deep dive: mechanical sympathy on the critical path</a></li>
+    <li><a href="#deep-dive-determinism-is-the-architecture">Deep dive: determinism is the architecture</a>
+      <ul>
+        <li><a href="#snapshotting">Snapshotting</a></li>
+      </ul>
+    </li>
+    <li><a href="#why-the-usual-web-architecture-does-not-apply">Why the usual web architecture does not apply</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="overview">Overview<a class="heading-anchor" href="#overview" aria-label="Link to this section">#</a></h2>
+<p>An exchange matches buy and sell orders for securities. Its requirements are unlike a typical web system: <strong>latency is measured in microseconds</strong>, <strong>fairness</strong> demands a strict, deterministic order of events, and <strong>correctness</strong> cannot be compromised. A modern exchange reaches microsecond latency by keeping the <strong>critical path</strong> short and doing everything on it in memory. Follows the <a href="/system-design/introduction/">18-step framework</a>.</p>
+<h2 id="functional-requirements">Functional requirements<a class="heading-anchor" href="#functional-requirements" aria-label="Link to this section">#</a></h2>
+<ol>
+<li>Brokers place, cancel and modify limit and market orders.</li>
+<li>Match orders by <strong>price-time priority</strong>; report executions.</li>
+<li>Publish market data: trades and order-book depth.</li>
+<li>Risk checks before orders reach the book.</li>
+</ol>
+<h2 id="nonfunctional-requirements">Nonfunctional requirements<a class="heading-anchor" href="#nonfunctional-requirements" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Matching latency in microseconds; predictable p99.9 (jitter matters more than mean).</li>
+<li>Deterministic, auditable ordering; recoverable state.</li>
+<li>High availability with failover in seconds or less.</li>
+<li>Throughput: tens of thousands of symbols, millions of orders per second at peak.</li>
+</ul>
+<h2 id="the-critical-path">The critical path<a class="heading-anchor" href="#the-critical-path" aria-label="Link to this section">#</a></h2>
+<figure class="diagram" aria-label="Critical path versus everything else"><figcaption class="diagram__title">Critical path versus everything else</figcaption>
+  <pre class="mermaid">flowchart LR
+    B[Broker] -- FIX --&gt; GW[Order gateway]
+    GW --&gt; RISK[Risk check]
+    RISK --&gt; SEQ[Sequencer]
+    SEQ --&gt; ME[Matching engine]
+    SEQ -.journal.-&gt; J[(Event journal)]
+    ME -.-&gt; MD[Market data]
+    ME -.-&gt; RP[Reporter → clearing]</pre>
+</figure>
+<p>Only gateway → risk → sequencer → matching engine is on the latency-critical path. Market data, reporting, clearing and settlement happen <strong>off</strong> the critical path, fed by the sequenced event stream.</p>
+<p class="interactive-diagram">
+  <a class="button" href="/system-design/diagrams/stock-exchange.html">Open the interactive diagram: Stock exchange critical path</a>
+  <span class="interactive-diagram__note">Standalone page with zoom, light/dark themes and SVG/PNG export, generated with Archify.</span>
+</p>
+
+<h2 id="the-order-book">The order book<a class="heading-anchor" href="#the-order-book" aria-label="Link to this section">#</a></h2>
+<p>For each symbol, the order book holds resting orders on two sides:</p>
+<ul>
+<li><strong>Bids</strong> (buy) sorted by price descending, <strong>asks</strong> (sell) by price ascending.</li>
+<li>At each price level, orders queue in <strong>time order</strong> (FIFO).</li>
+</ul>
+<p>An incoming buy at or above the best ask <strong>matches</strong> against the asks, best price first and oldest first within a price, until filled or the price no longer crosses; any remainder rests on the bid side. The data-structure requirements follow directly: constant-time lookup of the best level, and constant-time add and cancel. A typical implementation: a sorted map (or array indexed by price tick) of price levels, each a doubly linked list of orders, plus a hash map from order ID to its list node for O(1) cancel.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="kd">final</span><span class="w"> </span><span class="kd">class</span> <span class="nc">PriceLevel</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kd">final</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="n">price</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kd">final</span><span class="w"> </span><span class="n">ArrayDeque</span><span class="o">&lt;</span><span class="n">Order</span><span class="o">&gt;</span><span class="w"> </span><span class="n">orders</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">ArrayDeque</span><span class="o">&lt;&gt;</span><span class="p">();</span><span class="w">   </span><span class="c1">// FIFO: time priority</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="n">PriceLevel</span><span class="p">(</span><span class="kt">long</span><span class="w"> </span><span class="n">price</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="na">price</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">price</span><span class="p">;</span><span class="w"> </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="kd">final</span><span class="w"> </span><span class="kd">class</span> <span class="nc">OrderBook</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kd">final</span><span class="w"> </span><span class="n">TreeMap</span><span class="o">&lt;</span><span class="n">Long</span><span class="p">,</span><span class="w"> </span><span class="n">PriceLevel</span><span class="o">&gt;</span><span class="w"> </span><span class="n">bids</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">TreeMap</span><span class="o">&lt;&gt;</span><span class="p">(</span><span class="n">Comparator</span><span class="p">.</span><span class="na">reverseOrder</span><span class="p">());</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kd">final</span><span class="w"> </span><span class="n">TreeMap</span><span class="o">&lt;</span><span class="n">Long</span><span class="p">,</span><span class="w"> </span><span class="n">PriceLevel</span><span class="o">&gt;</span><span class="w"> </span><span class="n">asks</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">TreeMap</span><span class="o">&lt;&gt;</span><span class="p">();</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="c1">// a production book avoids TreeMap and boxing: arrays by price tick, object pools, no allocation</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="p">}</span><span class="w">
+</span></span></span></code></pre></div><p>Prices are integers in ticks, never <code>double</code>.</p>
+<h2 id="determinism-sequencer-and-journal">Determinism: sequencer and journal<a class="heading-anchor" href="#determinism-sequencer-and-journal" aria-label="Link to this section">#</a></h2>
+<p>The <strong>sequencer</strong> stamps every inbound event (order, cancel) with a monotonically increasing sequence number and writes it to an <strong>event journal</strong> before the matching engine processes it. Because the matching engine is a deterministic state machine, <strong>replaying the journal reproduces the exact order book</strong>. This is event sourcing applied to a single, very fast process (see <a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/stream-processing/" rel="noopener">Stream Processing</a>), and it gives:</p>
+<ul>
+<li>fairness: one total order of events</li>
+<li>auditability: the journal is the record</li>
+<li>recovery and failover: a standby engine replays (or continuously consumes) the same journal.</li>
+</ul>
+<h2 id="single-threaded-in-memory-matching">Single-threaded, in-memory matching<a class="heading-anchor" href="#single-threaded-in-memory-matching" aria-label="Link to this section">#</a></h2>
+<p>The <strong>LMAX architecture</strong> (Martin Fowler&rsquo;s write-up) showed that a single Java thread, holding all state in memory and processing sequenced events without locks, can execute millions of orders per second in its business-logic core. Key ideas:</p>
+<ul>
+<li><strong>No locks, no contention:</strong> one thread owns the order book; parallelism comes from <strong>sharding by symbol</strong> across engines and cores.</li>
+<li><strong>The Disruptor:</strong> a pre-allocated lock-free ring buffer feeds events to the engine and carries results out, with mechanical sympathy for CPU caches.</li>
+<li><strong>No garbage on the hot path:</strong> pre-allocated objects and pools avoid GC pauses; tune with low-latency collectors or off-heap memory.</li>
+<li><strong>Pin threads to cores</strong>, disable power saving, use kernel-bypass networking and busy-spinning instead of blocking for the lowest latency.</li>
+</ul>
+<p>These ideas apply Doug Lea&rsquo;s design forces in the extreme: confinement instead of locking (see <a href="https://samirsahoo.github.io/design-patterns-hub/java/advanced/concurrent-object-design/" rel="noopener">Designing Concurrent Objects</a>).</p>
+<h2 id="market-data">Market data<a class="heading-anchor" href="#market-data" aria-label="Link to this section">#</a></h2>
+<p>Executions and book changes become a market-data feed. Exchanges publish via <strong>UDP multicast</strong> with sequence numbers (receivers detect gaps and request retransmission) to co-located clients, and via aggregated feeds (snapshots + incremental updates) to others.</p>
+<h2 id="risk-and-gateway">Risk and gateway<a class="heading-anchor" href="#risk-and-gateway" aria-label="Link to this section">#</a></h2>
+<p>The gateway authenticates brokers, validates and throttles orders; risk checks (credit limits, price bands, fat-finger checks, position limits) run <strong>before</strong> sequencing so invalid orders never touch the book. Pre-trade risk is kept in memory too.</p>
+<h2 id="high-availability">High availability<a class="heading-anchor" href="#high-availability" aria-label="Link to this section">#</a></h2>
+<p>Run a <strong>primary and hot standby</strong> matching engine consuming the same sequenced stream; the standby&rsquo;s state is identical, so failover is fast. The sequencer itself is replicated (the journal is written to multiple disks or replicas before acknowledgement). A disaster-recovery site replays the journal.</p>
+<h2 id="deep-dive-mechanical-sympathy-on-the-critical-path">Deep dive: mechanical sympathy on the critical path<a class="heading-anchor" href="#deep-dive-mechanical-sympathy-on-the-critical-path" aria-label="Link to this section">#</a></h2>
+<p>&ldquo;Keep everything in memory&rdquo; is necessary and nowhere near sufficient. At microsecond budgets the costs that matter are ones most systems never notice, and naming them is what distinguishes a real answer.</p>
+<p>A latency budget for order entry to acknowledgement, in the low tens of microseconds, is spent like this:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Stage</th>
+      <th>Typical cost</th>
+      <th>What dominates it</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Network in (kernel bypass NIC)</td>
+      <td>1–3 µs</td>
+      <td>Wire and NIC; kernel networking would cost 10–50 µs</td>
+    </tr>
+    <tr>
+      <td>Deserialise and validate</td>
+      <td>0.5–2 µs</td>
+      <td>Allocation and branch prediction</td>
+    </tr>
+    <tr>
+      <td>Risk check</td>
+      <td>0.5–1 µs</td>
+      <td>A hash lookup against pre-loaded limits</td>
+    </tr>
+    <tr>
+      <td>Sequencer: assign sequence, write journal</td>
+      <td>1–5 µs</td>
+      <td>Journal write — the only durable step</td>
+    </tr>
+    <tr>
+      <td>Match</td>
+      <td>0.5–2 µs</td>
+      <td>Cache locality of the order book</td>
+    </tr>
+    <tr>
+      <td>Serialise and network out</td>
+      <td>1–3 µs</td>
+      <td>As above</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Three categories of cost are what the design exists to avoid.</p>
+<p><strong>Garbage collection.</strong> A stop-the-world pause of even 10 ms is three orders of magnitude over budget. The standard response is to write <strong>allocation-free code on the hot path</strong>: pre-allocate every object at start-up, reuse them from pools, use primitive arrays and flyweight accessors over byte buffers instead of objects per order, and never create a string. In a managed runtime this is unnatural and it is the price of the latency target.</p>
+<p><strong>Cache misses.</strong> A main-memory reference costs about 100 ns, an L1 hit about 1 ns. A matching engine that chases pointers across a heap spends most of its budget waiting for memory. So the order book is laid out for locality: price levels in a contiguous array indexed by price tick rather than a tree of nodes, orders in a pre-allocated arena, and the hot fields of an order packed together so one cache line holds what a match needs.</p>
+<p><strong>Context switches and lock contention.</strong> A contended lock or a thread migration costs microseconds and, worse, is unpredictable — and at this level the tail matters more than the mean. The response is one thread per stage, each pinned to a dedicated core, communicating through a lock-free <strong>ring buffer</strong> with pre-allocated slots. Producers and consumers advance sequence counters; there is no mutex, no allocation and no queue growth.</p>
+<figure class="diagram" aria-label="Single-writer pipeline over ring buffers, each stage pinned to a core"><figcaption class="diagram__title">Single-writer pipeline over ring buffers, each stage pinned to a core</figcaption>
+  <pre class="mermaid">flowchart LR
+    NIC[&#34;NIC, kernel bypass&lt;br/&gt;core 0&#34;] --&gt; RB1[(&#34;ring buffer&#34;)]
+    RB1 --&gt; GW[&#34;Gateway: decode,&lt;br/&gt;validate, risk&lt;br/&gt;core 1&#34;]
+    GW --&gt; RB2[(&#34;ring buffer&#34;)]
+    RB2 --&gt; SEQ[&#34;Sequencer: assign seq,&lt;br/&gt;append journal&lt;br/&gt;core 2&#34;]
+    SEQ --&gt; RB3[(&#34;ring buffer&#34;)]
+    RB3 --&gt; ME[&#34;Matching engine&lt;br/&gt;single-threaded&lt;br/&gt;core 3&#34;]
+    ME --&gt; RB4[(&#34;ring buffer&#34;)]
+    RB4 --&gt; PUB[&#34;Publisher: market data,&lt;br/&gt;acks&lt;br/&gt;core 4&#34;]
+    SEQ -.-&gt;|&#34;same stream&#34;| STBY[&#34;Hot standby&lt;br/&gt;replays the journal&#34;]</pre>
+</figure>
+<p>The <strong>single-writer principle</strong> underlies all of it: exactly one thread mutates the order book, so no synchronisation is needed to read or write it. The throughput given up by not parallelising the match is recovered by eliminating every coordination cost — and determinism, which parallel matching would destroy, is a hard requirement rather than a nice property.</p>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">Why single-threaded is faster here</span></p>
+  <div class="callout__body"><p>Parallel matching would need locks or partitioning per instrument, and both introduce non-determinism in the order events are applied. One thread, pinned to one core, with the book in L2 cache and no allocation, matches millions of orders a second — and produces a byte-identical result when the journal is replayed, which is what makes failover and audit possible at all.</p></div>
+</aside><h2 id="deep-dive-determinism-is-the-architecture">Deep dive: determinism is the architecture<a class="heading-anchor" href="#deep-dive-determinism-is-the-architecture" aria-label="Link to this section">#</a></h2>
+<p>Fairness, auditability and failover all reduce to one property: <strong>given the same input sequence, the system produces the same output.</strong> Everything structural follows from it.</p>
+<p><strong>The sequencer is the single source of order.</strong> All inputs — new orders, cancels, modifications — pass through one component that assigns a monotonic sequence number and appends the event to a journal before anything acts on it. After that point the system is a deterministic state machine over the sequence.</p>
+<p>This is what makes each of the following possible:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Property</th>
+      <th>How determinism provides it</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Fairness</strong></td>
+      <td>Priority is sequence order, which is objective and reviewable. &ldquo;Who was first&rdquo; has one answer</td>
+    </tr>
+    <tr>
+      <td><strong>Hot standby failover</strong></td>
+      <td>A standby replays the same journal and holds a byte-identical book, so it can take over without reconciliation</td>
+    </tr>
+    <tr>
+      <td><strong>Audit and dispute resolution</strong></td>
+      <td>Replaying the journal reproduces the exact book at any instant. &ldquo;Why did this order fill at this price?&rdquo; is answerable</td>
+    </tr>
+    <tr>
+      <td><strong>Regression testing</strong></td>
+      <td>A day&rsquo;s real journal is a test case: replay it against a new build and diff the outputs</td>
+    </tr>
+    <tr>
+      <td><strong>Recovery</strong></td>
+      <td>Rebuild from a snapshot plus the journal tail, rather than from a reconciliation process</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The constraints determinism imposes are strict and worth listing, because a single violation makes every property above false:</p>
+<ul>
+<li><strong>No wall-clock reads on the hot path.</strong> Timestamps come from the sequencer and are part of the event, so a replay produces the same values.</li>
+<li><strong>No random numbers</strong>, no hash iteration order that varies, no <code>HashMap</code> traversal where order matters.</li>
+<li><strong>No external calls.</strong> A reference-data lookup or a risk service call mid-match introduces a value that will differ on replay. All such data is pre-loaded and versioned, and a change to it is itself a sequenced event.</li>
+<li><strong>No multi-threaded mutation</strong>, which is the single-writer principle again.</li>
+<li><strong>Floating point must be deterministic.</strong> Use integer arithmetic for prices and quantities — prices in ticks, quantities in units — because floating-point rounding can differ across platforms and makes a replay diverge.</li>
+</ul>
+<h3 id="snapshotting">Snapshotting<a class="heading-anchor" href="#snapshotting" aria-label="Link to this section">#</a></h3>
+<p>Replaying a year of journal to recover is not viable, so the engine periodically writes a snapshot of the full book state alongside the sequence number it corresponds to. Recovery is: load the latest snapshot, replay the journal from that sequence onward. The snapshot must be taken <strong>without stopping the engine</strong> — typically by a separate thread copying a consistent version while the writer continues, or by writing it from the standby, which is already a replica of the state and has budget to spare.</p>
+<h2 id="why-the-usual-web-architecture-does-not-apply">Why the usual web architecture does not apply<a class="heading-anchor" href="#why-the-usual-web-architecture-does-not-apply" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Typical web system</th>
+      <th>Exchange</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Stateless services + database</td>
+      <td>Stateful in-memory engine; journal is the database</td>
+    </tr>
+    <tr>
+      <td>Horizontal scaling of one service</td>
+      <td>Shard by symbol; each shard single-threaded</td>
+    </tr>
+    <tr>
+      <td>Milliseconds are fine</td>
+      <td>Microseconds; jitter is the enemy</td>
+    </tr>
+    <tr>
+      <td>Eventual consistency acceptable</td>
+      <td>Strict total order per symbol</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h2 id="trade-offs">Trade-offs<a class="heading-anchor" href="#trade-offs" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Extreme latency optimisation costs flexibility and engineering effort.</li>
+<li>Single-threaded engines are simple and fast but bounded by one core per symbol shard.</li>
+<li>Event sourcing makes recovery and audit straightforward, at the cost of careful versioning of event formats.</li>
+</ul>
+<h2 id="interview-follow-up-questions">Interview follow-up questions<a class="heading-anchor" href="#interview-follow-up-questions" aria-label="Link to this section">#</a></h2>
+<p><strong>How do you guarantee fairness?</strong> One sequencer assigns a total order; matching follows price-time priority deterministically.</p>
+<p><strong>How do you recover after a crash?</strong> Load the latest snapshot and replay the journal from its sequence number; or fail over to a hot standby that consumed the same stream.</p>
+<p><strong>How do you scale to many symbols?</strong> Partition symbols across matching engines; each engine is independent.</p>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>Why is the matching engine single-threaded when that seems to throw away throughput?</strong> Because determinism is a hard requirement and parallel matching destroys it: locks or per-instrument partitioning make the order in which events are applied non-reproducible. One thread pinned to one core, with the book in cache and no allocation, matches millions of orders a second — and the throughput given up is recovered by eliminating every coordination cost.</p>
+<p><strong>Name three costs that matter at microsecond scale but are invisible in a normal web service.</strong> Garbage-collection pauses, which are three orders of magnitude over budget; cache misses, since a main-memory reference is ~100× an L1 hit; and context switches or lock contention, which are measured in microseconds and are unpredictable, so they ruin the tail rather than the mean.</p>
+<p><strong>What does the sequencer actually provide?</strong> A single, monotonic order over every input, journalled before anything acts on it. After that point the exchange is a deterministic state machine, which is simultaneously what makes fairness objective, failover possible without reconciliation, disputes answerable by replay, and a day&rsquo;s traffic reusable as a regression test.</p>
+<p><strong>List the rules determinism imposes on the hot path.</strong> No wall-clock reads (timestamps come from the sequencer and are part of the event), no randomness or order-dependent hash iteration, no external calls, no multi-threaded mutation, and integer arithmetic for prices and quantities rather than floating point.</p>
+<p><strong>Why are prices stored as integer ticks rather than decimals or floats?</strong> Because floating-point rounding can differ across platforms and compiler settings, so a replay could diverge from the original run — which would break failover, audit and regression testing simultaneously. Integer ticks make the arithmetic exactly reproducible.</p>
+<p><strong>How do you recover without replaying a year of journal?</strong> Periodic snapshots of the full book state, each tagged with the sequence number it corresponds to. Recovery loads the latest snapshot and replays only the journal tail after it. The snapshot is taken without pausing the engine — commonly by the hot standby, which already holds a replica of the state and has spare budget.</p>
+<h2 id="summary">Summary<a class="heading-anchor" href="#summary" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Keep the critical path short and in memory: gateway, risk, sequencer, matching.</li>
+<li>Order books: price levels with FIFO queues; integer prices; O(1) cancel.</li>
+<li>A sequencer and journal make matching deterministic, auditable and recoverable.</li>
+<li>Single-threaded engines sharded by symbol (LMAX, Disruptor) beat locking.</li>
+</ul>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/java/advanced/concurrency-design-patterns/" rel="noopener">Concurrency Design Patterns</a></li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/java/advanced/concurrent-object-design/" rel="noopener">Designing Concurrent Objects</a></li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/stream-processing/" rel="noopener">Stream Processing: event sourcing</a></li>
+<li><a href="/system-design/case-studies/payment-system/">Designing a Payment System</a></li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Alex Xu. <em>ByteByteGo System Design Handbook</em>: how does a modern stock exchange achieve microsecond latency; match buy and sell orders; stock exchange design.</li>
+<li>Martin Fowler. &ldquo;<a href="https://martinfowler.com/articles/lmax.html" rel="noopener">The LMAX Architecture</a>.&rdquo; 2011.</li>
+<li>LMAX. <a href="https://lmax-exchange.github.io/disruptor/" rel="noopener">Disruptor</a> technical paper.</li>
+<li>Alex Xu, Sahn Lam. <em>System Design Interview – An Insider&rsquo;s Guide, Volume 2</em>. Chapter: Stock exchange.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/payment-system/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Payment System</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/digital-wallet/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Digital wallet</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/ad-click-aggregation/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Ad click aggregation</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/collaborative-editing/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Collaborative Editing</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/file-storage-sync/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">File Storage and Sync</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/system-design/case-studies/collaborative-editing/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Collaborative Editing</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/system-design/case-studies/ride-sharing/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Ride Sharing</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#functional-requirements">Functional requirements</a></li>
+    <li><a href="#nonfunctional-requirements">Nonfunctional requirements</a></li>
+    <li><a href="#the-critical-path">The critical path</a></li>
+    <li><a href="#the-order-book">The order book</a></li>
+    <li><a href="#determinism-sequencer-and-journal">Determinism: sequencer and journal</a></li>
+    <li><a href="#single-threaded-in-memory-matching">Single-threaded, in-memory matching</a></li>
+    <li><a href="#market-data">Market data</a></li>
+    <li><a href="#risk-and-gateway">Risk and gateway</a></li>
+    <li><a href="#high-availability">High availability</a></li>
+    <li><a href="#deep-dive-mechanical-sympathy-on-the-critical-path">Deep dive: mechanical sympathy on the critical path</a></li>
+    <li><a href="#deep-dive-determinism-is-the-architecture">Deep dive: determinism is the architecture</a>
+      <ul>
+        <li><a href="#snapshotting">Snapshotting</a></li>
+      </ul>
+    </li>
+    <li><a href="#why-the-usual-web-architecture-does-not-apply">Why the usual web architecture does not apply</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">System Design Interview Knowledge Hub</p>
+      <p>Frame the problem. Size it. Defend the design.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/system-design/about/">About &amp; conventions</a></li><li><a href="/system-design/tags/">All tags</a></li>
+      <li><a href="/system-design/index.xml">RSS feed</a></li>
+      <li><a href="/system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/system-design/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+<script src="/system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,945 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Designing Ad Click Event Aggregation · System Design Interview Knowledge Hub</title>
+<meta name="description" content="Aggregating a million ad clicks a second into per-minute counts: why you cannot query the raw events, event time versus processing time, watermarks and late data, exactly-once counting with deduplication, the lambda-versus-kappa recomputation question, hot shards from a viral ad, and detecting click fraud.">
+<link rel="canonical" href="https://samirsahoo.github.io/system-design/case-studies/ad-click-aggregation/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="System Design Interview Knowledge Hub">
+<meta property="og:title" content="Designing Ad Click Event Aggregation">
+<meta property="og:description" content="Aggregating a million ad clicks a second into per-minute counts: why you cannot query the raw events, event time versus processing time, watermarks and late data, exactly-once counting with deduplication, the lambda-versus-kappa recomputation question, hot shards from a viral ad, and detecting click fraud.">
+<meta property="og:url" content="https://samirsahoo.github.io/system-design/case-studies/ad-click-aggregation/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Designing Ad Click Event Aggregation">
+<meta name="twitter:description" content="Aggregating a million ad clicks a second into per-minute counts: why you cannot query the raw events, event time versus processing time, watermarks and late data, exactly-once counting with deduplication, the lambda-versus-kappa recomputation question, hot shards from a viral ad, and detecting click fraud.">
+<meta name="keywords" content="system-design, case-study, streaming, aggregation, kafka, flink, analytics">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"Aggregating a million ad clicks a second into per-minute counts: why you cannot query the raw events, event time versus processing time, watermarks and late data, exactly-once counting with deduplication, the lambda-versus-kappa recomputation question, hot shards from a viral ad, and detecting click fraud.","headline":"Designing Ad Click Event Aggregation","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, case-study, streaming, aggregation, kafka, flink, analytics","proficiencyLevel":"Advanced","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/case-studies/ad-click-aggregation/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/","name":"System Design Case Studies","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/ad-click-aggregation/","name":"Ad click aggregation","position":3}]}
+</script>
+
+<link rel="icon" href="/system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/system-design/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-case-studies">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/system-design/" aria-label="System Design Interview Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/system-design/search/" method="get" data-index="/system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/system-design/learning-paths/">Learning paths</a>
+      <a href="/system-design/glossary/">Glossary</a>
+      <a href="/system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/learning-paths/">Learning Paths</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/learning-paths/system-design-interview/">System design interview</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/building-blocks/">System Design Building Blocks</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/back-of-the-envelope-estimation/">Back-of-the-envelope estimation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/scaling-from-zero-to-millions/">Scaling to millions of users</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/load-balancing/">Load balancing and proxies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/caching-strategies/">Caching strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/consistent-hashing/">Consistent hashing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/cap-theorem-and-pacelc/">CAP and PACELC</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/choosing-a-database/">Choosing a database</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/unique-id-generation/">Unique ID generation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Queues and delivery semantics</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/real-time-communication/">Real-time communication</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/deployment-strategies/">Deployment strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/security-fundamentals/">Security fundamentals</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/dns-and-web-request-lifecycle/">DNS and the request lifecycle</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/probabilistic-data-structures/">Probabilistic data structures</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/system-design/case-studies/">System Design Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/order-management-system/">Order Management System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/url-shortener/">URL Shortener</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/rate-limiter/">Rate Limiter</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/payment-system/">Payment System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/proximity-service/">Proximity Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/chat-system/">Chat System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/news-feed/">News Feed</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/notification-service/">Notification Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/video-streaming/">Video Streaming</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/web-crawler/">Web Crawler</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/search-autocomplete/">Search Autocomplete</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-key-value-store/">Distributed Key-Value Store</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/collaborative-editing/">Collaborative Editing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/stock-exchange/">Stock Exchange</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ride-sharing/">Ride Sharing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/metrics-monitoring/">Metrics and Alerting</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/flash-sale/">Flash Sale</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/file-storage-sync/">File Storage and Sync</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/gaming-leaderboard/">Gaming leaderboard</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/hotel-reservation/">Hotel reservation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/nearby-friends/">Nearby friends</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/maps-and-routing/">Maps and routing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-message-queue/">Distributed message queue</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ad-click-aggregation/" aria-current="page">Ad click aggregation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-email/">Distributed email</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/object-storage/">Object storage</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/digital-wallet/">Digital wallet</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/system-design/">Home</a></li>
+    <li><a href="/system-design/case-studies/">System Design Case Studies</a></li>
+    <li><span aria-current="page">Ad click aggregation</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Designing Ad Click Event Aggregation</h1><p class="article__lede" itemprop="description">Aggregating a million ad clicks a second into per-minute counts: why you cannot query the raw events, event time versus processing time, watermarks and late data, exactly-once counting with deduplication, the lambda-versus-kappa recomputation question, hot shards from a viral ad, and detecting click fraud.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--advanced">Advanced</span></li>
+  <li>32 min read</li>
+  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/case-study/">#Case-Study</a><a class="tag" href="/system-design/tags/streaming/">#Streaming</a><a class="tag" href="/system-design/tags/aggregation/">#Aggregation</a><a class="tag" href="/system-design/tags/kafka/">#Kafka</a><a class="tag" href="/system-design/tags/flink/">#Flink</a><a class="tag" href="/system-design/tags/analytics/">#Analytics</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/system-design/introduction/">Introduction</a>, <a href="/system-design/case-studies/distributed-message-queue/">Distributed message queue</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#functional-requirements">Functional requirements</a></li>
+    <li><a href="#nonfunctional-requirements">Nonfunctional requirements</a></li>
+    <li><a href="#traffic-and-capacity-estimates">Traffic and capacity estimates</a></li>
+    <li><a href="#api-design">API design</a></li>
+    <li><a href="#why-you-cannot-query-the-raw-events">Why you cannot query the raw events</a></li>
+    <li><a href="#event-time-versus-processing-time">Event time versus processing time</a>
+      <ul>
+        <li><a href="#watermarks">Watermarks</a></li>
+        <li><a href="#late-data">Late data</a></li>
+      </ul>
+    </li>
+    <li><a href="#high-level-architecture">High-level architecture</a></li>
+    <li><a href="#component-responsibilities">Component responsibilities</a></li>
+    <li><a href="#data-flow">Data flow</a></li>
+    <li><a href="#deep-dive-counting-each-click-exactly-once">Deep dive: counting each click exactly once</a></li>
+    <li><a href="#deep-dive-the-top-n-query">Deep dive: the top-N query</a></li>
+    <li><a href="#deep-dive-hot-shards">Deep dive: hot shards</a></li>
+    <li><a href="#deep-dive-lambda-kappa-and-why-this-design-has-both-paths">Deep dive: lambda, kappa, and why this design has both paths</a></li>
+    <li><a href="#deep-dive-click-fraud">Deep dive: click fraud</a></li>
+    <li><a href="#scaling">Scaling</a></li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#security">Security</a></li>
+    <li><a href="#observability">Observability</a></li>
+    <li><a href="#bottlenecks">Bottlenecks</a></li>
+    <li><a href="#design-alternatives">Design alternatives</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="overview">Overview<a class="heading-anchor" href="#overview" aria-label="Link to this section">#</a></h2>
+<p>An ad click aggregation system answers two questions: how many times was this advertisement clicked in the last minute, and which are the top advertisements by clicks over the last ten minutes. Advertisers see these numbers on a dashboard, and they are also the basis of billing — which is why the usual streaming shortcut of &ldquo;approximately right is fine&rdquo; does not apply uniformly.</p>
+<p>The problem is not storing clicks. It is that a million events a second cannot be counted by querying them. A dashboard asking <code>SELECT COUNT(*) FROM clicks WHERE ad_id = ? AND ts &gt; ?</code> would scan hundreds of millions of rows per request. The counts have to exist before the question is asked, which makes this a <strong>stream aggregation</strong> problem, and the moment you pre-aggregate you inherit the three hardest questions in stream processing: when is a window complete, what do you do with events that arrive after you answered, and how do you avoid counting the same event twice.</p>
+<p>This design handles one million clicks a second and follows the <a href="/system-design/introduction/">18-step framework</a>.</p>
+<h2 id="functional-requirements">Functional requirements<a class="heading-anchor" href="#functional-requirements" aria-label="Link to this section">#</a></h2>
+<ol>
+<li>Return the <strong>click count for a given advertisement</strong> aggregated per minute, over a requested time range.</li>
+<li>Return the <strong>top N advertisements by click count</strong> within a time range, optionally filtered by attribute (country, device, campaign).</li>
+<li>Support <strong>filtering</strong> on a small set of dimensions.</li>
+<li>Counts used for billing must be <strong>accurate and auditable</strong> — reproducible from the raw events.</li>
+<li>Dashboard freshness: aggregated counts available within <strong>one minute</strong> of the event.</li>
+<li>Support <strong>recomputation</strong> of a past period after a bug fix or a fraud ruling.</li>
+</ol>
+<p>Out of scope: ad serving and auction (a separate, latency-critical system), click attribution to conversions, the billing system itself, and real-time bidding.</p>
+<h2 id="nonfunctional-requirements">Nonfunctional requirements<a class="heading-anchor" href="#nonfunctional-requirements" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Throughput: 1 million click events/s</strong>, with bursts to 5 million during major events.</li>
+<li><strong>Query latency:</strong> dashboard p99 under <strong>1 second</strong>.</li>
+<li><strong>Freshness:</strong> under one minute end to end.</li>
+<li><strong>Accuracy:</strong> counts must be <strong>exact</strong> for billing. Approximation is acceptable for the dashboard&rsquo;s top-N view if clearly labelled, but the billing path cannot be approximate.</li>
+<li><strong>Durability:</strong> no click may be lost. A lost click is unbilled revenue; a duplicated click is a charge the advertiser will dispute.</li>
+<li><strong>Availability 99.9%</strong> for queries, <strong>99.99%</strong> for ingestion. Losing the ability to <em>read</em> counts is an inconvenience; losing the ability to <em>record</em> clicks is unrecoverable.</li>
+<li><strong>Correctness under replay:</strong> reprocessing a period must produce the same numbers.</li>
+</ul>
+<h2 id="traffic-and-capacity-estimates">Traffic and capacity estimates<a class="heading-anchor" href="#traffic-and-capacity-estimates" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Assumption</th>
+      <th>Value</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Click events per second</td>
+      <td>1 million</td>
+    </tr>
+    <tr>
+      <td>Burst peak</td>
+      <td>5 million/s</td>
+    </tr>
+    <tr>
+      <td>Event size</td>
+      <td>400 bytes (ad id, user, timestamp, country, device, IP, referrer)</td>
+    </tr>
+    <tr>
+      <td>Advertisements, active</td>
+      <td>10 million</td>
+    </tr>
+    <tr>
+      <td>Raw event retention</td>
+      <td>30 days</td>
+    </tr>
+    <tr>
+      <td>Aggregated data retention</td>
+      <td>2 years</td>
+    </tr>
+    <tr>
+      <td>Dashboard queries/s</td>
+      <td>1,000</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Ingest.</strong> 1 M/s × 400 B = <strong>400 MB/s</strong>, 2 GB/s at burst.</p>
+<p><strong>Raw storage.</strong> 400 MB/s × 86,400 = <strong>34.5 TB a day</strong>. Over 30 days: <strong>1 PB</strong>. With a replication factor of 3 in the log, <strong>3 PB</strong> — which is why raw events are moved to object storage rather than kept in the message queue.</p>
+<p><strong>Aggregated storage.</strong> The aggregate is (minute, ad id, dimensions) with a count. Not every ad is clicked every minute: assume 1 million distinct ads have at least one click in a given minute.</p>
+<p>1 M rows/minute × 1,440 minutes = <strong>1.44 billion rows a day</strong>. At 50 bytes: <strong>72 GB a day</strong>, <strong>26 TB a year</strong>, <strong>52 TB</strong> for two years.</p>
+<p>Rolling up to hourly and daily for older data cuts this sharply: keep minute granularity for 7 days (504 GB), hourly for 90 days (1.2 GB/day equivalent → ~110 GB), daily for 2 years (~2 GB). Total <strong>under 1 TB</strong> instead of 52 TB.</p>
+<p><strong>Compression ratio.</strong> 34.5 TB of raw events a day becomes 72 GB of aggregates — a <strong>480× reduction</strong>. That ratio is the entire justification for pre-aggregation, and it is worth stating as a number rather than as &ldquo;aggregation saves space&rdquo;.</p>
+<p><strong>Query cost.</strong> A dashboard query over a day for one ad reads 1,440 aggregate rows. The same query over raw events would read 34.5 TB ÷ 10 M ads ≈ 3.5 GB. The pre-aggregation turns a 3.5 GB scan into a 70 KB read.</p>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">The two numbers that define the design</span></p>
+  <div class="callout__body"><p><strong>480×</strong> — the compression from raw events to per-minute aggregates, which is why aggregation is mandatory rather than an optimisation. <strong>1 million writes a second</strong> into those aggregates, which is why the aggregation must be a stream processor and not a scheduled batch job.</p></div>
+</aside><h2 id="api-design">API design<a class="heading-anchor" href="#api-design" aria-label="Link to this section">#</a></h2>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-http" data-lang="http"><span class="line"><span class="cl"><span class="err">GET /api/v1/metrics/ads/a-8831/clicks
+</span></span></span><span class="line"><span class="cl"><span class="err">    ?from=2026-11-28T08:00:00Z&amp;to=2026-11-28T09:00:00Z&amp;granularity=minute
+</span></span></span><span class="line"><span class="cl"><span class="err">
+</span></span></span><span class="line"><span class="cl"><span class="err">200 OK
+</span></span></span><span class="line"><span class="cl"><span class="err">{
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;adId&#34;: &#34;a-8831&#34;,
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;granularity&#34;: &#34;minute&#34;,
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;series&#34;: [
+</span></span></span><span class="line"><span class="cl"><span class="err">    { &#34;minute&#34;: &#34;2026-11-28T08:00:00Z&#34;, &#34;clicks&#34;: 14802, &#34;final&#34;: true },
+</span></span></span><span class="line"><span class="cl"><span class="err">    { &#34;minute&#34;: &#34;2026-11-28T08:59:00Z&#34;, &#34;clicks&#34;: 15104, &#34;final&#34;: false }
+</span></span></span><span class="line"><span class="cl"><span class="err">  ],
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;watermark&#34;: &#34;2026-11-28T08:58:30Z&#34;
+</span></span></span><span class="line"><span class="cl"><span class="err">}
+</span></span></span></code></pre></div><div class="highlight"><pre tabindex="0" class="chroma"><code class="language-http" data-lang="http"><span class="line"><span class="cl"><span class="err">GET /api/v1/metrics/top-ads?from=...&amp;to=...&amp;limit=100&amp;country=FR
+</span></span></span><span class="line"><span class="cl"><span class="err">
+</span></span></span><span class="line"><span class="cl"><span class="err">200 OK
+</span></span></span><span class="line"><span class="cl"><span class="err">{
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;window&#34;: { &#34;from&#34;: &#34;...&#34;, &#34;to&#34;: &#34;...&#34; },
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;exact&#34;: true,
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;entries&#34;: [ { &#34;rank&#34;: 1, &#34;adId&#34;: &#34;a-4192&#34;, &#34;clicks&#34;: 982114 } ]
+</span></span></span><span class="line"><span class="cl"><span class="err">}
+</span></span></span></code></pre></div><div class="highlight"><pre tabindex="0" class="chroma"><code class="language-http" data-lang="http"><span class="line"><span class="cl"><span class="err">POST /api/v1/admin/recompute
+</span></span></span><span class="line"><span class="cl"><span class="err">{ &#34;from&#34;: &#34;2026-11-20T00:00:00Z&#34;, &#34;to&#34;: &#34;2026-11-21T00:00:00Z&#34;,
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;reason&#34;: &#34;fraud ruling FR-2291&#34;, &#34;targetVersion&#34;: 4 }
+</span></span></span><span class="line"><span class="cl"><span class="err">
+</span></span></span><span class="line"><span class="cl"><span class="err">202 Accepted
+</span></span></span><span class="line"><span class="cl"><span class="err">{ &#34;jobId&#34;: &#34;rc-7781&#34;, &#34;status&#34;: &#34;QUEUED&#34; }
+</span></span></span></code></pre></div><p>Three API decisions that carry real design weight:</p>
+<ul>
+<li><strong>Every window carries <code>final</code>, and every response carries a <code>watermark</code>.</strong> A count for a minute that may still receive late events is provisional, and a dashboard that shows a provisional number as final will be accused of changing its numbers. Marking it explicitly turns a bug report into a tooltip.</li>
+<li><strong><code>exact</code> on the top-N response.</strong> If the top-N is computed from a sketch rather than exactly, say so. Advertisers reconcile these numbers against their own; an unlabelled approximation destroys trust.</li>
+<li><strong>Recomputation is a first-class API</strong>, not a script someone runs. It takes a reason and produces a job id, because recomputations change billed numbers and must be auditable.</li>
+</ul>
+<h2 id="why-you-cannot-query-the-raw-events">Why you cannot query the raw events<a class="heading-anchor" href="#why-you-cannot-query-the-raw-events" aria-label="Link to this section">#</a></h2>
+<p>Worth being concrete, because the whole architecture rests on it.</p>
+<p>A dashboard query for one ad&rsquo;s clicks over the last hour, against raw events:</p>
+<ul>
+<li>Events in an hour: 1 M/s × 3,600 = <strong>3.6 billion</strong>.</li>
+<li>Even with a perfect index on <code>(ad_id, timestamp)</code>, the rows for a popular ad in that hour could be millions, and the index itself must be maintained at 1 million inserts a second.</li>
+<li>At 1,000 dashboard queries a second, each touching millions of rows: <strong>10⁹–10¹⁰ row reads a second.</strong></li>
+</ul>
+<p>Three further problems make it worse than slow:</p>
+<ol>
+<li><strong>Index maintenance at a million inserts a second</strong> is itself the bottleneck. A B-tree index on a high-cardinality column under that write rate spends most of its time on page splits.</li>
+<li><strong>Top-N requires a full aggregation</strong> over all ads in the window, not an index lookup. There is no index that answers &ldquo;which of 10 million ads was clicked most in the last 10 minutes&rdquo;.</li>
+<li><strong>The answer is recomputed identically</strong> by every dashboard refresh. The same aggregation is performed thousands of times a second for data that has not changed.</li>
+</ol>
+<p>So the counts must be computed once, as events arrive, and stored in a form the dashboard can read directly. That is the only viable shape, and the remaining design is about getting it <em>right</em>.</p>
+<h2 id="event-time-versus-processing-time">Event time versus processing time<a class="heading-anchor" href="#event-time-versus-processing-time" aria-label="Link to this section">#</a></h2>
+<p>This is the single most important concept in the design, and the source of most bugs in real systems.</p>
+<p>A click happens on a user&rsquo;s device at <strong>event time</strong>. It reaches the aggregator at <strong>processing time</strong>. The two differ by anything from milliseconds to hours:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Cause</th>
+      <th>Typical delay</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Network latency</td>
+      <td>milliseconds</td>
+    </tr>
+    <tr>
+      <td>Mobile device buffering while offline</td>
+      <td>seconds to hours</td>
+    </tr>
+    <tr>
+      <td>A regional network partition</td>
+      <td>minutes</td>
+    </tr>
+    <tr>
+      <td>Client clock skew</td>
+      <td>can be <em>negative</em> — events from the &ldquo;future&rdquo;</td>
+    </tr>
+    <tr>
+      <td>A consumer backlog after an outage</td>
+      <td>the length of the outage</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Aggregating by processing time is easy and wrong: a click that happened at 08:59 but arrived at 09:03 lands in the 09:03 bucket. The resulting series is not a record of when users clicked, it is a record of when the network delivered — and it changes if you replay the data, which breaks the auditability requirement immediately.</p>
+<figure class="diagram" aria-label="Event time vs processing time"><figcaption class="diagram__title">Event time vs processing time</figcaption>
+  <pre class="mermaid">flowchart LR
+    subgraph ET[&#34;Event time (when the user clicked)&#34;]
+        E1[&#34;08:58:12&#34;] 
+        E2[&#34;08:59:47&#34;]
+        E3[&#34;08:59:58&#34;]
+    end
+    subgraph PT[&#34;Processing time (when we saw it)&#34;]
+        P1[&#34;08:58:13 — normal&#34;]
+        P2[&#34;08:59:48 — normal&#34;]
+        P3[&#34;09:04:22 — device was offline&#34;]
+    end
+    E1 --&gt; P1
+    E2 --&gt; P2
+    E3 --&gt; P3
+    P3 -.-&gt;|&#34;belongs in the 08:59 window,&lt;br/&gt;which we already reported&#34;| LATE[&#34;Late event problem&#34;]</pre>
+</figure>
+<p><strong>So aggregation is by event time</strong>, which means a window cannot be closed when the clock says so — it must be closed when you believe no more events for it will arrive. That belief is a watermark.</p>
+<h3 id="watermarks">Watermarks<a class="heading-anchor" href="#watermarks" aria-label="Link to this section">#</a></h3>
+<p>A <strong>watermark</strong> is the processor&rsquo;s assertion: &ldquo;I do not expect any more events with an event time before T.&rdquo; It is derived from the data — typically the maximum event time seen so far, minus an allowed-lateness margin — and it advances as the stream progresses.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Watermark strategy</th>
+      <th>Behaviour</th>
+      <th>Trade-off</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Max event time seen − 0</td>
+      <td>Aggressive</td>
+      <td>Many late events; windows close too early</td>
+    </tr>
+    <tr>
+      <td>Max event time seen − 30 s</td>
+      <td>Practical default</td>
+      <td>30 s of added latency, most events included</td>
+    </tr>
+    <tr>
+      <td>Max event time seen − 1 h</td>
+      <td>Conservative</td>
+      <td>Hour-old freshness; almost nothing late</td>
+    </tr>
+    <tr>
+      <td>Percentile-based (99th percentile of observed lag)</td>
+      <td>Adaptive</td>
+      <td>Self-tuning, harder to reason about</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>A watermark is a <strong>heuristic, not a guarantee</strong>. Events arrive after it, and the design must say what happens to them.</p>
+<h3 id="late-data">Late data<a class="heading-anchor" href="#late-data" aria-label="Link to this section">#</a></h3>
+<p>Three policies, and a real system uses all three in different places:</p>
+<ol>
+<li><strong>Drop.</strong> Simple, and it loses revenue. Unacceptable for the billing path.</li>
+<li><strong>Allowed lateness with window updates.</strong> Keep the window state for a grace period (say 1 hour) after the watermark passes it, and emit an updated count when a late event arrives. The downstream store must handle a <em>correction</em>, which means the aggregate write must be an upsert of an absolute value, not an increment. Chosen for the dashboard path.</li>
+<li><strong>Side output to a late-data stream.</strong> Events arriving after the grace period go to a separate topic, processed by the batch recomputation path. Chosen for anything older than the grace period, so nothing is lost even when it is hours late.</li>
+</ol>
+<p>This is why the API exposes <code>final</code> and <code>watermark</code>: a window inside the grace period can still change, and saying so is more honest than silently restating numbers.</p>
+<h2 id="high-level-architecture">High-level architecture<a class="heading-anchor" href="#high-level-architecture" aria-label="Link to this section">#</a></h2>
+<p class="interactive-diagram">
+  <a class="button" href="/system-design/diagrams/ad-click-aggregation.html">Open the interactive diagram: Ad click aggregation architecture</a>
+  <span class="interactive-diagram__note">Standalone page with zoom, light/dark themes and SVG/PNG export, generated with Archify.</span>
+</p>
+
+<figure class="diagram" aria-label="Ad click aggregation architecture"><figcaption class="diagram__title">Ad click aggregation architecture</figcaption>
+  <pre class="mermaid">flowchart LR
+    C((Clients)) --&gt; CS[Click collector&lt;br/&gt;validate, enrich]
+    CS --&gt; K1[(Kafka: raw-clicks&lt;br/&gt;partitioned by ad id)]
+    K1 --&gt; DEDUP[Dedup stage&lt;br/&gt;event id, RocksDB state]
+    DEDUP --&gt; AGG[Aggregator&lt;br/&gt;event-time windows&lt;br/&gt;Flink]
+    AGG --&gt; K2[(Kafka: minute-aggregates)]
+    K2 --&gt; W[Writer]
+    W --&gt; OLAP[(OLAP store&lt;br/&gt;minute / hour / day rollups)]
+    OLAP --&gt; API[Query service]
+    API --&gt; D((Dashboards))
+    K1 --&gt; ARCH[Archiver]
+    ARCH --&gt; OS[(Object storage&lt;br/&gt;raw events, 30 d, partitioned by hour)]
+    OS --&gt; BATCH[Batch recompute&lt;br/&gt;Spark]
+    BATCH --&gt; OLAP
+    AGG -.-&gt;|&#34;late beyond grace&#34;| K3[(Kafka: late-clicks)]
+    K3 --&gt; BATCH
+    K1 --&gt; FRAUD[Fraud scoring]
+    FRAUD --&gt; OLAP</pre>
+</figure>
+<h2 id="component-responsibilities">Component responsibilities<a class="heading-anchor" href="#component-responsibilities" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Click collector</strong> — a thin, highly available HTTP service. Validates the request, assigns an <strong>event id</strong> if the client did not supply one, stamps a server receipt time, enriches with country from the IP and device from the user agent, and writes to Kafka. Deliberately does no aggregation: it must stay up and stay fast, because a click it fails to record is gone.</li>
+<li><strong>Kafka <code>raw-clicks</code></strong> — the durable buffer and the system of record for raw events. Partitioned by ad id so all events for one ad are processed by one task, which is what makes per-ad aggregation state local.</li>
+<li><strong>Dedup stage</strong> — drops repeated event ids within a bounded window, using local state.</li>
+<li><strong>Aggregator</strong> — event-time windowed counting with watermarks, allowed lateness and checkpointed state. The heart of the system.</li>
+<li><strong>Kafka <code>minute-aggregates</code></strong> — the aggregated output, which decouples computation from storage and allows the writer to fail and catch up without affecting the aggregator.</li>
+<li><strong>Writer</strong> — upserts aggregates into the OLAP store, idempotently.</li>
+<li><strong>OLAP store</strong> — columnar, partitioned by time, holding minute, hourly and daily rollups. Serves dashboard queries.</li>
+<li><strong>Archiver</strong> — writes raw events to object storage, partitioned by event-time hour, as the input to recomputation and the audit record.</li>
+<li><strong>Batch recompute</strong> — reprocesses a period from object storage, producing authoritative counts that overwrite the streaming output.</li>
+<li><strong>Fraud scoring</strong> — a parallel consumer flagging suspicious clicks, discussed below.</li>
+</ul>
+<h2 id="data-flow">Data flow<a class="heading-anchor" href="#data-flow" aria-label="Link to this section">#</a></h2>
+<p><strong>The happy path.</strong></p>
+<figure class="diagram" aria-label="One click, end to end"><figcaption class="diagram__title">One click, end to end</figcaption>
+  <pre class="mermaid">sequenceDiagram
+    participant U as User device
+    participant CC as Click collector
+    participant K as Kafka raw-clicks
+    participant DD as Dedup
+    participant AG as Aggregator
+    participant KA as Kafka aggregates
+    participant W as Writer
+    participant O as OLAP store
+    U-&gt;&gt;CC: click, eventId, eventTime
+    CC-&gt;&gt;CC: validate, enrich country/device
+    CC-&gt;&gt;K: produce, key = adId, acks=all
+    CC--&gt;&gt;U: 204 No Content
+    K-&gt;&gt;DD: consume
+    DD-&gt;&gt;DD: seen eventId? drop : record
+    DD-&gt;&gt;AG: forward
+    AG-&gt;&gt;AG: assign to event-time minute window
+    AG-&gt;&gt;AG: increment count in keyed state
+    Note over AG: watermark passes window end + grace
+    AG-&gt;&gt;KA: emit (minute, adId, dims, count, version)
+    KA-&gt;&gt;W: consume
+    W-&gt;&gt;O: upsert by (minute, adId, dims)
+    O-&gt;&gt;O: available to queries</pre>
+</figure>
+<p>The collector responds <code>204</code> before aggregation happens. It must: a click beacon cannot wait for a windowed aggregation, and the user has already navigated away. Durability at that point means the Kafka write was acknowledged by a quorum, which is the correct place to draw the line.</p>
+<p><strong>Recomputation.</strong> The batch job reads raw events for the target hours from object storage, performs the same aggregation logic with no watermark pressure (all the data is present, so windows are trivially complete), writes results with an incremented <code>version</code>, and the writer upserts them over the streaming values. Because the aggregate write is an upsert of an absolute count keyed by (minute, ad, dimensions), overwriting is safe and idempotent — this is the property that makes the whole recomputation story work, and it is why the aggregate must never be stored as a sequence of increments.</p>
+<h2 id="deep-dive-counting-each-click-exactly-once">Deep dive: counting each click exactly once<a class="heading-anchor" href="#deep-dive-counting-each-click-exactly-once" aria-label="Link to this section">#</a></h2>
+<p>Three independent sources of duplication, each needing its own defence. Conflating them is the usual mistake.</p>
+<p><strong>1. Client-side duplicates.</strong> A user double-clicks; a page&rsquo;s beacon fires twice; a mobile client retries after a timeout. Defence: the <strong>client generates an event id</strong> (a UUID) once per click action and reuses it across retries. Without a client-supplied id, a retry is indistinguishable from a genuine second click.</p>
+<p><strong>2. Producer-side duplicates.</strong> The collector&rsquo;s Kafka write times out and it retries, not knowing whether the first landed. Defence: the <strong>idempotent producer</strong> — a producer id plus per-partition sequence numbers, so the broker rejects the duplicate. See <a href="/system-design/case-studies/distributed-message-queue/">distributed message queue</a>.</p>
+<p><strong>3. Processing-side duplicates.</strong> The aggregator crashes after emitting an aggregate but before committing its input offsets, so on restart it reprocesses and emits again. Defence: <strong>checkpointed state plus transactional output</strong>, so the output write and the offset commit are atomic. The processor&rsquo;s windowed counts are part of a checkpoint; on recovery it restores state and offsets together, so nothing is counted twice.</p>
+<p>The dedup stage handles case 1, which the other two mechanisms cannot. Its state is a set of recently seen event ids, and the design question is how long to keep them:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Window</th>
+      <th>State size at 1 M/s</th>
+      <th>Catches</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>1 minute</td>
+      <td>60 M ids × 16 B = 1 GB</td>
+      <td>Immediate retries</td>
+    </tr>
+    <tr>
+      <td>1 hour</td>
+      <td>3.6 B ids × 16 B = 58 GB</td>
+      <td>Mobile buffering</td>
+    </tr>
+    <tr>
+      <td>24 hours</td>
+      <td>86 B ids = 1.4 TB</td>
+      <td>Almost everything</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>A 1-hour window at 58 GB across the partitioned state of a stream processor — spread over, say, 200 tasks, that is 290 MB each, held in an embedded key-value store on local disk with the keys in memory. Practical. A 24-hour window is not, with exact state.</p>
+<p>Two refinements:</p>
+<ul>
+<li><strong>A Bloom filter in front.</strong> Most events are not duplicates, so a Bloom filter sized for the window answers &ldquo;definitely not seen&rdquo; cheaply, and only possible-duplicates consult the exact state. The false-positive direction is the safe one here: a false positive triggers an exact check, not a wrong answer. See <a href="/system-design/building-blocks/probabilistic-data-structures/">probabilistic data structures</a>.</li>
+<li><strong>Partition by event id for dedup, by ad id for aggregation.</strong> Dedup needs all copies of one event id in one place; aggregation needs all events for one ad in one place. These are different keys, so the pipeline needs a repartition between the two stages. It costs a network shuffle and it is the correct structure — trying to do both with one partitioning silently fails to catch duplicates that land on different tasks.</li>
+</ul>
+<aside class="callout callout--warning" role="note">
+  <p class="callout__title"><span class="callout__label">Warning</span><span class="callout__heading">Exactly-once ends at the system boundary</span></p>
+  <div class="callout__body"><p>The pipeline&rsquo;s exactly-once guarantee covers the Kafka-to-Kafka and Kafka-to-checkpoint path. The write into the OLAP store is outside it, which is why that write must be an <strong>idempotent upsert of an absolute value</strong>. A design that writes <code>count = count + n</code> into the OLAP store has no exactly-once property at all, regardless of what the stream processor guarantees.</p></div>
+</aside><h2 id="deep-dive-the-top-n-query">Deep dive: the top-N query<a class="heading-anchor" href="#deep-dive-the-top-n-query" aria-label="Link to this section">#</a></h2>
+<p>&ldquo;Count clicks for ad X&rdquo; is a point lookup in a pre-aggregated table. &ldquo;Top 100 ads in the last 10 minutes&rdquo; is a different problem: it requires knowing about <em>all</em> ads, which cannot be pre-aggregated per ad and then sorted cheaply at query time if there are 10 million of them.</p>
+<p>Three approaches:</p>
+<p><strong>A. Aggregate then sort at query time.</strong> Read all (minute, ad) rows in the window and sort. For 10 minutes, that is up to 10 M ads × 10 minutes = 100 million rows. A columnar store can scan this in a second or two with good partitioning — and 1,000 queries a second cannot.</p>
+<p><strong>B. Maintain a top-N per window in the stream.</strong> The aggregator keeps a bounded heap per window across all ads. The difficulty is that top-N is not decomposable: a task holding a hash slice of ads knows its own local top-N, and the global top-N is <em>not</em> simply the union of local top-Ns — except that it is, if each task emits its local top-K for K comfortably larger than N. This works and is the standard construction: each of 200 tasks emits its local top-1,000, a final single-task stage merges 200,000 candidates and keeps the global top-100. Correct, because an ad in the global top-100 must be in its own task&rsquo;s top-1,000 unless one task holds more than 1,000 ads that each beat it — which is detectable and alertable.</p>
+<p><strong>C. Approximate with a sketch.</strong> A Count-Min Sketch or Space-Saving algorithm gives heavy hitters in fixed memory with bounded error. Excellent for a &ldquo;trending now&rdquo; view, and labelled as approximate. Not for billing.</p>
+<p>The design uses <strong>B for the dashboard&rsquo;s exact top-N over short windows</strong> and <strong>C for a real-time trending view</strong>, with the <code>exact</code> flag distinguishing them. Pre-computed top-N tables for common windows (last 10 minutes, last hour, today) are materialised, because the set of windows users actually ask for is small.</p>
+<h2 id="deep-dive-hot-shards">Deep dive: hot shards<a class="heading-anchor" href="#deep-dive-hot-shards" aria-label="Link to this section">#</a></h2>
+<p>Partitioning by ad id distributes load evenly only if clicks are evenly distributed across ads. They are not: a campaign for a major product launch can take a double-digit percentage of all clicks. One ad id means one partition, which means one aggregator task, which means that task receives perhaps 200,000 events a second while its peers receive 5,000.</p>
+<figure class="diagram" aria-label="Hot key: split, aggregate, combine"><figcaption class="diagram__title">Hot key: split, aggregate, combine</figcaption>
+  <pre class="mermaid">flowchart LR
+    IN[clicks for ad a-4192&lt;br/&gt;200k/s] --&gt; SP[&#34;key = adId + &#39;:&#39; + random(0..31)&#34;]
+    SP --&gt; T0[task: a-4192:0&lt;br/&gt;6.2k/s]
+    SP --&gt; T1[task: a-4192:1&lt;br/&gt;6.2k/s]
+    SP --&gt; TN[task: a-4192:31&lt;br/&gt;6.2k/s]
+    T0 --&gt; CB[Combine stage&lt;br/&gt;key = adId]
+    T1 --&gt; CB
+    TN --&gt; CB
+    CB --&gt; OUT[minute count for a-4192]</pre>
+</figure>
+<p>The fix is a <strong>two-stage aggregation with key salting</strong>: append a random suffix from a bounded range to the key for the first stage, so the hot ad&rsquo;s traffic spreads across 32 tasks, then sum the 32 partial counts in a second stage keyed by the ad id alone. Because count is associative and commutative, the two-stage sum is exactly equal to the single-stage one — no approximation.</p>
+<p>Two practical notes. The salt range should be <strong>applied only to detected hot keys</strong>, not to everything, because it multiplies the state and the shuffle for the 10 million ads that do not need it. And detection should be automatic: track per-key rates in the first stage and promote a key to salted treatment when it exceeds a threshold, since a launch does not announce itself in advance.</p>
+<h2 id="deep-dive-lambda-kappa-and-why-this-design-has-both-paths">Deep dive: lambda, kappa, and why this design has both paths<a class="heading-anchor" href="#deep-dive-lambda-kappa-and-why-this-design-has-both-paths" aria-label="Link to this section">#</a></h2>
+<p>The streaming path is fast and heuristic: watermarks are guesses, late events beyond the grace period are shed, and a bug in the aggregation logic silently produces wrong billed numbers.</p>
+<p>The batch path over archived raw events is slow and authoritative: all the data is present, so windows are complete by construction, and the logic can be fixed and rerun.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Architecture</th>
+      <th>Shape</th>
+      <th>Cost</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Lambda</strong></td>
+      <td>Separate streaming and batch implementations of the same logic, results merged</td>
+      <td>Two codebases computing the same thing, which drift. The classic criticism, and it is fair</td>
+    </tr>
+    <tr>
+      <td><strong>Kappa</strong></td>
+      <td>One streaming implementation; &ldquo;batch&rdquo; is just a replay of the log through the same code</td>
+      <td>One codebase. Requires the log to retain enough history, and a replay must be able to run far faster than real time</td>
+    </tr>
+    <tr>
+      <td><strong>This design</strong></td>
+      <td>Kappa-shaped with a batch <em>runner</em>: the same aggregation logic, executed either over the live stream or over archived events</td>
+      <td>One definition of the aggregation, two execution contexts</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The practical compromise matters more than the label. What must be true:</p>
+<ul>
+<li><strong>The aggregation logic exists once.</strong> Whether it runs over a Kafka source or an object-storage source is a deployment detail. Two implementations will disagree, and the disagreement will be discovered by an advertiser.</li>
+<li><strong>Raw events are archived by event-time hour</strong>, not by arrival time, so a recomputation of &ldquo;08:00–09:00&rdquo; reads exactly the right files.</li>
+<li><strong>Aggregates are versioned.</strong> A recomputation writes <code>version = n+1</code>; queries read the highest version. This makes recomputation non-destructive and makes &ldquo;why did this number change?&rdquo; answerable.</li>
+<li><strong>Replay must be fast.</strong> Reprocessing a day of 34.5 TB must take well under a day, or recomputation is not a usable tool. That is a capacity requirement on the batch cluster.</li>
+</ul>
+<h2 id="deep-dive-click-fraud">Deep dive: click fraud<a class="heading-anchor" href="#deep-dive-click-fraud" aria-label="Link to this section">#</a></h2>
+<p>Billing on clicks creates an incentive to generate fake ones. Fraud detection is not a footnote: the number this system reports is the number someone is charged, so the pipeline must be able to <em>un-count</em>.</p>
+<p>Signals, cheapest first:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Signal</th>
+      <th>Detects</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Clicks per IP per minute above a threshold</td>
+      <td>Crude bots</td>
+    </tr>
+    <tr>
+      <td>Clicks per user per ad per minute</td>
+      <td>Click farms, accidental repeat firing</td>
+    </tr>
+    <tr>
+      <td>Impossible timing: click before impression, or sub-100 ms dwell</td>
+      <td>Automated clickers</td>
+    </tr>
+    <tr>
+      <td>Data-centre IP ranges</td>
+      <td>Non-human traffic</td>
+    </tr>
+    <tr>
+      <td>User agent and device fingerprint anomalies</td>
+      <td>Spoofed clients</td>
+    </tr>
+    <tr>
+      <td>Click-through rate far above the campaign norm</td>
+      <td>Coordinated fraud</td>
+    </tr>
+    <tr>
+      <td>Conversion rate near zero despite high clicks</td>
+      <td>The strongest signal, and the slowest</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Architecturally, three decisions:</p>
+<ol>
+<li><strong>Score in a parallel consumer, not in the aggregation path.</strong> Fraud scoring is expensive and evolving; coupling it to the counting path means every model change risks the billing numbers and the freshness target.</li>
+<li><strong>Count everything, then subtract.</strong> Record every click, aggregate it, and maintain a parallel <code>invalid_clicks</code> aggregate. Advertisers are billed on valid clicks, dashboards can show both, and a later fraud ruling adjusts the invalid count without rewriting history. A design that drops suspicious clicks at ingest loses the evidence needed to defend or reverse the decision.</li>
+<li><strong>Rulings trigger recomputation.</strong> When a fraud investigation concludes that a range of traffic was invalid, it is an input to the batch recompute path with a stated reason — which is exactly what the <code>/admin/recompute</code> endpoint&rsquo;s <code>reason</code> field is for.</li>
+</ol>
+<h2 id="scaling">Scaling<a class="heading-anchor" href="#scaling" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Click collector</strong> — stateless, scaled on request rate. 1 M/s at 0.1 ms of CPU each is ~100 cores; at 60% utilisation across three zones, roughly 40 servers. Must absorb a 5× burst without shedding, so provision for the burst, not the average.</li>
+<li><strong>Kafka</strong> — partition <code>raw-clicks</code> by ad id with enough partitions for both throughput and consumer parallelism; at 400 MB/s and a target of ~20 MB/s per partition leader, that is <strong>at least 200 partitions</strong>, and 500 for headroom.</li>
+<li><strong>Dedup and aggregation tasks</strong> — scale with partition count. State is local and partitioned, so adding tasks requires redistributing state, which is why the processor&rsquo;s state backend and its rescaling behaviour matter operationally.</li>
+<li><strong>OLAP store</strong> — 1.44 billion aggregate rows a day, 1,000 queries a second. Partition by time, sort by ad id within partition, and keep the most-queried windows (today, yesterday, last 7 days) on fast storage. Rollups are what keep this affordable: minute data for 7 days, hourly for 90, daily for 2 years.</li>
+<li><strong>Pre-materialised top-N</strong> for the handful of windows dashboards actually request.</li>
+<li><strong>Burst absorption</strong> is Kafka&rsquo;s job. A 5× burst means the aggregator falls behind; the queue grows, the watermark lags, and freshness degrades from one minute to several. That is the correct degradation — the alternative is dropping clicks. Size retention so a multi-hour backlog is survivable.</li>
+</ul>
+<h2 id="failure-handling">Failure handling<a class="heading-anchor" href="#failure-handling" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Failure</th>
+      <th>Behaviour</th>
+      <th>Recovery</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Collector instance fails</td>
+      <td>Load balancer removes it; clients retry with the same event id</td>
+      <td>Dedup absorbs the retry</td>
+    </tr>
+    <tr>
+      <td>Kafka partition leader fails</td>
+      <td>Produce for that partition pauses seconds</td>
+      <td>New leader from the ISR; collector retries. <code>acks=all</code> means no acknowledged click is lost</td>
+    </tr>
+    <tr>
+      <td>Aggregator task fails</td>
+      <td>Its partitions stop; windows in flight are in the last checkpoint</td>
+      <td>Restart, restore state and offsets from the checkpoint, reprocess from there. Transactional output prevents double counting</td>
+    </tr>
+    <tr>
+      <td>Aggregator falls behind</td>
+      <td>Watermark lags; freshness degrades</td>
+      <td>Scale out, or accept slower dashboards. Clicks are buffered in Kafka, not lost</td>
+    </tr>
+    <tr>
+      <td>Writer fails</td>
+      <td>Aggregates accumulate in <code>minute-aggregates</code></td>
+      <td>Writer resumes from its offset; upserts are idempotent so replay is safe</td>
+    </tr>
+    <tr>
+      <td>OLAP store down</td>
+      <td>Dashboards fail; ingestion unaffected</td>
+      <td>The aggregate topic is the buffer. This split is why ingestion can be 99.99% while queries are 99.9%</td>
+    </tr>
+    <tr>
+      <td>Checkpoint storage unavailable</td>
+      <td>Processor cannot checkpoint, so it stalls rather than risk unrecoverable state</td>
+      <td>Restore checkpoint storage; the processor resumes</td>
+    </tr>
+    <tr>
+      <td>Bad deployment of aggregation logic</td>
+      <td>Wrong counts written for a period</td>
+      <td>Fix, then recompute that period from archived raw events at a new version. <strong>This is the scenario the batch path exists for</strong></td>
+    </tr>
+    <tr>
+      <td>Events with a future timestamp (client clock skew)</td>
+      <td>A single bad event can jump the watermark and prematurely close every open window</td>
+      <td><strong>Clamp event time</strong> at the collector: reject or correct timestamps beyond a small tolerance of the server&rsquo;s clock. This failure is subtle, destructive, and common</td>
+    </tr>
+    <tr>
+      <td>Late events beyond the grace period</td>
+      <td>Not in the streaming aggregate</td>
+      <td>Routed to a late-data topic and included by the batch recompute</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--warning" role="note">
+  <p class="callout__title"><span class="callout__label">Warning</span><span class="callout__heading">One event from the future can corrupt every open window</span></p>
+  <div class="callout__body"><p>Watermarks are usually derived from the maximum event time observed. A single client with a clock set a year ahead advances the watermark a year, closing and finalising every open window and causing every subsequent real event to be classified as late. Clamping event time at ingest is a two-line defence against a system-wide correctness failure.</p></div>
+</aside><h2 id="security">Security<a class="heading-anchor" href="#security" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Authenticate the click beacon&rsquo;s origin</strong> as far as is possible, and treat all client-supplied fields as hostile. Event time, event id and ad id all come from an untrusted device.</li>
+<li><strong>The IP address is personal data</strong> in most jurisdictions. Use it for geolocation and fraud scoring at ingest, then store a truncated or hashed form; do not carry the full address into the 30-day raw archive without a stated purpose and retention.</li>
+<li><strong>Rate-limit per IP and per account</strong> at the collector. This is both abuse protection and the first, crudest fraud signal.</li>
+<li><strong>Aggregates must not be re-identifiable.</strong> A count of 1 for a narrow dimension combination (country, device, minute, ad) identifies an individual. Apply a minimum-count threshold before exposing fine-grained dimension slices, or coarsen the dimensions.</li>
+<li><strong>Authorise queries per advertiser.</strong> An advertiser must see their own campaigns&rsquo; numbers and not a competitor&rsquo;s. This is an access-control boundary on every query path, including the top-N view, which is inherently cross-advertiser and must therefore be either aggregate-only or restricted.</li>
+<li><strong>Audit recomputations.</strong> Changing a billed number is a financial operation. Record who ran it, over what range, with what reason and what the before and after values were.</li>
+<li><strong>Protect the archive.</strong> 1 PB of raw click events is a detailed behavioural record. Encrypt at rest, restrict access, and enforce the 30-day deletion rather than letting it drift.</li>
+</ul>
+<h2 id="observability">Observability<a class="heading-anchor" href="#observability" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Ingest rate at the collector versus the produce rate to Kafka — a gap means clicks are being dropped at the edge.</li>
+<li><strong>Consumer lag</strong> on <code>raw-clicks</code>, in messages and in time, which is the direct measure of freshness.</li>
+<li><strong>Watermark lag</strong>: the gap between the current watermark and wall-clock time. The single best indicator of pipeline health.</li>
+<li>Late-event rate, split by inside-grace (which produces a correction) and beyond-grace (which goes to batch). A rising beyond-grace rate means the grace period is miscalibrated.</li>
+<li>Dedup hit rate. A step change means either a client bug or an attack.</li>
+<li>Checkpoint duration and size. Growing checkpoints mean growing state, which eventually means a processor that cannot recover in time.</li>
+<li>Per-task event rate, with a skew metric. This is how hot keys are detected before they cause lag.</li>
+<li>Aggregate write rate and upsert conflict rate in the OLAP store.</li>
+<li><strong>Streaming versus batch reconciliation</strong>: run the batch recompute over yesterday every day and compare against the streaming output. The difference should be small and explainable. This is the only real check that the pipeline is correct, and it should be a dashboard someone looks at.</li>
+</ul>
+<h2 id="bottlenecks">Bottlenecks<a class="heading-anchor" href="#bottlenecks" aria-label="Link to this section">#</a></h2>
+<p>The binding constraint is <strong>aggregator state size and checkpoint duration</strong>. State is the dedup set plus the open windows plus any per-key hot-key tracking, and it grows with cardinality and with the grace period. When checkpoints take longer than the checkpoint interval, the processor is permanently behind and recovery time becomes unbounded. The levers are shortening the dedup window, narrowing the grace period, using a Bloom filter to keep exact state smaller, and incremental checkpointing.</p>
+<p>The secondary bottleneck is the <strong>repartition shuffle</strong> between the dedup stage (keyed by event id) and the aggregation stage (keyed by ad id). At a million events a second, that is a full network shuffle of 400 MB/s, which is real but manageable — and it is the price of catching duplicates correctly.</p>
+<p>A third, often overlooked limit is the <strong>OLAP store&rsquo;s write path</strong> at 1 million aggregate upserts a minute during catch-up, which is far above the steady-state rate. Batch the writes by time window and let the writer control its own concurrency.</p>
+<h2 id="design-alternatives">Design alternatives<a class="heading-anchor" href="#design-alternatives" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Pure batch, hourly.</strong> Archive raw events, run an hourly Spark job, write aggregates. Dramatically simpler, no watermarks, no late data, no dedup state. Freshness is one to two hours. If the product can accept that, this is the right design and the streaming machinery is unjustified complexity. Worth proposing explicitly, because the freshness requirement is often an assumption.</li>
+<li><strong>Approximate everything.</strong> Count-Min Sketch for per-ad counts, HyperLogLog for unique users, Space-Saving for heavy hitters. Fixed memory, no state growth, no exactly-once concerns. Unacceptable for billing, excellent for a real-time operational view.</li>
+<li><strong>Database-side aggregation.</strong> Stream raw events into a store that aggregates on ingest — a time-series or columnar database with materialised views. Fewer moving parts; the aggregation logic becomes the database&rsquo;s, with less control over event-time semantics and late data, which is exactly where the hard problems are.</li>
+<li><strong>Per-ad counters in Redis.</strong> <code>INCR</code> per ad per minute. Extremely simple and fast, and it is a stream of increments with no exactly-once story, no event-time windowing, and no way to recompute. Fine for a non-billing dashboard.</li>
+<li><strong>Client-side aggregation.</strong> Devices batch and pre-aggregate before sending. Cuts ingest volume substantially, and it hands counting to an untrusted party — unusable where the count is billed.</li>
+</ul>
+<h2 id="trade-offs">Trade-offs<a class="heading-anchor" href="#trade-offs" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Pre-aggregation buys a 480× data reduction and a 50,000× cheaper query, and fixes the questions you can ask.</strong> A dimension not in the aggregate cannot be queried without recomputation, so the dimension set is a schema decision with real consequences.</li>
+<li><strong>Event-time windowing gives correct, reproducible numbers and costs watermark latency and late-data machinery.</strong> Processing-time windowing is far simpler and produces numbers that change on replay, which disqualifies it here.</li>
+<li><strong>A longer grace period includes more late events and delays finality.</strong> This is the central tuning knob, and it should be set from the measured distribution of event lag, not guessed.</li>
+<li><strong>Exact dedup over a one-hour window costs ~58 GB of state.</strong> A Bloom filter cuts it at the cost of an extra lookup for possible duplicates; a shorter window cuts it at the cost of missing duplicates from buffered mobile clients.</li>
+<li><strong>Keeping both a streaming and a batch path doubles the operational surface and is what makes the system correctable.</strong> The discipline that makes it affordable is one definition of the aggregation logic, run in two contexts.</li>
+<li><strong>Counting fraudulent clicks and subtracting them later</strong> preserves the evidence and means the headline number includes fraud until a ruling lands. Dropping them at ingest is cleaner and unauditable.</li>
+<li><strong>Partitioning by ad id makes per-ad aggregation local and creates hot shards.</strong> Two-stage aggregation with salted keys fixes it exactly, at the cost of a second shuffle for the keys that need it.</li>
+</ul>
+<h2 id="interview-follow-up-questions">Interview follow-up questions<a class="heading-anchor" href="#interview-follow-up-questions" aria-label="Link to this section">#</a></h2>
+<p><strong>&ldquo;Why not just put an index on <code>(ad_id, timestamp)</code> and count?&rdquo;</strong> Because maintaining that index at a million inserts a second is itself the bottleneck, a popular ad&rsquo;s hour contains millions of rows to count, and top-N cannot be answered by any index over 10 million ads. The same aggregation would also be recomputed identically thousands of times a second.</p>
+<p><strong>&ldquo;A click happens at 08:59 and arrives at 09:04. Which window does it count in?&rdquo;</strong> The 08:59 window, because aggregation is by event time. Whether it is <em>included</em> depends on the watermark and the grace period: inside the grace period it produces a corrected count for 08:59; beyond it, the event goes to a late-data topic and is included when that period is recomputed from the archive.</p>
+<p><strong>&ldquo;Your watermark jumps forward a year. What happened and what breaks?&rdquo;</strong> A client with a badly skewed clock sent an event dated a year ahead, and the watermark is derived from the maximum observed event time. Every open window closes and finalises, and every subsequent real event is classified as late. The defence is clamping event time at the collector to a tolerance around the server clock.</p>
+<p><strong>&ldquo;Where exactly can a click be double-counted, and what stops each case?&rdquo;</strong> Client retry — stopped by a client-generated event id and the dedup stage. Producer retry — stopped by the idempotent producer. Processor restart — stopped by checkpointed state with transactional output. And the OLAP write, which is outside the exactly-once boundary — stopped by making it an idempotent upsert of an absolute value rather than an increment.</p>
+<p><strong>&ldquo;One ad is 20% of all clicks. What happens and what do you do?&rdquo;</strong> Its partition&rsquo;s aggregator task receives 200,000 events a second while peers get 5,000, so that task lags and drags the watermark. Fix with two-stage aggregation: salt the key with a bounded random suffix for the first stage, then sum the partials keyed by ad id. Because summation is associative, the result is exact.</p>
+<p><strong>&ldquo;How do you compute an exact top-100 over 10 million ads without scanning everything?&rdquo;</strong> Each parallel task emits its local top-K for K well above N — say top-1,000 — and a final stage merges those candidates. An ad in the global top-100 must be in its own task&rsquo;s top-1,000 unless that task holds over 1,000 ads each beating it, which is detectable and should be alerted on.</p>
+<p><strong>&ldquo;An advertiser disputes yesterday&rsquo;s number. Walk me through what you do.&rdquo;</strong> Read the archived raw events for the disputed period from object storage, run the same aggregation logic in batch, and compare with the stored streaming result at its version. If they differ, write the batch result at a new version and show the advertiser both, with the reason. This requires that raw events are archived by event-time hour and aggregates are versioned — both design decisions made for this scenario.</p>
+<p><strong>&ldquo;Could you do this without stream processing at all?&rdquo;</strong> Yes: archive raw events and run an hourly batch job. You lose sub-minute freshness and gain an enormous amount of simplicity — no watermarks, no late-data policy, no dedup state, no checkpoint tuning. If a one-hour-stale dashboard is acceptable, that is the better design, and the freshness requirement should be challenged before the streaming version is built.</p>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>Why must aggregation be by event time rather than processing time?</strong> Because processing time records when the network delivered an event, not when the user clicked, and the result changes every time the data is replayed. Reproducibility is a hard requirement when the numbers are billed, and only event-time aggregation provides it.</p>
+<p><strong>What is a watermark, and what is it not?</strong> It is the processor&rsquo;s assertion that no further events are expected below a given event time, derived from observed event times minus a lateness margin. It is <strong>not</strong> a guarantee: events do arrive after it, which is why the design needs an allowed-lateness policy and a late-data side output.</p>
+<p><strong>Name the three sources of duplicate clicks and the defence against each.</strong> Client retries — a client-generated event id plus a dedup stage. Producer retries — the idempotent producer with sequence numbers. Processor restarts — checkpointed state with transactional output committing state and offsets together.</p>
+<p><strong>Why must the OLAP aggregate write be an upsert of an absolute value rather than an increment?</strong> Because it sits outside the stream processor&rsquo;s exactly-once boundary, and because late events and recomputation both need to <em>correct</em> a window. An increment cannot be replayed safely and cannot be corrected; an absolute upsert keyed by (minute, ad, dimensions) can be written any number of times with the same result.</p>
+<p><strong>One ad takes 20% of traffic. Why does partitioning by ad id fail, and what is the exact fix?</strong> All of that ad&rsquo;s events hash to one partition and therefore one task, which becomes 40× more loaded than its peers and drags the watermark. Salt the key with a bounded random suffix for a first aggregation stage, then sum the partial counts in a second stage keyed by the ad id — exact, because addition is associative and commutative.</p>
+<p><strong>Why keep a batch recomputation path if the streaming path is exactly-once?</strong> Because exactly-once is about not double-counting, not about being right. Watermarks shed genuinely late events, and a bug in the aggregation logic produces wrong numbers correctly. Recomputation from archived raw events, with versioned aggregates, is the only way to fix a billed number.</p>
+<h2 id="summary">Summary<a class="heading-anchor" href="#summary" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Raw events <strong>cannot</strong> answer the queries: 3.6 billion rows an hour, index maintenance at a million inserts a second, and top-N over 10 million ads. Counts must be computed as events arrive.</li>
+<li>Pre-aggregation gives a <strong>480× data reduction</strong> and turns a 3.5 GB scan into a 70 KB read.</li>
+<li>Aggregate by <strong>event time</strong>, with <strong>watermarks</strong> to decide when a window is complete, an <strong>allowed-lateness</strong> grace period producing corrections, and a <strong>late-data side output</strong> feeding batch recomputation.</li>
+<li>Counting once requires three separate defences: <strong>client event ids</strong> with a dedup stage, an <strong>idempotent producer</strong>, and <strong>checkpointed state with transactional output</strong> — plus an <strong>idempotent absolute upsert</strong> into the OLAP store, because that write is outside the guarantee.</li>
+<li><strong>Clamp client event time</strong> at ingest. One event from the future advances the watermark and finalises every open window.</li>
+<li>Handle <strong>hot ads</strong> with two-stage aggregation over salted keys — exact, because summation is associative.</li>
+<li>Exact <strong>top-N</strong> comes from per-task local top-K merged in a final stage; sketches serve a labelled &ldquo;trending&rdquo; view.</li>
+<li>Keep <strong>one aggregation definition executed in two contexts</strong>: streaming for freshness, batch over archived raw events for authority. Version the aggregates so recomputation is non-destructive and auditable.</li>
+<li><strong>Count fraudulent clicks and subtract them</strong>, so a ruling can be applied and defended rather than silently dropping the evidence.</li>
+</ul>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/system-design/case-studies/distributed-message-queue/">Designing a Distributed Message Queue</a> — the log this pipeline runs on</li>
+<li><a href="/system-design/case-studies/metrics-monitoring/">Designing a Metrics and Alerting System</a> — the same streaming shape with different accuracy requirements</li>
+<li><a href="/system-design/building-blocks/probabilistic-data-structures/">Probabilistic Data Structures</a> — Bloom filters, Count-Min Sketch, HyperLogLog</li>
+<li><a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Message Queues and Delivery Semantics</a></li>
+<li><a href="/system-design/building-blocks/back-of-the-envelope-estimation/">Back-of-the-Envelope Estimation</a></li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Alex Xu and Sahn Lam. <em>System Design Interview — An Insider&rsquo;s Guide, Volume 2</em>. Chapter on ad click event aggregation.</li>
+<li>Tyler Akidau et al. <em>The Dataflow Model: A Practical Approach to Balancing Correctness, Latency, and Cost in Massive-Scale, Unbounded, Out-of-Order Data Processing</em> (VLDB 2015) — the source of the event-time, watermark and triggering model used here.</li>
+<li>Tyler Akidau. <em>Streaming 101</em> and <em>Streaming 102</em> (O&rsquo;Reilly, 2015) — the clearest explanation of event time versus processing time.</li>
+<li>Jay Kreps. <em>Questioning the Lambda Architecture</em> (2014) — the argument for a single code path replayed over a log.</li>
+<li>Apache Flink documentation: event time, watermark strategies, allowed lateness, side outputs, and checkpointing with exactly-once sinks.</li>
+<li>Graham Cormode and S. Muthukrishnan. <em>An Improved Data Stream Summary: The Count-Min Sketch and its Applications</em> (2005).</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/distributed-message-queue/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Distributed message queue</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/metrics-monitoring/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Metrics and Alerting</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/probabilistic-data-structures/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Probabilistic data structures</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/collaborative-editing/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Collaborative Editing</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/file-storage-sync/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">File Storage and Sync</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/system-design/case-studies/distributed-message-queue/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Distributed message queue</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/system-design/case-studies/distributed-email/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Distributed email</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#functional-requirements">Functional requirements</a></li>
+    <li><a href="#nonfunctional-requirements">Nonfunctional requirements</a></li>
+    <li><a href="#traffic-and-capacity-estimates">Traffic and capacity estimates</a></li>
+    <li><a href="#api-design">API design</a></li>
+    <li><a href="#why-you-cannot-query-the-raw-events">Why you cannot query the raw events</a></li>
+    <li><a href="#event-time-versus-processing-time">Event time versus processing time</a>
+      <ul>
+        <li><a href="#watermarks">Watermarks</a></li>
+        <li><a href="#late-data">Late data</a></li>
+      </ul>
+    </li>
+    <li><a href="#high-level-architecture">High-level architecture</a></li>
+    <li><a href="#component-responsibilities">Component responsibilities</a></li>
+    <li><a href="#data-flow">Data flow</a></li>
+    <li><a href="#deep-dive-counting-each-click-exactly-once">Deep dive: counting each click exactly once</a></li>
+    <li><a href="#deep-dive-the-top-n-query">Deep dive: the top-N query</a></li>
+    <li><a href="#deep-dive-hot-shards">Deep dive: hot shards</a></li>
+    <li><a href="#deep-dive-lambda-kappa-and-why-this-design-has-both-paths">Deep dive: lambda, kappa, and why this design has both paths</a></li>
+    <li><a href="#deep-dive-click-fraud">Deep dive: click fraud</a></li>
+    <li><a href="#scaling">Scaling</a></li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#security">Security</a></li>
+    <li><a href="#observability">Observability</a></li>
+    <li><a href="#bottlenecks">Bottlenecks</a></li>
+    <li><a href="#design-alternatives">Design alternatives</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">System Design Interview Knowledge Hub</p>
+      <p>Frame the problem. Size it. Defend the design.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/system-design/about/">About &amp; conventions</a></li><li><a href="/system-design/tags/">All tags</a></li>
+      <li><a href="/system-design/index.xml">RSS feed</a></li>
+      <li><a href="/system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/system-design/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+<script src="/system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

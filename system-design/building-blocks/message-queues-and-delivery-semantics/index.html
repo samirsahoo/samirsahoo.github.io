@@ -1,0 +1,562 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Message Queues and Delivery Semantics · System Design Interview Knowledge Hub</title>
+<meta name="description" content="Why systems put queues between components, point-to-point queues versus publish-subscribe topics, message queues versus event streaming platforms, at-most-once, at-least-once and exactly-once delivery with idempotent consumers, ordering, dead-letter queues, back-pressure, and why Kafka is fast (sequential I/O and zero copy).">
+<link rel="canonical" href="https://samirsahoo.github.io/system-design/building-blocks/message-queues-and-delivery-semantics/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="System Design Interview Knowledge Hub">
+<meta property="og:title" content="Message Queues and Delivery Semantics">
+<meta property="og:description" content="Why systems put queues between components, point-to-point queues versus publish-subscribe topics, message queues versus event streaming platforms, at-most-once, at-least-once and exactly-once delivery with idempotent consumers, ordering, dead-letter queues, back-pressure, and why Kafka is fast (sequential I/O and zero copy).">
+<meta property="og:url" content="https://samirsahoo.github.io/system-design/building-blocks/message-queues-and-delivery-semantics/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Message Queues and Delivery Semantics">
+<meta name="twitter:description" content="Why systems put queues between components, point-to-point queues versus publish-subscribe topics, message queues versus event streaming platforms, at-most-once, at-least-once and exactly-once delivery with idempotent consumers, ordering, dead-letter queues, back-pressure, and why Kafka is fast (sequential I/O and zero copy).">
+<meta name="keywords" content="system-design, messaging, kafka, rabbitmq, asynchronous">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"Why systems put queues between components, point-to-point queues versus publish-subscribe topics, message queues versus event streaming platforms, at-most-once, at-least-once and exactly-once delivery with idempotent consumers, ordering, dead-letter queues, back-pressure, and why Kafka is fast (sequential I/O and zero copy).","headline":"Message Queues and Delivery Semantics","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, messaging, kafka, rabbitmq, asynchronous","proficiencyLevel":"Intermediate","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/building-blocks/message-queues-and-delivery-semantics/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/","name":"System Design Building Blocks","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/message-queues-and-delivery-semantics/","name":"Queues and delivery semantics","position":3}]}
+</script>
+
+<link rel="icon" href="/system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/system-design/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-building-blocks">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/system-design/" aria-label="System Design Interview Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/system-design/search/" method="get" data-index="/system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/system-design/learning-paths/">Learning paths</a>
+      <a href="/system-design/glossary/">Glossary</a>
+      <a href="/system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/learning-paths/">Learning Paths</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/learning-paths/system-design-interview/">System design interview</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/system-design/building-blocks/">System Design Building Blocks</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/back-of-the-envelope-estimation/">Back-of-the-envelope estimation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/scaling-from-zero-to-millions/">Scaling to millions of users</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/load-balancing/">Load balancing and proxies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/caching-strategies/">Caching strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/consistent-hashing/">Consistent hashing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/cap-theorem-and-pacelc/">CAP and PACELC</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/choosing-a-database/">Choosing a database</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/unique-id-generation/">Unique ID generation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/message-queues-and-delivery-semantics/" aria-current="page">Queues and delivery semantics</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/real-time-communication/">Real-time communication</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/deployment-strategies/">Deployment strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/security-fundamentals/">Security fundamentals</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/dns-and-web-request-lifecycle/">DNS and the request lifecycle</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/probabilistic-data-structures/">Probabilistic data structures</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/case-studies/">System Design Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/order-management-system/">Order Management System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/url-shortener/">URL Shortener</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/rate-limiter/">Rate Limiter</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/payment-system/">Payment System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/proximity-service/">Proximity Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/chat-system/">Chat System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/news-feed/">News Feed</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/notification-service/">Notification Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/video-streaming/">Video Streaming</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/web-crawler/">Web Crawler</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/search-autocomplete/">Search Autocomplete</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-key-value-store/">Distributed Key-Value Store</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/collaborative-editing/">Collaborative Editing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/stock-exchange/">Stock Exchange</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ride-sharing/">Ride Sharing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/metrics-monitoring/">Metrics and Alerting</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/flash-sale/">Flash Sale</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/file-storage-sync/">File Storage and Sync</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/gaming-leaderboard/">Gaming leaderboard</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/hotel-reservation/">Hotel reservation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/nearby-friends/">Nearby friends</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/maps-and-routing/">Maps and routing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-message-queue/">Distributed message queue</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ad-click-aggregation/">Ad click aggregation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-email/">Distributed email</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/object-storage/">Object storage</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/digital-wallet/">Digital wallet</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/system-design/">Home</a></li>
+    <li><a href="/system-design/building-blocks/">System Design Building Blocks</a></li>
+    <li><span aria-current="page">Queues and delivery semantics</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Message Queues and Delivery Semantics</h1><p class="article__lede" itemprop="description">Why systems put queues between components, point-to-point queues versus publish-subscribe topics, message queues versus event streaming platforms, at-most-once, at-least-once and exactly-once delivery with idempotent consumers, ordering, dead-letter queues, back-pressure, and why Kafka is fast (sequential I/O and zero copy).</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--intermediate">Intermediate</span></li>
+  <li>6 min read</li>
+  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/messaging/">#Messaging</a><a class="tag" href="/system-design/tags/kafka/">#Kafka</a><a class="tag" href="/system-design/tags/rabbitmq/">#Rabbitmq</a><a class="tag" href="/system-design/tags/asynchronous/">#Asynchronous</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/system-design/building-blocks/scaling-from-zero-to-millions/">Scaling to millions of users</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#why-use-a-queue">Why use a queue</a></li>
+    <li><a href="#queues-and-topics">Queues and topics</a></li>
+    <li><a href="#message-queues-versus-event-streaming-platforms">Message queues versus event streaming platforms</a></li>
+    <li><a href="#delivery-semantics">Delivery semantics</a>
+      <ul>
+        <li><a href="#exactly-once-is-at-least-once-plus-idempotence">Exactly-once is at-least-once plus idempotence</a></li>
+      </ul>
+    </li>
+    <li><a href="#ordering">Ordering</a></li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#push-versus-pull">Push versus pull</a></li>
+    <li><a href="#why-is-kafka-fast">Why is Kafka fast?</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="simple-definition">Simple definition<a class="heading-anchor" href="#simple-definition" aria-label="Link to this section">#</a></h2>
+<p>A <strong>message queue</strong> is a durable buffer between components: a <strong>producer</strong> puts a message on it and continues; a <strong>consumer</strong> takes it off and processes it later. The queue makes communication <strong>asynchronous</strong>.</p>
+<p>The handwritten notes summarise why this matters: in small systems writes are fast, but in large systems a request may take a long time, and with many clients the server cannot keep up. With a queue, the client gets an acknowledgement (a receipt) immediately, the task is processed when a worker is free, and the client can check the result later.</p>
+<h2 id="why-use-a-queue">Why use a queue<a class="heading-anchor" href="#why-use-a-queue" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Benefit</th>
+      <th>Example</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Decoupling</strong></td>
+      <td>The order service does not know which services react to an order</td>
+    </tr>
+    <tr>
+      <td><strong>Absorbing bursts</strong> (load levelling)</td>
+      <td>A flash sale&rsquo;s spike waits in the queue instead of overloading workers</td>
+    </tr>
+    <tr>
+      <td><strong>Independent scaling</strong></td>
+      <td>Add consumers when the queue grows</td>
+    </tr>
+    <tr>
+      <td><strong>Resilience</strong></td>
+      <td>If consumers are down, messages wait; producers keep working</td>
+    </tr>
+    <tr>
+      <td><strong>Asynchronous user experience</strong></td>
+      <td>Upload returns immediately; thumbnails are generated later</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The costs: eventual consistency, harder debugging and tracing, duplicate and out-of-order delivery to handle, and another critical component to operate.</p>
+<h2 id="queues-and-topics">Queues and topics<a class="heading-anchor" href="#queues-and-topics" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Model</th>
+      <th>Delivery</th>
+      <th>Use</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Point-to-point queue</strong></td>
+      <td>Each message to <strong>one</strong> of the competing consumers</td>
+      <td>Distributing work (jobs, tasks)</td>
+    </tr>
+    <tr>
+      <td><strong>Publish-subscribe topic</strong></td>
+      <td>Each message to <strong>every</strong> subscriber (group)</td>
+      <td>Broadcasting events to several services</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Kafka combines both: each <strong>consumer group</strong> receives every message (pub/sub), and within a group the partitions are shared among consumers (competing consumers).</p>
+<h2 id="message-queues-versus-event-streaming-platforms">Message queues versus event streaming platforms<a class="heading-anchor" href="#message-queues-versus-event-streaming-platforms" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      <th>Message queue (RabbitMQ, ActiveMQ, SQS)</th>
+      <th>Event streaming platform (Kafka, Pulsar, Kinesis)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>After consumption</td>
+      <td>Message deleted</td>
+      <td>Retained for a configured period</td>
+    </tr>
+    <tr>
+      <td>Replay</td>
+      <td>No</td>
+      <td>Yes, by resetting offsets</td>
+    </tr>
+    <tr>
+      <td>Routing</td>
+      <td>Rich (exchanges, routing keys, priorities, delays)</td>
+      <td>By topic and partition key</td>
+    </tr>
+    <tr>
+      <td>Ordering</td>
+      <td>Per queue, weakened by redelivery and competing consumers</td>
+      <td>Per partition</td>
+    </tr>
+    <tr>
+      <td>Throughput</td>
+      <td>High</td>
+      <td>Very high (millions/s)</td>
+    </tr>
+    <tr>
+      <td>Consumer model</td>
+      <td>Broker pushes, tracks acks per message</td>
+      <td>Consumers pull, track offsets</td>
+    </tr>
+    <tr>
+      <td>Best for</td>
+      <td>Task distribution, request buffering, complex routing</td>
+      <td>Event logs, stream processing, CDC, many independent consumers</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>See <a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/stream-processing/" rel="noopener">Stream Processing</a> for the log-based model in depth.</p>
+<h2 id="delivery-semantics">Delivery semantics<a class="heading-anchor" href="#delivery-semantics" aria-label="Link to this section">#</a></h2>
+<p>Networks and processes fail, so messages can be lost or delivered twice. Systems choose what they guarantee:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Semantic</th>
+      <th>Promise</th>
+      <th>How</th>
+      <th>Use cases</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>At-most-once</strong></td>
+      <td>Never redelivered; may be lost</td>
+      <td>Acknowledge (commit offset) <em>before</em> processing; no retries</td>
+      <td>Metrics, monitoring, logs where small loss is acceptable</td>
+    </tr>
+    <tr>
+      <td><strong>At-least-once</strong></td>
+      <td>Never lost; may be duplicated</td>
+      <td>Acknowledge <em>after</em> processing; retry on failure</td>
+      <td>Most business events, with idempotent consumers</td>
+    </tr>
+    <tr>
+      <td><strong>Exactly-once</strong></td>
+      <td>Effect happens once</td>
+      <td>At-least-once delivery + idempotency or atomic commit</td>
+      <td>Payments, trading, accounting</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<figure class="diagram" aria-label="At-least-once: a crash after processing causes a duplicate"><figcaption class="diagram__title">At-least-once: a crash after processing causes a duplicate</figcaption>
+  <pre class="mermaid">sequenceDiagram
+    participant B as Broker
+    participant C as Consumer
+    participant DB as Database
+    B-&gt;&gt;C: message 42
+    C-&gt;&gt;DB: apply effect
+    Note over C: crash before ack
+    B-&gt;&gt;C: message 42 (redelivered)
+    C-&gt;&gt;DB: apply effect again ✖ duplicate</pre>
+</figure>
+<h3 id="exactly-once-is-at-least-once-plus-idempotence">Exactly-once is at-least-once plus idempotence<a class="heading-anchor" href="#exactly-once-is-at-least-once-plus-idempotence" aria-label="Link to this section">#</a></h3>
+<p>The clearest way to state it: an operation is executed exactly once if it is executed <strong>at least once</strong> (retries guarantee that) and <strong>at most once</strong> at the same time (an <strong>idempotency check</strong> guarantees that). Neither half is sufficient alone, and together they are achievable.</p>
+<p>Ways to make consumers idempotent:</p>
+<ul>
+<li><strong>Deduplication table</strong> (inbox): store each processed message ID in the same transaction as the effect; skip IDs already seen.</li>
+<li><strong>Natural idempotence:</strong> &ldquo;set status to SHIPPED&rdquo; is idempotent; &ldquo;add 10 to balance&rdquo; is not — use upserts and absolute values.</li>
+<li><strong>Unique constraints:</strong> a unique index on <code>(order_id, event_type)</code> rejects the duplicate insert.</li>
+<li><strong>Version checks:</strong> apply an update only if the stored version is older.</li>
+</ul>
+<p>Kafka also offers <strong>idempotent producers</strong> (no duplicates from producer retries) and <strong>transactions</strong> (atomically write output messages and consumer offsets), which give exactly-once <em>within</em> Kafka. Effects outside Kafka still need idempotency.</p>
+<h2 id="ordering">Ordering<a class="heading-anchor" href="#ordering" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Ordering is guaranteed <strong>per partition or per queue</strong>, not globally. Choose the <strong>message key</strong> so that messages needing order (all events of one order) go to the same partition.</li>
+<li>Retries and parallel consumers can reorder messages; include a sequence number or version so consumers can detect and ignore stale events.</li>
+</ul>
+<h2 id="failure-handling">Failure handling<a class="heading-anchor" href="#failure-handling" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Retries with backoff</strong> for transient errors.</li>
+<li><strong>Dead-letter queue (DLQ):</strong> after <em>n</em> failures, move the message aside so it does not block the queue (the &ldquo;poison message&rdquo; problem); alert and inspect.</li>
+<li><strong>Visibility timeout / redelivery delay:</strong> a message taken but not acknowledged becomes visible again after a timeout.</li>
+<li><strong>Back-pressure:</strong> bounded queues, consumer lag monitoring, and producer throttling when consumers cannot keep up.</li>
+</ul>
+<h2 id="push-versus-pull">Push versus pull<a class="heading-anchor" href="#push-versus-pull" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      <th>Push (broker sends)</th>
+      <th>Pull (consumer fetches)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Latency</td>
+      <td>Low</td>
+      <td>Low with long polling</td>
+    </tr>
+    <tr>
+      <td>Flow control</td>
+      <td>Broker must avoid overwhelming consumers (prefetch limits)</td>
+      <td>Natural: consumers fetch at their own pace</td>
+    </tr>
+    <tr>
+      <td>Batching</td>
+      <td>Harder</td>
+      <td>Easy; consumers fetch many messages at once</td>
+    </tr>
+    <tr>
+      <td>Examples</td>
+      <td>RabbitMQ (with prefetch)</td>
+      <td>Kafka, SQS</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h2 id="why-is-kafka-fast">Why is Kafka fast?<a class="heading-anchor" href="#why-is-kafka-fast" aria-label="Link to this section">#</a></h2>
+<p>Two techniques:</p>
+<ol>
+<li><strong>Sequential I/O.</strong> Kafka appends to log files and reads them sequentially. Sequential disk access is fast (hundreds of MB/s on HDDs, much more on SSDs) and benefits from the OS page cache and read-ahead.</li>
+<li><strong>Zero copy.</strong> Without it, sending data to a consumer copies it disk → OS cache → application buffer → socket buffer → network card. With <code>sendfile()</code>, the OS copies directly from the page cache to the network card, skipping the application and halving the copies (around 65% less time in their example).</li>
+</ol>
+<p>Batching, compression of message batches, and partitioning across brokers add to the throughput.</p>
+<h2 id="common-mistakes">Common mistakes<a class="heading-anchor" href="#common-mistakes" aria-label="Link to this section">#</a></h2>
+<aside class="callout callout--mistake" role="note">
+  <p class="callout__title"><span class="callout__label">Common mistake</span><span class="callout__heading">Assuming exactly-once delivery from the broker</span></p>
+  <div class="callout__body"><p>Most brokers deliver at least once. If the consumer is not idempotent, retries, rebalances and redeliveries will eventually apply effects twice — double emails, double charges.</p></div>
+</aside><ul>
+<li><strong>Publishing to the broker and writing the database separately</strong> (dual write); use a transactional outbox.</li>
+<li><strong>No DLQ</strong>, so one bad message blocks a partition forever.</li>
+<li><strong>Global ordering assumptions</strong> across partitions.</li>
+<li><strong>Unbounded queues without lag alerts</strong>, hiding a failing consumer for hours.</li>
+</ul>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>What is the difference between at-most-once and at-least-once delivery?</strong>
+At-most-once acknowledges before processing and may lose messages; at-least-once acknowledges after processing and may deliver duplicates.</p>
+<p><strong>How do you achieve exactly-once processing?</strong>
+At-least-once delivery combined with idempotent consumers (deduplication by message ID, unique constraints, idempotent writes), or atomic commit of outputs and offsets within one system.</p>
+<p><strong>How does Kafka preserve order?</strong>
+Within a partition; messages with the same key go to the same partition.</p>
+<p><strong>What is a dead-letter queue?</strong>
+A queue for messages that repeatedly fail processing, so they do not block others and can be inspected.</p>
+<p><strong>Why is Kafka fast?</strong>
+Sequential disk I/O on append-only logs, zero-copy transfer from page cache to network, batching and compression.</p>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/stream-processing/" rel="noopener">Stream Processing</a></li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/microservices/communication/event-driven-spring-cloud-stream/" rel="noopener">Event-Driven Microservices with Spring Cloud Stream</a></li>
+<li><a href="/system-design/case-studies/payment-system/">Designing a Payment System</a></li>
+<li><a href="/system-design/diagram-patterns/#message-broker">Diagram Building Blocks: message broker</a></li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Alex Xu. <em>ByteByteGo System Design Handbook</em>: at-most once, at-least once, and exactly once; why is Kafka fast; avoid double charge; pull vs push models.</li>
+<li>System Design Notes (handwritten, LinkedIn): queues.</li>
+<li><a href="https://kafka.apache.org/documentation/#semantics" rel="noopener">Apache Kafka documentation: message delivery semantics</a>.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/payment-system/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Payment System</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/ad-click-aggregation/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Ad click aggregation</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/distributed-message-queue/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Distributed message queue</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/notification-service/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Notification Service</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/back-of-the-envelope-estimation/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Back-of-the-envelope estimation</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/system-design/building-blocks/unique-id-generation/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Unique ID generation</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/system-design/building-blocks/real-time-communication/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Real-time communication</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#why-use-a-queue">Why use a queue</a></li>
+    <li><a href="#queues-and-topics">Queues and topics</a></li>
+    <li><a href="#message-queues-versus-event-streaming-platforms">Message queues versus event streaming platforms</a></li>
+    <li><a href="#delivery-semantics">Delivery semantics</a>
+      <ul>
+        <li><a href="#exactly-once-is-at-least-once-plus-idempotence">Exactly-once is at-least-once plus idempotence</a></li>
+      </ul>
+    </li>
+    <li><a href="#ordering">Ordering</a></li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#push-versus-pull">Push versus pull</a></li>
+    <li><a href="#why-is-kafka-fast">Why is Kafka fast?</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">System Design Interview Knowledge Hub</p>
+      <p>Frame the problem. Size it. Defend the design.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/system-design/about/">About &amp; conventions</a></li><li><a href="/system-design/tags/">All tags</a></li>
+      <li><a href="/system-design/index.xml">RSS feed</a></li>
+      <li><a href="/system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/system-design/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+<script src="/system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

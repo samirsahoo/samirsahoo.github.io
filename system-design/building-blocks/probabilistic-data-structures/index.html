@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Probabilistic Data Structures: Bloom Filters, HyperLogLog and Count-Min Sketch · System Design Interview Knowledge Hub</title>
+<meta name="description" content="Answering membership, counting and frequency questions over huge data sets in tiny, fixed memory by accepting small, bounded errors: Bloom filters (and counting and cuckoo filters), HyperLogLog for distinct counts, Count-Min Sketch for heavy hitters, and where each appears in system design — with formulas and Java code.">
+<link rel="canonical" href="https://samirsahoo.github.io/system-design/building-blocks/probabilistic-data-structures/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="System Design Interview Knowledge Hub">
+<meta property="og:title" content="Probabilistic Data Structures: Bloom Filters, HyperLogLog and Count-Min Sketch">
+<meta property="og:description" content="Answering membership, counting and frequency questions over huge data sets in tiny, fixed memory by accepting small, bounded errors: Bloom filters (and counting and cuckoo filters), HyperLogLog for distinct counts, Count-Min Sketch for heavy hitters, and where each appears in system design — with formulas and Java code.">
+<meta property="og:url" content="https://samirsahoo.github.io/system-design/building-blocks/probabilistic-data-structures/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Probabilistic Data Structures: Bloom Filters, HyperLogLog and Count-Min Sketch">
+<meta name="twitter:description" content="Answering membership, counting and frequency questions over huge data sets in tiny, fixed memory by accepting small, bounded errors: Bloom filters (and counting and cuckoo filters), HyperLogLog for distinct counts, Count-Min Sketch for heavy hitters, and where each appears in system design — with formulas and Java code.">
+<meta name="keywords" content="system-design, data-structures, bloom-filter, hyperloglog, algorithms">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"Answering membership, counting and frequency questions over huge data sets in tiny, fixed memory by accepting small, bounded errors: Bloom filters (and counting and cuckoo filters), HyperLogLog for distinct counts, Count-Min Sketch for heavy hitters, and where each appears in system design — with formulas and Java code.","headline":"Probabilistic Data Structures: Bloom Filters, HyperLogLog and Count-Min Sketch","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, data-structures, bloom-filter, hyperloglog, algorithms","proficiencyLevel":"Intermediate","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/building-blocks/probabilistic-data-structures/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/","name":"System Design Building Blocks","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/probabilistic-data-structures/","name":"Probabilistic data structures","position":3}]}
+</script>
+
+<link rel="icon" href="/system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/system-design/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-building-blocks">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/system-design/" aria-label="System Design Interview Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/system-design/search/" method="get" data-index="/system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/system-design/learning-paths/">Learning paths</a>
+      <a href="/system-design/glossary/">Glossary</a>
+      <a href="/system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/learning-paths/">Learning Paths</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/learning-paths/system-design-interview/">System design interview</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/system-design/building-blocks/">System Design Building Blocks</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/back-of-the-envelope-estimation/">Back-of-the-envelope estimation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/scaling-from-zero-to-millions/">Scaling to millions of users</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/load-balancing/">Load balancing and proxies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/caching-strategies/">Caching strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/consistent-hashing/">Consistent hashing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/cap-theorem-and-pacelc/">CAP and PACELC</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/choosing-a-database/">Choosing a database</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/unique-id-generation/">Unique ID generation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Queues and delivery semantics</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/real-time-communication/">Real-time communication</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/deployment-strategies/">Deployment strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/security-fundamentals/">Security fundamentals</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/dns-and-web-request-lifecycle/">DNS and the request lifecycle</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/probabilistic-data-structures/" aria-current="page">Probabilistic data structures</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/case-studies/">System Design Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/order-management-system/">Order Management System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/url-shortener/">URL Shortener</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/rate-limiter/">Rate Limiter</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/payment-system/">Payment System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/proximity-service/">Proximity Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/chat-system/">Chat System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/news-feed/">News Feed</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/notification-service/">Notification Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/video-streaming/">Video Streaming</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/web-crawler/">Web Crawler</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/search-autocomplete/">Search Autocomplete</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-key-value-store/">Distributed Key-Value Store</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/collaborative-editing/">Collaborative Editing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/stock-exchange/">Stock Exchange</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ride-sharing/">Ride Sharing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/metrics-monitoring/">Metrics and Alerting</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/flash-sale/">Flash Sale</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/file-storage-sync/">File Storage and Sync</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/gaming-leaderboard/">Gaming leaderboard</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/hotel-reservation/">Hotel reservation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/nearby-friends/">Nearby friends</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/maps-and-routing/">Maps and routing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-message-queue/">Distributed message queue</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ad-click-aggregation/">Ad click aggregation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-email/">Distributed email</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/object-storage/">Object storage</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/digital-wallet/">Digital wallet</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/system-design/">Home</a></li>
+    <li><a href="/system-design/building-blocks/">System Design Building Blocks</a></li>
+    <li><span aria-current="page">Probabilistic data structures</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Probabilistic Data Structures: Bloom Filters, HyperLogLog and Count-Min Sketch</h1><p class="article__lede" itemprop="description">Answering membership, counting and frequency questions over huge data sets in tiny, fixed memory by accepting small, bounded errors: Bloom filters (and counting and cuckoo filters), HyperLogLog for distinct counts, Count-Min Sketch for heavy hitters, and where each appears in system design — with formulas and Java code.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--intermediate">Intermediate</span></li>
+  <li>6 min read</li>
+  <li>Java 21</li>
+  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/data-structures/">#Data-Structures</a><a class="tag" href="/system-design/tags/bloom-filter/">#Bloom-Filter</a><a class="tag" href="/system-design/tags/hyperloglog/">#Hyperloglog</a><a class="tag" href="/system-design/tags/algorithms/">#Algorithms</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/system-design/building-blocks/caching-strategies/">Caching strategies</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#bloom-filter">Bloom filter</a></li>
+    <li><a href="#hyperloglog">HyperLogLog</a></li>
+    <li><a href="#count-min-sketch">Count-Min Sketch</a></li>
+    <li><a href="#other-members-of-the-family">Other members of the family</a></li>
+    <li><a href="#choosing">Choosing</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="simple-definition">Simple definition<a class="heading-anchor" href="#simple-definition" aria-label="Link to this section">#</a></h2>
+<p><strong>Probabilistic data structures</strong> answer questions about very large data sets using a small, fixed amount of memory, in exchange for a small, <strong>quantifiable error</strong>. Exact answers would need memory proportional to the data; these need kilobytes or megabytes regardless of size.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Question</th>
+      <th>Exact approach</th>
+      <th>Probabilistic structure</th>
+      <th>Error type</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>&ldquo;Have I seen this item?&rdquo;</td>
+      <td>Hash set of all items</td>
+      <td><strong>Bloom filter</strong></td>
+      <td>False positives (never false negatives)</td>
+    </tr>
+    <tr>
+      <td>&ldquo;How many distinct items?&rdquo;</td>
+      <td>Hash set, count it</td>
+      <td><strong>HyperLogLog</strong></td>
+      <td>± ~1% relative error</td>
+    </tr>
+    <tr>
+      <td>&ldquo;How often did this item occur?&rdquo;</td>
+      <td>Hash map of counts</td>
+      <td><strong>Count-Min Sketch</strong></td>
+      <td>Overestimates only</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h2 id="bloom-filter">Bloom filter<a class="heading-anchor" href="#bloom-filter" aria-label="Link to this section">#</a></h2>
+<p>A bit array of <em>m</em> bits, all zero, and <em>k</em> independent hash functions.</p>
+<ul>
+<li><strong>Add(x):</strong> set the bits at positions <code>h1(x) … hk(x)</code> to 1.</li>
+<li><strong>MightContain(x):</strong> if any of those <em>k</em> bits is 0, x is <strong>definitely not</strong> in the set; if all are 1, x is <strong>probably</strong> in the set.</li>
+</ul>
+<p>False positives happen when other items happened to set all of x&rsquo;s bits. With <em>n</em> items, the false-positive rate is approximately:</p>
+<blockquote><p>p ≈ (1 − e^(−kn/m))^k, minimised with k = (m/n) · ln 2</p>
+</blockquote><p>Rule of thumb: <strong>~9.6 bits per item for 1% false positives</strong>, ~14.4 bits for 0.1%. One billion URLs at 1% ≈ 1.2 GB, versus tens of GB for a set of hashes.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="kd">final</span><span class="w"> </span><span class="kd">class</span> <span class="nc">BloomFilter</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kd">private</span><span class="w"> </span><span class="kd">final</span><span class="w"> </span><span class="n">BitSet</span><span class="w"> </span><span class="n">bits</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kd">private</span><span class="w"> </span><span class="kd">final</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">m</span><span class="p">,</span><span class="w"> </span><span class="n">k</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="n">BloomFilter</span><span class="p">(</span><span class="kt">long</span><span class="w"> </span><span class="n">expectedItems</span><span class="p">,</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">falsePositiveRate</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">this</span><span class="p">.</span><span class="na">m</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="p">)</span><span class="w"> </span><span class="n">Math</span><span class="p">.</span><span class="na">ceil</span><span class="p">(</span><span class="o">-</span><span class="n">expectedItems</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">Math</span><span class="p">.</span><span class="na">log</span><span class="p">(</span><span class="n">falsePositiveRate</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="p">(</span><span class="n">Math</span><span class="p">.</span><span class="na">log</span><span class="p">(</span><span class="n">2</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">Math</span><span class="p">.</span><span class="na">log</span><span class="p">(</span><span class="n">2</span><span class="p">)));</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">this</span><span class="p">.</span><span class="na">k</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Math</span><span class="p">.</span><span class="na">max</span><span class="p">(</span><span class="n">1</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="p">)</span><span class="w"> </span><span class="n">Math</span><span class="p">.</span><span class="na">round</span><span class="p">((</span><span class="kt">double</span><span class="p">)</span><span class="w"> </span><span class="n">m</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">expectedItems</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">Math</span><span class="p">.</span><span class="na">log</span><span class="p">(</span><span class="n">2</span><span class="p">)));</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">this</span><span class="p">.</span><span class="na">bits</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">BitSet</span><span class="p">(</span><span class="n">m</span><span class="p">);</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kt">void</span><span class="w"> </span><span class="nf">add</span><span class="p">(</span><span class="n">String</span><span class="w"> </span><span class="n">item</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">k</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="n">bits</span><span class="p">.</span><span class="na">set</span><span class="p">(</span><span class="n">index</span><span class="p">(</span><span class="n">item</span><span class="p">,</span><span class="w"> </span><span class="n">i</span><span class="p">));</span><span class="w"> </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kt">boolean</span><span class="w"> </span><span class="nf">mightContain</span><span class="p">(</span><span class="n">String</span><span class="w"> </span><span class="n">item</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">k</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">bits</span><span class="p">.</span><span class="na">get</span><span class="p">(</span><span class="n">index</span><span class="p">(</span><span class="n">item</span><span class="p">,</span><span class="w"> </span><span class="n">i</span><span class="p">)))</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="kc">false</span><span class="p">;</span><span class="w">   </span><span class="c1">// definitely absent</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span><span class="w">                                                               </span><span class="c1">// probably present</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kd">private</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">index</span><span class="p">(</span><span class="n">String</span><span class="w"> </span><span class="n">item</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">              </span><span class="c1">// double hashing: h1 + i * h2</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="kt">int</span><span class="w"> </span><span class="n">h1</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">item</span><span class="p">.</span><span class="na">hashCode</span><span class="p">(),</span><span class="w"> </span><span class="n">h2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Integer</span><span class="p">.</span><span class="na">reverse</span><span class="p">(</span><span class="n">h1</span><span class="p">)</span><span class="w"> </span><span class="o">^</span><span class="w"> </span><span class="n">0x5bd1e995</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">Math</span><span class="p">.</span><span class="na">floorMod</span><span class="p">(</span><span class="n">h1</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">h2</span><span class="p">,</span><span class="w"> </span><span class="n">m</span><span class="p">);</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="p">}</span><span class="w">
+</span></span></span></code></pre></div><p>Production code should use strong hash functions (Murmur3), as Guava&rsquo;s <code>BloomFilter</code> and Redis&rsquo; <code>BF.*</code> commands (RedisBloom) do.</p>
+<p><strong>Limitations and variants:</strong> a standard Bloom filter cannot <strong>delete</strong> items (clearing a bit may remove others). <strong>Counting Bloom filters</strong> use small counters instead of bits; <strong>cuckoo filters</strong> support deletion with similar space and often better lookup speed. Filters cannot be resized; rebuild or chain a new filter when full.</p>
+<p><strong>Where they appear:</strong></p>
+<ul>
+<li>LSM-tree storage engines: skip SSTables that cannot contain a key (<a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/storage-engines/" rel="noopener">Storage Engines</a>).</li>
+<li>Cache penetration defence: reject requests for keys that do not exist (<a href="/system-design/building-blocks/caching-strategies/#failure-modes-and-their-fixes">Caching Strategies</a>).</li>
+<li>Web crawlers: &ldquo;have we seen this URL?&rdquo; (<a href="/system-design/case-studies/web-crawler/">Web Crawler</a>).</li>
+<li>Recommendation systems: do not show already-seen items; browsers&rsquo; malicious-URL checks; distributed joins.</li>
+</ul>
+<h2 id="hyperloglog">HyperLogLog<a class="heading-anchor" href="#hyperloglog" aria-label="Link to this section">#</a></h2>
+<p>Counting distinct users per day exactly needs a set of all user IDs. <strong>HyperLogLog (HLL)</strong> estimates the cardinality with about <strong>1.6% error using 1.5 KB</strong> — or 0.81% with 12 KB (Redis&rsquo; default) — for counts in the billions.</p>
+<p>Intuition: hash each item to uniform random bits. In a random bit string, a run of <em>r</em> leading zeros has probability 2^(−r); seeing a maximum run of 20 leading zeros suggests roughly 2^20 distinct items. One estimate is noisy, so HLL splits hashes into <em>m</em> buckets (by the first bits), tracks the maximum run per bucket, and combines them with a harmonic mean plus corrections.</p>
+<p>HLLs <strong>merge</strong> by taking the per-bucket maximum, so you can count distinct users per hour and union them for the day or across servers without double counting.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">PFADD visitors:2026-11-01 user:42 user:7 user:42
+</span></span><span class="line"><span class="cl">PFCOUNT visitors:2026-11-01            → 2
+</span></span><span class="line"><span class="cl">PFMERGE visitors:week visitors:2026-11-01 visitors:2026-11-02 ...
+</span></span></code></pre></div><p>Used for unique visitors, distinct search queries, cardinality estimates in query planners (and in BigQuery&rsquo;s <code>APPROX_COUNT_DISTINCT</code>), and counting unique viewers in streaming analytics.</p>
+<h2 id="count-min-sketch">Count-Min Sketch<a class="heading-anchor" href="#count-min-sketch" aria-label="Link to this section">#</a></h2>
+<p>A <strong>Count-Min Sketch</strong> estimates how often each item occurs in a stream. It is a 2D array of <em>d</em> rows × <em>w</em> counters with one hash function per row.</p>
+<ul>
+<li><strong>Add(x):</strong> for each row <em>i</em>, increment <code>counter[i][hi(x)]</code>.</li>
+<li><strong>Estimate(x):</strong> the <strong>minimum</strong> of <code>counter[i][hi(x)]</code> across rows.</li>
+</ul>
+<p>Collisions only add, so estimates are never too low; taking the minimum limits overestimation. With width <em>w = e/ε</em> and depth <em>d = ln(1/δ)</em>, the error is at most ε × (total count) with probability 1 − δ.</p>
+<p>Combined with a small heap, it finds <strong>heavy hitters</strong> (top-k): most-searched queries, most-requested URLs, noisy API keys for <a href="/system-design/case-studies/rate-limiter/">rate limiting</a>, hot keys in caches, and trending topics.</p>
+<h2 id="other-members-of-the-family">Other members of the family<a class="heading-anchor" href="#other-members-of-the-family" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>MinHash</strong> — estimates Jaccard similarity between sets (near-duplicate documents).</li>
+<li><strong>SimHash</strong> — fingerprints whose Hamming distance reflects similarity (<a href="/system-design/case-studies/web-crawler/">Web Crawler</a>).</li>
+<li><strong>t-digest / DDSketch</strong> — approximate percentiles over streams (latency p99) with mergeable summaries.</li>
+<li><strong>Reservoir sampling</strong> — a uniform random sample of fixed size from a stream of unknown length.</li>
+</ul>
+<h2 id="choosing">Choosing<a class="heading-anchor" href="#choosing" aria-label="Link to this section">#</a></h2>
+<figure class="diagram" aria-label="Which structure answers your question?"><figcaption class="diagram__title">Which structure answers your question?</figcaption>
+  <pre class="mermaid">flowchart TD
+    Q[Question about a huge data set] --&gt; M{Membership?}
+    M -- yes --&gt; D{Need deletes?}
+    D -- no --&gt; BF[Bloom filter]
+    D -- yes --&gt; CF[Cuckoo / counting filter]
+    M -- no --&gt; C{Count distinct?}
+    C -- yes --&gt; HLL[HyperLogLog]
+    C -- no --&gt; F{Frequency / top-k?}
+    F -- yes --&gt; CMS[Count-Min Sketch + heap]
+    F -- no --&gt; P{Percentiles?}
+    P -- yes --&gt; TD[t-digest / DDSketch]</pre>
+</figure>
+<h2 id="common-mistakes">Common mistakes<a class="heading-anchor" href="#common-mistakes" aria-label="Link to this section">#</a></h2>
+<aside class="callout callout--mistake" role="note">
+  <p class="callout__title"><span class="callout__label">Common mistake</span><span class="callout__heading">Using a Bloom filter where false positives are unacceptable</span></p>
+  <div class="callout__body"><p>A Bloom filter can say &ldquo;probably present&rdquo; for an item never added. Use it to skip work cheaply, and confirm positives against an exact store when correctness matters.</p></div>
+</aside><ul>
+<li><strong>Sizing for the wrong n</strong>: an overfull Bloom filter&rsquo;s false-positive rate climbs quickly.</li>
+<li><strong>Weak hash functions</strong> that correlate, raising error rates.</li>
+<li><strong>Treating HLL counts as exact</strong> in billing or quotas.</li>
+</ul>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>What errors can a Bloom filter make?</strong>
+False positives only: it may say an item is present when it is not, but never the reverse.</p>
+<p><strong>About how many bits per item does a 1% Bloom filter need?</strong>
+About 9.6 bits.</p>
+<p><strong>Why are HyperLogLogs useful in distributed systems?</strong>
+They are tiny and mergeable: per-server or per-hour sketches combine into an exact-as-possible union without double counting.</p>
+<p><strong>Does Count-Min Sketch overestimate or underestimate?</strong>
+It only overestimates, because hash collisions add to counters.</p>
+<p><strong>Which structure would you use to find the top 100 search queries in a stream?</strong>
+A Count-Min Sketch with a min-heap of the current top candidates.</p>
+<h2 id="summary">Summary<a class="heading-anchor" href="#summary" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Trade a small, bounded error for huge memory savings.</li>
+<li>Bloom filter: membership with false positives; HyperLogLog: distinct counts; Count-Min Sketch: frequencies and heavy hitters.</li>
+<li>They power storage engines, caches, crawlers, analytics and rate limiting.</li>
+</ul>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/system-design/case-studies/web-crawler/">Designing a Web Crawler</a></li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/storage-engines/" rel="noopener">Storage Engines</a></li>
+<li><a href="/system-design/building-blocks/caching-strategies/">Caching Strategies</a></li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/stream-processing/" rel="noopener">Stream Processing</a></li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Burton H. Bloom. &ldquo;Space/Time Trade-offs in Hash Coding with Allowable Errors.&rdquo; <em>CACM</em> 13(7), 1970.</li>
+<li>Philippe Flajolet et al. &ldquo;HyperLogLog: the analysis of a near-optimal cardinality estimation algorithm.&rdquo; 2007.</li>
+<li>Graham Cormode, S. Muthukrishnan. &ldquo;An Improved Data Stream Summary: The Count-Min Sketch and its Applications.&rdquo; 2005.</li>
+<li>Alex Xu. <em>ByteByteGo System Design Handbook</em>: cache miss attack (Bloom filters); how to avoid crawling duplicate URLs at Google scale.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/web-crawler/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Web Crawler</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/back-of-the-envelope-estimation/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Back-of-the-envelope estimation</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/cap-theorem-and-pacelc/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">CAP and PACELC</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/caching-strategies/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Caching strategies</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/choosing-a-database/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Choosing a database</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/system-design/building-blocks/dns-and-web-request-lifecycle/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">DNS and the request lifecycle</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#bloom-filter">Bloom filter</a></li>
+    <li><a href="#hyperloglog">HyperLogLog</a></li>
+    <li><a href="#count-min-sketch">Count-Min Sketch</a></li>
+    <li><a href="#other-members-of-the-family">Other members of the family</a></li>
+    <li><a href="#choosing">Choosing</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">System Design Interview Knowledge Hub</p>
+      <p>Frame the problem. Size it. Defend the design.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/system-design/about/">About &amp; conventions</a></li><li><a href="/system-design/tags/">All tags</a></li>
+      <li><a href="/system-design/index.xml">RSS feed</a></li>
+      <li><a href="/system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/system-design/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+<script src="/system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

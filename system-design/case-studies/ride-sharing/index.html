@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Designing a Ride-Sharing Service (Uber, Lyft) · System Design Interview Knowledge Hub</title>
+<meta name="description" content="A ride-hailing platform designed with the 18-step framework: ingesting millions of driver location updates, an in-memory geospatial index with H3 hexagonal cells, the dispatch flow from request to offer and acceptance, the trip state machine, ETA and surge pricing, consistency for driver assignment, and regional sharding.">
+<link rel="canonical" href="https://samirsahoo.github.io/system-design/case-studies/ride-sharing/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="System Design Interview Knowledge Hub">
+<meta property="og:title" content="Designing a Ride-Sharing Service (Uber, Lyft)">
+<meta property="og:description" content="A ride-hailing platform designed with the 18-step framework: ingesting millions of driver location updates, an in-memory geospatial index with H3 hexagonal cells, the dispatch flow from request to offer and acceptance, the trip state machine, ETA and surge pricing, consistency for driver assignment, and regional sharding.">
+<meta property="og:url" content="https://samirsahoo.github.io/system-design/case-studies/ride-sharing/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Designing a Ride-Sharing Service (Uber, Lyft)">
+<meta name="twitter:description" content="A ride-hailing platform designed with the 18-step framework: ingesting millions of driver location updates, an in-memory geospatial index with H3 hexagonal cells, the dispatch flow from request to offer and acceptance, the trip state machine, ETA and surge pricing, consistency for driver assignment, and regional sharding.">
+<meta name="keywords" content="system-design, case-study, geospatial, real-time, dispatch">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"A ride-hailing platform designed with the 18-step framework: ingesting millions of driver location updates, an in-memory geospatial index with H3 hexagonal cells, the dispatch flow from request to offer and acceptance, the trip state machine, ETA and surge pricing, consistency for driver assignment, and regional sharding.","headline":"Designing a Ride-Sharing Service (Uber, Lyft)","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, case-study, geospatial, real-time, dispatch","proficiencyLevel":"Advanced","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/case-studies/ride-sharing/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/","name":"System Design Case Studies","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/ride-sharing/","name":"Ride Sharing","position":3}]}
+</script>
+
+<link rel="icon" href="/system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/system-design/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-case-studies">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/system-design/" aria-label="System Design Interview Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/system-design/search/" method="get" data-index="/system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/system-design/learning-paths/">Learning paths</a>
+      <a href="/system-design/glossary/">Glossary</a>
+      <a href="/system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/learning-paths/">Learning Paths</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/learning-paths/system-design-interview/">System design interview</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/building-blocks/">System Design Building Blocks</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/back-of-the-envelope-estimation/">Back-of-the-envelope estimation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/scaling-from-zero-to-millions/">Scaling to millions of users</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/load-balancing/">Load balancing and proxies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/caching-strategies/">Caching strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/consistent-hashing/">Consistent hashing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/cap-theorem-and-pacelc/">CAP and PACELC</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/choosing-a-database/">Choosing a database</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/unique-id-generation/">Unique ID generation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Queues and delivery semantics</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/real-time-communication/">Real-time communication</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/deployment-strategies/">Deployment strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/security-fundamentals/">Security fundamentals</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/dns-and-web-request-lifecycle/">DNS and the request lifecycle</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/probabilistic-data-structures/">Probabilistic data structures</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/system-design/case-studies/">System Design Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/order-management-system/">Order Management System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/url-shortener/">URL Shortener</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/rate-limiter/">Rate Limiter</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/payment-system/">Payment System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/proximity-service/">Proximity Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/chat-system/">Chat System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/news-feed/">News Feed</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/notification-service/">Notification Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/video-streaming/">Video Streaming</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/web-crawler/">Web Crawler</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/search-autocomplete/">Search Autocomplete</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-key-value-store/">Distributed Key-Value Store</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/collaborative-editing/">Collaborative Editing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/stock-exchange/">Stock Exchange</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ride-sharing/" aria-current="page">Ride Sharing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/metrics-monitoring/">Metrics and Alerting</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/flash-sale/">Flash Sale</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/file-storage-sync/">File Storage and Sync</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/gaming-leaderboard/">Gaming leaderboard</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/hotel-reservation/">Hotel reservation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/nearby-friends/">Nearby friends</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/maps-and-routing/">Maps and routing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-message-queue/">Distributed message queue</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ad-click-aggregation/">Ad click aggregation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-email/">Distributed email</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/object-storage/">Object storage</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/digital-wallet/">Digital wallet</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/system-design/">Home</a></li>
+    <li><a href="/system-design/case-studies/">System Design Case Studies</a></li>
+    <li><span aria-current="page">Ride Sharing</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Designing a Ride-Sharing Service (Uber, Lyft)</h1><p class="article__lede" itemprop="description">A ride-hailing platform designed with the 18-step framework: ingesting millions of driver location updates, an in-memory geospatial index with H3 hexagonal cells, the dispatch flow from request to offer and acceptance, the trip state machine, ETA and surge pricing, consistency for driver assignment, and regional sharding.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--advanced">Advanced</span></li>
+  <li>5 min read</li>
+  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/case-study/">#Case-Study</a><a class="tag" href="/system-design/tags/geospatial/">#Geospatial</a><a class="tag" href="/system-design/tags/real-time/">#Real-Time</a><a class="tag" href="/system-design/tags/dispatch/">#Dispatch</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/system-design/case-studies/proximity-service/">Proximity Service</a>, <a href="/system-design/building-blocks/real-time-communication/">Real-time communication</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#functional-requirements">Functional requirements</a></li>
+    <li><a href="#nonfunctional-requirements">Nonfunctional requirements</a></li>
+    <li><a href="#capacity-estimates">Capacity estimates</a></li>
+    <li><a href="#high-level-architecture">High-level architecture</a></li>
+    <li><a href="#location-tracking-and-the-geo-index">Location tracking and the geo index</a></li>
+    <li><a href="#dispatch-flow">Dispatch flow</a></li>
+    <li><a href="#trip-state-machine">Trip state machine</a></li>
+    <li><a href="#eta-and-pricing">ETA and pricing</a></li>
+    <li><a href="#payments">Payments</a></li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="overview">Overview<a class="heading-anchor" href="#overview" aria-label="Link to this section">#</a></h2>
+<p>A ride-sharing service matches riders with nearby drivers in seconds, tracks the trip on a map, and charges at the end. It looks like the <a href="/system-design/case-studies/proximity-service/">proximity service</a>, with one crucial difference: <strong>the points move</strong>. Millions of drivers send their location every few seconds, so the geospatial index is write-heavy and must live in memory. Follows the <a href="/system-design/introduction/">18-step framework</a>.</p>
+<h2 id="functional-requirements">Functional requirements<a class="heading-anchor" href="#functional-requirements" aria-label="Link to this section">#</a></h2>
+<ol>
+<li>Drivers go online and stream their location.</li>
+<li>Riders see nearby cars and an ETA and price estimate, then request a ride.</li>
+<li>The system offers the ride to a suitable driver; the driver accepts.</li>
+<li>Both see each other in real time during pickup and the trip.</li>
+<li>Trip completes; payment is charged; both rate each other.</li>
+</ol>
+<h2 id="nonfunctional-requirements">Nonfunctional requirements<a class="heading-anchor" href="#nonfunctional-requirements" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Matching in a few seconds; location freshness of a few seconds.</li>
+<li>A driver must never be assigned to two trips at once (strong consistency on assignment).</li>
+<li>Highly available per city/region; graceful degradation.</li>
+</ul>
+<h2 id="capacity-estimates">Capacity estimates<a class="heading-anchor" href="#capacity-estimates" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Assumption</th>
+      <th>Value</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Active drivers at peak</td>
+      <td>5 million</td>
+    </tr>
+    <tr>
+      <td>Location update interval</td>
+      <td>4 seconds</td>
+    </tr>
+    <tr>
+      <td>Ride requests at peak</td>
+      <td>1,000 per second</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<ul>
+<li>Location writes: 5 M / 4 s = <strong>1.25 million updates/s</strong>. A database row update per ping is not viable; keep current positions <strong>in memory</strong>, append history to a log.</li>
+<li>Location payload ~100 bytes → 125 MB/s of ingress.</li>
+</ul>
+<h2 id="high-level-architecture">High-level architecture<a class="heading-anchor" href="#high-level-architecture" aria-label="Link to this section">#</a></h2>
+<p class="interactive-diagram">
+  <a class="button" href="/system-design/diagrams/ride-sharing.html">Open the interactive diagram: Ride sharing matching and location tracking</a>
+  <span class="interactive-diagram__note">Standalone page with zoom, light/dark themes and SVG/PNG export, generated with Archify.</span>
+</p>
+
+<figure class="diagram" aria-label="Ride sharing — components"><figcaption class="diagram__title">Ride sharing — components</figcaption>
+  <pre class="mermaid">flowchart LR
+    R[Rider app] --&gt; GW[Gateway&lt;br/&gt;auth + WebSocket]
+    D[Driver app] -- location every 4 s --&gt; LS[Location service]
+    LS --&gt; GEO[(In-memory geo index&lt;br/&gt;H3 cell → drivers)]
+    LS -.history.-&gt; K[(Kafka)]
+    GW --&gt; DIS[Dispatch]
+    DIS --&gt; GEO
+    DIS --&gt; PR[Pricing / ETA]
+    DIS --&gt; TRIP[Trip service]
+    TRIP --&gt; DB[(Trip store)]</pre>
+</figure>
+<h2 id="location-tracking-and-the-geo-index">Location tracking and the geo index<a class="heading-anchor" href="#location-tracking-and-the-geo-index" aria-label="Link to this section">#</a></h2>
+<p>Drivers stream locations over a persistent connection. The location service updates an <strong>in-memory index</strong>: grid cell → set of available drivers, plus driver → (cell, position, status, timestamp). Updates move a driver between cells only when it crosses a boundary.</p>
+<p><strong>Uber&rsquo;s H3</strong> divides the globe into hexagonal cells at 16 resolutions; each cell has a 64-bit ID, and children have one-seventh of the parent&rsquo;s area. Hexagons have a single neighbour distance (unlike squares, whose diagonal neighbours are farther), so a <strong>k-ring</strong> (all cells within k steps) approximates a circle well — ideal for &ldquo;drivers within ~2 km&rdquo;. <a href="/system-design/case-studies/proximity-service/">Geohash</a> or S2 cells work similarly.</p>
+<p>Shard the index <strong>by region/city</strong> (and by cell within a big city); a city&rsquo;s drivers and riders are served by the same shard, which keeps dispatch local. Stale entries expire if a driver stops sending updates.</p>
+<h2 id="dispatch-flow">Dispatch flow<a class="heading-anchor" href="#dispatch-flow" aria-label="Link to this section">#</a></h2>
+<figure class="diagram" aria-label="Request to acceptance"><figcaption class="diagram__title">Request to acceptance</figcaption>
+  <pre class="mermaid">sequenceDiagram
+    participant R as Rider
+    participant DS as Dispatch
+    participant G as Geo index
+    participant D1 as Driver 1
+    participant D2 as Driver 2
+    participant T as Trip service
+    R-&gt;&gt;DS: request ride (pickup, product)
+    DS-&gt;&gt;G: available drivers in k-ring of pickup cell
+    G--&gt;&gt;DS: candidates
+    DS-&gt;&gt;DS: rank by ETA (road network), rating, product
+    DS-&gt;&gt;D1: offer (expires in 15 s)
+    D1--xDS: timeout
+    DS-&gt;&gt;D2: offer
+    D2--&gt;&gt;DS: accept
+    DS-&gt;&gt;T: assign driver (conditional update)
+    T--&gt;&gt;R: driver on the way + live location</pre>
+</figure>
+<ul>
+<li>Candidates are ranked by <strong>ETA over the road network</strong>, not straight-line distance (a driver across a river is far).</li>
+<li>Offers go to one driver at a time (or a small batch) with a timeout.</li>
+<li><strong>Assignment must be atomic</strong>: the trip service sets <code>driver.status = ASSIGNED</code> with a compare-and-set (or a lock with a lease) so two concurrent requests cannot claim the same driver. This is one of the few strongly consistent operations in the system.</li>
+<li>At large scale, dispatch matches in short <strong>batches</strong> (every few seconds per area) to optimise global assignment rather than greedy nearest-driver.</li>
+</ul>
+<h2 id="trip-state-machine">Trip state machine<a class="heading-anchor" href="#trip-state-machine" aria-label="Link to this section">#</a></h2>
+<p>A trip is a classic <a href="https://samirsahoo.github.io/design-patterns-hub/design-patterns/behavioral/state/" rel="noopener">State pattern</a> lifecycle:</p>
+<figure class="diagram" aria-label="Trip lifecycle"><figcaption class="diagram__title">Trip lifecycle</figcaption>
+  <pre class="mermaid">stateDiagram-v2
+    [*] --&gt; Requested
+    Requested --&gt; DriverAssigned : driver accepts
+    Requested --&gt; Cancelled : no driver / rider cancels
+    DriverAssigned --&gt; Arrived : at pickup
+    DriverAssigned --&gt; Cancelled : cancel (fee may apply)
+    Arrived --&gt; InProgress : rider picked up
+    InProgress --&gt; Completed : drop-off
+    Completed --&gt; Paid : charge succeeds
+    Paid --&gt; [*]
+    Cancelled --&gt; [*]</pre>
+</figure>
+<p>Persist transitions with optimistic locking; publish trip events for billing, notifications and analytics.</p>
+<h2 id="eta-and-pricing">ETA and pricing<a class="heading-anchor" href="#eta-and-pricing" aria-label="Link to this section">#</a></h2>
+<p>ETA uses a routing engine on a road graph with live traffic (from aggregated driver speeds). <strong>Surge pricing</strong> compares demand (requests) with supply (available drivers) per H3 cell over short windows in a stream processor, and applies a multiplier that rebalances supply.</p>
+<h2 id="payments">Payments<a class="heading-anchor" href="#payments" aria-label="Link to this section">#</a></h2>
+<p>When the trip completes, the payment service charges the stored method with an idempotency key per trip and pays out drivers later — see <a href="/system-design/case-studies/payment-system/">Designing a Payment System</a>.</p>
+<h2 id="failure-handling">Failure handling<a class="heading-anchor" href="#failure-handling" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Location service node failure: drivers reconnect to another node and the next ping repopulates the index (state is soft).</li>
+<li>Dispatch failure mid-offer: offers have expiry; the request is retried.</li>
+<li>Region failure: fail over city shards to another region; trip state is replicated.</li>
+</ul>
+<h2 id="trade-offs">Trade-offs<a class="heading-anchor" href="#trade-offs" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Soft, in-memory location state trades durability for speed (history goes to Kafka).</li>
+<li>Strong consistency only where needed (assignment, payments); everything else eventually consistent.</li>
+<li>Sharding by city keeps operations local but complicates trips crossing boundaries.</li>
+</ul>
+<h2 id="interview-follow-up-questions">Interview follow-up questions<a class="heading-anchor" href="#interview-follow-up-questions" aria-label="Link to this section">#</a></h2>
+<p><strong>Why not store locations in a database?</strong> 1.25 million writes per second of short-lived data; only the latest position matters for matching, so memory plus a log is far cheaper.</p>
+<p><strong>How do you prevent double-booking a driver?</strong> Atomic compare-and-set on driver status in one place (or a lease from a consensus-backed store).</p>
+<p><strong>How do you show the car moving smoothly?</strong> Send updates over WebSocket and interpolate on the client between points.</p>
+<h2 id="summary">Summary<a class="heading-anchor" href="#summary" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Millions of location updates per second live in an in-memory, cell-based geo index (H3).</li>
+<li>Dispatch searches nearby cells, ranks by road ETA and offers with timeouts.</li>
+<li>Driver assignment is atomic; trips are state machines.</li>
+<li>Shard by region; pricing reacts to supply and demand per cell.</li>
+</ul>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/system-design/case-studies/proximity-service/">Designing a Proximity Service</a></li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/design-patterns/behavioral/state/" rel="noopener">State Pattern</a></li>
+<li><a href="/system-design/case-studies/payment-system/">Designing a Payment System</a></li>
+<li><a href="/system-design/building-blocks/real-time-communication/">Long Polling, WebSockets and SSE</a></li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Uber Engineering. &ldquo;<a href="https://www.uber.com/blog/h3/" rel="noopener">H3: Uber&rsquo;s Hexagonal Hierarchical Spatial Index</a>.&rdquo; 2018.</li>
+<li>Alex Xu, Sahn Lam. <em>System Design Interview – An Insider&rsquo;s Guide, Volume 2</em>. Chapters on proximity service and nearby friends.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/payment-system/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Payment System</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/nearby-friends/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Nearby friends</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/maps-and-routing/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Maps and routing</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/proximity-service/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Proximity Service</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/ad-click-aggregation/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Ad click aggregation</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/system-design/case-studies/stock-exchange/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Stock Exchange</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/system-design/case-studies/metrics-monitoring/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Metrics and Alerting</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#functional-requirements">Functional requirements</a></li>
+    <li><a href="#nonfunctional-requirements">Nonfunctional requirements</a></li>
+    <li><a href="#capacity-estimates">Capacity estimates</a></li>
+    <li><a href="#high-level-architecture">High-level architecture</a></li>
+    <li><a href="#location-tracking-and-the-geo-index">Location tracking and the geo index</a></li>
+    <li><a href="#dispatch-flow">Dispatch flow</a></li>
+    <li><a href="#trip-state-machine">Trip state machine</a></li>
+    <li><a href="#eta-and-pricing">ETA and pricing</a></li>
+    <li><a href="#payments">Payments</a></li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">System Design Interview Knowledge Hub</p>
+      <p>Frame the problem. Size it. Defend the design.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/system-design/about/">About &amp; conventions</a></li><li><a href="/system-design/tags/">All tags</a></li>
+      <li><a href="/system-design/index.xml">RSS feed</a></li>
+      <li><a href="/system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/system-design/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+<script src="/system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

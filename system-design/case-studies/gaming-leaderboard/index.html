@@ -1,0 +1,841 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Designing a Real-Time Gaming Leaderboard · System Design Interview Knowledge Hub</title>
+<meta name="description" content="A real-time leaderboard for 25 million daily players: Redis sorted sets versus a relational table, why rank queries are the hard part, sharding a global ranking by score range, relative rank for a player outside the top 10, monthly resets, tie-breaking, and keeping the design honest about cheating.">
+<link rel="canonical" href="https://samirsahoo.github.io/system-design/case-studies/gaming-leaderboard/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="System Design Interview Knowledge Hub">
+<meta property="og:title" content="Designing a Real-Time Gaming Leaderboard">
+<meta property="og:description" content="A real-time leaderboard for 25 million daily players: Redis sorted sets versus a relational table, why rank queries are the hard part, sharding a global ranking by score range, relative rank for a player outside the top 10, monthly resets, tie-breaking, and keeping the design honest about cheating.">
+<meta property="og:url" content="https://samirsahoo.github.io/system-design/case-studies/gaming-leaderboard/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Designing a Real-Time Gaming Leaderboard">
+<meta name="twitter:description" content="A real-time leaderboard for 25 million daily players: Redis sorted sets versus a relational table, why rank queries are the hard part, sharding a global ranking by score range, relative rank for a player outside the top 10, monthly resets, tie-breaking, and keeping the design honest about cheating.">
+<meta name="keywords" content="system-design, case-study, leaderboard, redis, sorted-set, ranking">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"A real-time leaderboard for 25 million daily players: Redis sorted sets versus a relational table, why rank queries are the hard part, sharding a global ranking by score range, relative rank for a player outside the top 10, monthly resets, tie-breaking, and keeping the design honest about cheating.","headline":"Designing a Real-Time Gaming Leaderboard","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, case-study, leaderboard, redis, sorted-set, ranking","proficiencyLevel":"Intermediate","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/case-studies/gaming-leaderboard/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/","name":"System Design Case Studies","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/gaming-leaderboard/","name":"Gaming leaderboard","position":3}]}
+</script>
+
+<link rel="icon" href="/system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/system-design/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-case-studies">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/system-design/" aria-label="System Design Interview Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/system-design/search/" method="get" data-index="/system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/system-design/learning-paths/">Learning paths</a>
+      <a href="/system-design/glossary/">Glossary</a>
+      <a href="/system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/learning-paths/">Learning Paths</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/learning-paths/system-design-interview/">System design interview</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/building-blocks/">System Design Building Blocks</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/back-of-the-envelope-estimation/">Back-of-the-envelope estimation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/scaling-from-zero-to-millions/">Scaling to millions of users</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/load-balancing/">Load balancing and proxies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/caching-strategies/">Caching strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/consistent-hashing/">Consistent hashing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/cap-theorem-and-pacelc/">CAP and PACELC</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/choosing-a-database/">Choosing a database</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/unique-id-generation/">Unique ID generation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Queues and delivery semantics</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/real-time-communication/">Real-time communication</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/deployment-strategies/">Deployment strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/security-fundamentals/">Security fundamentals</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/dns-and-web-request-lifecycle/">DNS and the request lifecycle</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/probabilistic-data-structures/">Probabilistic data structures</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/system-design/case-studies/">System Design Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/order-management-system/">Order Management System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/url-shortener/">URL Shortener</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/rate-limiter/">Rate Limiter</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/payment-system/">Payment System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/proximity-service/">Proximity Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/chat-system/">Chat System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/news-feed/">News Feed</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/notification-service/">Notification Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/video-streaming/">Video Streaming</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/web-crawler/">Web Crawler</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/search-autocomplete/">Search Autocomplete</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-key-value-store/">Distributed Key-Value Store</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/collaborative-editing/">Collaborative Editing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/stock-exchange/">Stock Exchange</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ride-sharing/">Ride Sharing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/metrics-monitoring/">Metrics and Alerting</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/flash-sale/">Flash Sale</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/file-storage-sync/">File Storage and Sync</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/gaming-leaderboard/" aria-current="page">Gaming leaderboard</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/hotel-reservation/">Hotel reservation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/nearby-friends/">Nearby friends</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/maps-and-routing/">Maps and routing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-message-queue/">Distributed message queue</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ad-click-aggregation/">Ad click aggregation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-email/">Distributed email</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/object-storage/">Object storage</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/digital-wallet/">Digital wallet</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/system-design/">Home</a></li>
+    <li><a href="/system-design/case-studies/">System Design Case Studies</a></li>
+    <li><span aria-current="page">Gaming leaderboard</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Designing a Real-Time Gaming Leaderboard</h1><p class="article__lede" itemprop="description">A real-time leaderboard for 25 million daily players: Redis sorted sets versus a relational table, why rank queries are the hard part, sharding a global ranking by score range, relative rank for a player outside the top 10, monthly resets, tie-breaking, and keeping the design honest about cheating.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--intermediate">Intermediate</span></li>
+  <li>21 min read</li>
+  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/case-study/">#Case-Study</a><a class="tag" href="/system-design/tags/leaderboard/">#Leaderboard</a><a class="tag" href="/system-design/tags/redis/">#Redis</a><a class="tag" href="/system-design/tags/sorted-set/">#Sorted-Set</a><a class="tag" href="/system-design/tags/ranking/">#Ranking</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/system-design/introduction/">Introduction</a>, <a href="/system-design/building-blocks/caching-strategies/">Caching strategies</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#functional-requirements">Functional requirements</a></li>
+    <li><a href="#nonfunctional-requirements">Nonfunctional requirements</a></li>
+    <li><a href="#traffic-and-capacity-estimates">Traffic and capacity estimates</a></li>
+    <li><a href="#api-design">API design</a></li>
+    <li><a href="#data-model">Data model</a></li>
+    <li><a href="#why-rank-queries-are-hard">Why rank queries are hard</a>
+      <ul>
+        <li><a href="#option-a--a-relational-table">Option A — a relational table</a></li>
+        <li><a href="#option-b--redis-sorted-set-chosen">Option B — Redis sorted set (chosen)</a></li>
+        <li><a href="#option-c--a-counting-structure-of-your-own">Option C — a counting structure of your own</a></li>
+      </ul>
+    </li>
+    <li><a href="#high-level-architecture">High-level architecture</a></li>
+    <li><a href="#component-responsibilities">Component responsibilities</a></li>
+    <li><a href="#data-flow">Data flow</a></li>
+    <li><a href="#deep-dive-when-one-redis-node-is-not-enough">Deep dive: when one Redis node is not enough</a></li>
+    <li><a href="#deep-dive-ties-resets-and-monotonicity">Deep dive: ties, resets and monotonicity</a></li>
+    <li><a href="#scaling">Scaling</a></li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#security">Security</a></li>
+    <li><a href="#observability">Observability</a></li>
+    <li><a href="#bottlenecks">Bottlenecks</a></li>
+    <li><a href="#design-alternatives">Design alternatives</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="overview">Overview<a class="heading-anchor" href="#overview" aria-label="Link to this section">#</a></h2>
+<p>A leaderboard shows who is winning. A player finishes a match, their score changes, and they expect to see their new position immediately — along with the top ten and the handful of players immediately above and below them.</p>
+<p>The data is trivial: a player id and a score. What makes this a real design problem is the <strong>rank query</strong>. Storing scores is easy; answering &ldquo;what position is player 8,249,113 in, out of 25 million?&rdquo; in a few milliseconds, while scores change thousands of times a second, is not. A naive implementation sorts or counts the whole table on every request.</p>
+<p>This design serves a global monthly leaderboard for a game with 25 million daily players, using Redis sorted sets as the ranking structure and a durable store as the system of record. It follows the <a href="/system-design/introduction/">18-step framework</a>.</p>
+<h2 id="functional-requirements">Functional requirements<a class="heading-anchor" href="#functional-requirements" aria-label="Link to this section">#</a></h2>
+<ol>
+<li>Show the <strong>top 10</strong> players on the global leaderboard.</li>
+<li>Show a specific player&rsquo;s <strong>rank and score</strong>.</li>
+<li>Show a player&rsquo;s <strong>relative leaderboard</strong>: the four players above and four below them.</li>
+<li>Update a player&rsquo;s score when a match ends (scores only increase within a period).</li>
+<li>The leaderboard <strong>resets monthly</strong>; previous months are archived and readable.</li>
+</ol>
+<p>Out of scope: friend and guild leaderboards, regional boards (the same mechanism, partitioned differently), matchmaking, anti-cheat detection beyond the validation hook described under Security, and the game servers themselves.</p>
+<h2 id="nonfunctional-requirements">Nonfunctional requirements<a class="heading-anchor" href="#nonfunctional-requirements" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Real-time enough to feel live:</strong> a score update is reflected in rank queries within <strong>one second</strong>.</li>
+<li><strong>Low latency reads:</strong> p99 under <strong>50 ms</strong> for top-10, own-rank and relative-rank queries.</li>
+<li><strong>Availability 99.99%</strong> for reads. A leaderboard that is briefly stale is acceptable; one that is down is a visible outage.</li>
+<li><strong>Durability:</strong> scores must survive the loss of any single node. A lost score is a support ticket.</li>
+<li><strong>Correctness:</strong> ranks must be consistent with scores at some recent point in time. Monotonic — a player&rsquo;s rank must not appear to go backwards when their score has not changed.</li>
+</ul>
+<h2 id="traffic-and-capacity-estimates">Traffic and capacity estimates<a class="heading-anchor" href="#traffic-and-capacity-estimates" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Assumption</th>
+      <th>Value</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Daily active players</td>
+      <td>25 million</td>
+    </tr>
+    <tr>
+      <td>Matches per player per day</td>
+      <td>10</td>
+    </tr>
+    <tr>
+      <td>Leaderboard views per player per day</td>
+      <td>50</td>
+    </tr>
+    <tr>
+      <td>Player id</td>
+      <td>8 bytes</td>
+    </tr>
+    <tr>
+      <td>Score</td>
+      <td>4 bytes</td>
+    </tr>
+    <tr>
+      <td>Peak factor</td>
+      <td>5× (one regional evening peak)</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Score updates (writes).</strong> 25 M × 10 = 250 million a day. Using one day ≈ 10⁵ s: 250 × 10⁶ ÷ 10⁵ = <strong>2,500/s</strong> average, <strong>12,500/s</strong> at peak.</p>
+<p><strong>Leaderboard views (reads).</strong> 25 M × 50 = 1.25 billion a day = <strong>12,500/s</strong> average, <strong>62,500/s</strong> at peak. The read:write ratio is 5:1 — not extreme, which matters: a read-only cache in front would need constant invalidation, so the ranking structure itself must be fast for both.</p>
+<p><strong>Memory for the ranking structure.</strong> A Redis sorted set entry costs roughly 64–100 bytes once the skip list, hash table and object overhead are counted. Take 80 bytes:</p>
+<p>25 M × 80 B = <strong>2 GB</strong>. For a monthly board with 100 million unique players over the month: 100 M × 80 B = <strong>8 GB</strong>.</p>
+<p>That fits comfortably in one Redis node&rsquo;s memory, which is the single most important number in this design: <strong>a global ranking of 100 million players does not need sharding for capacity.</strong> It may still need it for throughput or availability.</p>
+<p><strong>Durable storage.</strong> 250 M updates a day, but only the latest score per player per month matters: 100 M players × (8 + 4 + 8 bytes for the period key) ≈ <strong>2 GB a month</strong>, <strong>24 GB a year</strong>. Keeping the full match history is a different system — an event log, sized at 250 M × 50 B × 365 ≈ <strong>4.5 TB a year</strong> — and is out of scope here.</p>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">The number that shapes everything</span></p>
+  <div class="callout__body"><p>8 GB. The entire global ranking fits in memory on one machine. Every design decision below follows from that, and a candidate who computes it avoids inventing a distributed ranking system that is not needed.</p></div>
+</aside><h2 id="api-design">API design<a class="heading-anchor" href="#api-design" aria-label="Link to this section">#</a></h2>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-http" data-lang="http"><span class="line"><span class="cl"><span class="err">POST /api/v1/scores
+</span></span></span><span class="line"><span class="cl"><span class="err">Content-Type: application/json
+</span></span></span><span class="line"><span class="cl"><span class="err">Authorization: Bearer &lt;game-server-token&gt;
+</span></span></span><span class="line"><span class="cl"><span class="err">Idempotency-Key: match-7f21c9e4
+</span></span></span><span class="line"><span class="cl"><span class="err">
+</span></span></span><span class="line"><span class="cl"><span class="err">{ &#34;playerId&#34;: &#34;8249113&#34;, &#34;matchId&#34;: &#34;7f21c9e4&#34;, &#34;points&#34;: 120 }
+</span></span></span><span class="line"><span class="cl"><span class="err">
+</span></span></span><span class="line"><span class="cl"><span class="err">200 OK
+</span></span></span><span class="line"><span class="cl"><span class="err">{ &#34;playerId&#34;: &#34;8249113&#34;, &#34;score&#34;: 4820, &#34;rank&#34;: 182045 }
+</span></span></span></code></pre></div><div class="highlight"><pre tabindex="0" class="chroma"><code class="language-http" data-lang="http"><span class="line"><span class="cl"><span class="err">GET /api/v1/leaderboard/top?limit=10
+</span></span></span><span class="line"><span class="cl"><span class="err">
+</span></span></span><span class="line"><span class="cl"><span class="err">200 OK
+</span></span></span><span class="line"><span class="cl"><span class="err">{
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;period&#34;: &#34;2026-11&#34;,
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;entries&#34;: [
+</span></span></span><span class="line"><span class="cl"><span class="err">    { &#34;rank&#34;: 1, &#34;playerId&#34;: &#34;1182&#34;, &#34;name&#34;: &#34;nordvind&#34;, &#34;score&#34;: 98211 },
+</span></span></span><span class="line"><span class="cl"><span class="err">    { &#34;rank&#34;: 2, &#34;playerId&#34;: &#34;77301&#34;, &#34;name&#34;: &#34;kazu&#34;, &#34;score&#34;: 97840 }
+</span></span></span><span class="line"><span class="cl"><span class="err">  ],
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;asOf&#34;: &#34;2026-11-28T09:14:02Z&#34;
+</span></span></span><span class="line"><span class="cl"><span class="err">}
+</span></span></span></code></pre></div><div class="highlight"><pre tabindex="0" class="chroma"><code class="language-http" data-lang="http"><span class="line"><span class="cl"><span class="err">GET /api/v1/leaderboard/players/8249113?window=4
+</span></span></span><span class="line"><span class="cl"><span class="err">
+</span></span></span><span class="line"><span class="cl"><span class="err">200 OK
+</span></span></span><span class="line"><span class="cl"><span class="err">{
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;period&#34;: &#34;2026-11&#34;,
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;player&#34;: { &#34;rank&#34;: 182045, &#34;score&#34;: 4820 },
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;entries&#34;: [
+</span></span></span><span class="line"><span class="cl"><span class="err">    { &#34;rank&#34;: 182041, &#34;playerId&#34;: &#34;993011&#34;, &#34;score&#34;: 4824 },
+</span></span></span><span class="line"><span class="cl"><span class="err">    { &#34;rank&#34;: 182042, &#34;playerId&#34;: &#34;41277&#34;,  &#34;score&#34;: 4823 },
+</span></span></span><span class="line"><span class="cl"><span class="err">    { &#34;rank&#34;: 182043, &#34;playerId&#34;: &#34;7781&#34;,   &#34;score&#34;: 4822 },
+</span></span></span><span class="line"><span class="cl"><span class="err">    { &#34;rank&#34;: 182044, &#34;playerId&#34;: &#34;550192&#34;, &#34;score&#34;: 4821 },
+</span></span></span><span class="line"><span class="cl"><span class="err">    { &#34;rank&#34;: 182045, &#34;playerId&#34;: &#34;8249113&#34;,&#34;score&#34;: 4820 },
+</span></span></span><span class="line"><span class="cl"><span class="err">    { &#34;rank&#34;: 182046, &#34;playerId&#34;: &#34;118&#34;,    &#34;score&#34;: 4819 }
+</span></span></span><span class="line"><span class="cl"><span class="err">  ]
+</span></span></span><span class="line"><span class="cl"><span class="err">}
+</span></span></span></code></pre></div><p>Two API notes that are worth stating in an interview:</p>
+<ul>
+<li><strong>The score endpoint is called by game servers, not clients.</strong> A client that can post its own score can post any score. Authorization is a server-to-server token, and the request names a <code>matchId</code>.</li>
+<li><strong><code>Idempotency-Key</code> on a score update.</strong> Match results are delivered over an unreliable network and retried. Without idempotency a retry double-counts the points, and because scores only increase, the error is permanent and invisible.</li>
+</ul>
+<h2 id="data-model">Data model<a class="heading-anchor" href="#data-model" aria-label="Link to this section">#</a></h2>
+<p>Two stores, with different jobs.</p>
+<p><strong>Redis sorted set — the ranking structure.</strong> One key per period:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Key</th>
+      <th>Type</th>
+      <th>Member</th>
+      <th>Score</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>lb:2026-11</code></td>
+      <td>sorted set</td>
+      <td>player id</td>
+      <td>current score</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Durable store — the system of record.</strong> A relational table or wide-column store:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Column</th>
+      <th>Type</th>
+      <th>Note</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>period</code></td>
+      <td>char(7)</td>
+      <td><code>2026-11</code>; part of the primary key</td>
+    </tr>
+    <tr>
+      <td><code>player_id</code></td>
+      <td>bigint</td>
+      <td>part of the primary key</td>
+    </tr>
+    <tr>
+      <td><code>score</code></td>
+      <td>int</td>
+      <td>current total</td>
+    </tr>
+    <tr>
+      <td><code>updated_at</code></td>
+      <td>timestamp</td>
+      <td></td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Column</th>
+      <th>Type</th>
+      <th>Note</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>match_id</code></td>
+      <td>uuid</td>
+      <td>Primary key — the idempotency record</td>
+    </tr>
+    <tr>
+      <td><code>player_id</code></td>
+      <td>bigint</td>
+      <td></td>
+    </tr>
+    <tr>
+      <td><code>points</code></td>
+      <td>int</td>
+      <td></td>
+    </tr>
+    <tr>
+      <td><code>applied_at</code></td>
+      <td>timestamp</td>
+      <td></td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The <code>match_id</code> table is what makes retries safe: a conditional insert that already exists means the match was counted, so the score update is skipped.</p>
+<h2 id="why-rank-queries-are-hard">Why rank queries are hard<a class="heading-anchor" href="#why-rank-queries-are-hard" aria-label="Link to this section">#</a></h2>
+<p>Everything hinges on this, so it is worth being precise.</p>
+<h3 id="option-a--a-relational-table">Option A — a relational table<a class="heading-anchor" href="#option-a--a-relational-table" aria-label="Link to this section">#</a></h3>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-sql" data-lang="sql"><span class="line"><span class="cl"><span class="k">CREATE</span><span class="w"> </span><span class="k">TABLE</span><span class="w"> </span><span class="n">leaderboard</span><span class="w"> </span><span class="p">(</span><span class="n">period</span><span class="w"> </span><span class="nb">CHAR</span><span class="p">(</span><span class="mi">7</span><span class="p">),</span><span class="w"> </span><span class="n">player_id</span><span class="w"> </span><span class="nb">BIGINT</span><span class="p">,</span><span class="w"> </span><span class="n">score</span><span class="w"> </span><span class="nb">INT</span><span class="p">,</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                          </span><span class="k">PRIMARY</span><span class="w"> </span><span class="k">KEY</span><span class="w"> </span><span class="p">(</span><span class="n">period</span><span class="p">,</span><span class="w"> </span><span class="n">player_id</span><span class="p">));</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="k">CREATE</span><span class="w"> </span><span class="k">INDEX</span><span class="w"> </span><span class="n">idx_score</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="n">leaderboard</span><span class="w"> </span><span class="p">(</span><span class="n">period</span><span class="p">,</span><span class="w"> </span><span class="n">score</span><span class="w"> </span><span class="k">DESC</span><span class="p">);</span><span class="w">
+</span></span></span></code></pre></div><p>Top 10 is cheap — an index scan of ten rows. The problem is rank:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-sql" data-lang="sql"><span class="line"><span class="cl"><span class="k">SELECT</span><span class="w"> </span><span class="k">COUNT</span><span class="p">(</span><span class="o">*</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="n">rank</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">leaderboard</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="k">WHERE</span><span class="w"> </span><span class="n">period</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">&#39;2026-11&#39;</span><span class="w"> </span><span class="k">AND</span><span class="w"> </span><span class="n">score</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="p">(</span><span class="k">SELECT</span><span class="w"> </span><span class="n">score</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">leaderboard</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                                      </span><span class="k">WHERE</span><span class="w"> </span><span class="n">period</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">&#39;2026-11&#39;</span><span class="w"> </span><span class="k">AND</span><span class="w"> </span><span class="n">player_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">8249113</span><span class="p">);</span><span class="w">
+</span></span></span></code></pre></div><p>That <code>COUNT(*)</code> scans every index entry above the player&rsquo;s score. For a player in the middle of 100 million, that is <strong>50 million index entries per request</strong>, at 62,500 requests a second. It is not slow, it is impossible.</p>
+<h3 id="option-b--redis-sorted-set-chosen">Option B — Redis sorted set (chosen)<a class="heading-anchor" href="#option-b--redis-sorted-set-chosen" aria-label="Link to this section">#</a></h3>
+<p>A sorted set is a skip list plus a hash table. The skip list keeps members ordered by score with O(log N) insertion, and — crucially — maintains <strong>span counts</strong> on its forward pointers, so it can count how many members precede a given one without visiting them.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Operation</th>
+      <th>Command</th>
+      <th>Complexity</th>
+      <th>At N = 100 M</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Update a score</td>
+      <td><code>ZADD lb:2026-11 GT 4820 8249113</code></td>
+      <td>O(log N)</td>
+      <td>~27 pointer hops</td>
+    </tr>
+    <tr>
+      <td>Top 10</td>
+      <td><code>ZREVRANGE lb:2026-11 0 9 WITHSCORES</code></td>
+      <td>O(log N + 10)</td>
+      <td>trivial</td>
+    </tr>
+    <tr>
+      <td>A player&rsquo;s rank</td>
+      <td><code>ZREVRANK lb:2026-11 8249113</code></td>
+      <td><strong>O(log N)</strong></td>
+      <td>~27 hops</td>
+    </tr>
+    <tr>
+      <td>Relative window</td>
+      <td><code>ZREVRANGE lb:2026-11 182040 182048</code></td>
+      <td>O(log N + 9)</td>
+      <td>trivial</td>
+    </tr>
+    <tr>
+      <td>Increment a score</td>
+      <td><code>ZINCRBY lb:2026-11 120 8249113</code></td>
+      <td>O(log N)</td>
+      <td></td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><code>ZREVRANK</code> in O(log N) is the whole reason this design works. The <code>GT</code> flag on <code>ZADD</code> updates the score only if the new value is greater, which makes a replayed update harmless even without the idempotency table — a useful second line of defence.</p>
+<h3 id="option-c--a-counting-structure-of-your-own">Option C — a counting structure of your own<a class="heading-anchor" href="#option-c--a-counting-structure-of-your-own" aria-label="Link to this section">#</a></h3>
+<p>A B-tree or Fenwick tree over score buckets, maintained in the application. It works, and it is the right answer if you cannot run Redis, but it is a large amount of code to replace one data structure that already exists. Rejected.</p>
+<figure class="diagram" aria-label="Why ZREVRANK is O(log N): skip-list spans"><figcaption class="diagram__title">Why ZREVRANK is O(log N): skip-list spans</figcaption>
+  <pre class="mermaid">flowchart LR
+    subgraph L3[&#34;Level 3 — span 8&#34;]
+        A3[&#34;head&#34;] --&gt; B3[&#34;score 9000&lt;br/&gt;span 8&#34;]
+    end
+    subgraph L2[&#34;Level 2 — span 4&#34;]
+        A2[&#34;head&#34;] --&gt; B2[&#34;score 9500&lt;br/&gt;span 4&#34;] --&gt; C2[&#34;score 9000&#34;]
+    end
+    subgraph L1[&#34;Level 1 — every member&#34;]
+        A1[&#34;head&#34;] --&gt; B1[&#34;9800&#34;] --&gt; C1[&#34;9600&#34;] --&gt; D1[&#34;9500&#34;] --&gt; E1[&#34;9200&#34;] --&gt; F1[&#34;9000&#34;]
+    end
+    L3 -. &#34;rank = sum of spans traversed&#34; .-&gt; L1</pre>
+</figure>
+<p>Walking down from the top level and adding the span of each pointer followed gives the rank directly. No counting of members.</p>
+<h2 id="high-level-architecture">High-level architecture<a class="heading-anchor" href="#high-level-architecture" aria-label="Link to this section">#</a></h2>
+<p class="interactive-diagram">
+  <a class="button" href="/system-design/diagrams/gaming-leaderboard.html">Open the interactive diagram: Gaming leaderboard architecture</a>
+  <span class="interactive-diagram__note">Standalone page with zoom, light/dark themes and SVG/PNG export, generated with Archify.</span>
+</p>
+
+<figure class="diagram" aria-label="Leaderboard architecture"><figcaption class="diagram__title">Leaderboard architecture</figcaption>
+  <pre class="mermaid">flowchart LR
+    GS[&#34;Game servers&#34;] --&gt;|&#34;POST /scores&#34;| API[&#34;Leaderboard service&lt;br/&gt;stateless&#34;]
+    C((&#34;Game clients&#34;)) --&gt;|&#34;GET top / rank&#34;| API
+    API --&gt; R[(&#34;Redis sorted set&lt;br/&gt;lb:2026-11&lt;br/&gt;primary + replica&#34;)]
+    API --&gt; DB[(&#34;Durable store&lt;br/&gt;scores, match ids&#34;)]
+    API -.-&gt;|&#34;score events&#34;| K[(&#34;Kafka&#34;)]
+    K --&gt; AR[&#34;Archiver&lt;br/&gt;monthly snapshot&#34;]
+    AR --&gt; OS[(&#34;Object storage&lt;br/&gt;past periods&#34;)]
+    R -.-&gt;|&#34;AOF / RDB&#34;| SNAP[(&#34;Snapshots&#34;)]</pre>
+</figure>
+<h2 id="component-responsibilities">Component responsibilities<a class="heading-anchor" href="#component-responsibilities" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Leaderboard service</strong> — stateless HTTP service. Validates the game-server token, checks idempotency, applies the score to Redis and the durable store, and serves all three read queries. Horizontally scaled.</li>
+<li><strong>Redis (primary with replicas)</strong> — the live ranking structure for the current period. Authoritative for <em>rank</em>, never the only copy of <em>score</em>.</li>
+<li><strong>Durable store</strong> — system of record for scores and the match-id idempotency table. Redis can be rebuilt from it.</li>
+<li><strong>Kafka</strong> — score-change events for analytics, archiving and any downstream consumer. Off the critical path.</li>
+<li><strong>Archiver</strong> — at period rollover, snapshots the final board to object storage and creates the next period&rsquo;s key.</li>
+</ul>
+<h2 id="data-flow">Data flow<a class="heading-anchor" href="#data-flow" aria-label="Link to this section">#</a></h2>
+<p><strong>Score update.</strong></p>
+<ol>
+<li>Game server posts the match result with an idempotency key.</li>
+<li>Service inserts <code>match_id</code> into the idempotency table with a conditional insert. If it already exists, return the current score and rank — done, no double count.</li>
+<li><code>ZADD lb:2026-11 GT &lt;newScore&gt; &lt;playerId&gt;</code> — or <code>ZINCRBY</code> if the API delivers a delta.</li>
+<li>Write the new total to the durable store.</li>
+<li>Publish a score-change event to Kafka, fire and forget.</li>
+<li>Return the new score and <code>ZREVRANK</code>.</li>
+</ol>
+<p>Steps 3 and 4 are two stores, so they can diverge. The resolution is stated under Failure handling: the durable store is the system of record, and Redis is reconciled from it.</p>
+<p><strong>Rank read.</strong> <code>ZREVRANK</code> plus <code>ZSCORE</code>, one round trip with a pipeline. No database involvement.</p>
+<p><strong>Relative leaderboard.</strong> <code>ZREVRANK</code> to get the position, then <code>ZREVRANGE rank-4 rank+4 WITHSCORES</code>. Two commands, pipelined. The player ids returned are hydrated with display names from a separate player-profile cache — the leaderboard structure holds ids and scores only, which keeps the 8 GB figure intact.</p>
+<h2 id="deep-dive-when-one-redis-node-is-not-enough">Deep dive: when one Redis node is not enough<a class="heading-anchor" href="#deep-dive-when-one-redis-node-is-not-enough" aria-label="Link to this section">#</a></h2>
+<p>The ranking fits in memory, but a single node may still be the wrong answer for two reasons: throughput, and blast radius.</p>
+<p>At peak this design asks Redis for roughly 12,500 writes and 62,500 reads a second. A single Redis node handles well over 100,000 simple operations a second, so <strong>throughput alone does not force sharding</strong>. Say this explicitly — it is the moment where many designs over-engineer.</p>
+<p>What does force a change:</p>
+<p><strong>Read scaling and availability.</strong> Add <strong>read replicas</strong> and serve <code>ZREVRANK</code>, <code>ZREVRANGE</code> and <code>ZSCORE</code> from them. Replication lag of tens of milliseconds is well inside the one-second freshness requirement. Writes go to the primary. This handles both the read load and the availability target without partitioning.</p>
+<p><strong>If you genuinely must shard</strong> — a board of billions of entries, or write throughput beyond one primary — the hard part is that <strong>rank is a global property</strong>. Hashing players across shards destroys it: no shard can answer &ldquo;what rank is this player?&rdquo; because ranks depend on all the others.</p>
+<p>The workable approach is <strong>partitioning by score range</strong>:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Shard</th>
+      <th>Score range</th>
+      <th>Approximate population</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>0</td>
+      <td>0 – 999</td>
+      <td>60 M</td>
+    </tr>
+    <tr>
+      <td>1</td>
+      <td>1,000 – 4,999</td>
+      <td>28 M</td>
+    </tr>
+    <tr>
+      <td>2</td>
+      <td>5,000 – 19,999</td>
+      <td>10 M</td>
+    </tr>
+    <tr>
+      <td>3</td>
+      <td>20,000 +</td>
+      <td>2 M</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<ul>
+<li><strong>Top 10</strong> comes from the highest shard alone.</li>
+<li><strong>A player&rsquo;s rank</strong> is <code>count of all players in higher shards</code> + <code>ZREVRANK within their shard</code>. The per-shard counts are maintained as cheap counters (<code>ZCARD</code>, cached for a second).</li>
+<li><strong>A score crossing a boundary</strong> means removing the member from one shard and adding it to another — two commands that must not both fail, so they run as a Lua script or with a reconciliation sweep.</li>
+<li><strong>Ranges must be rebalanced</strong> as the score distribution drifts over a month, which is the real operational cost.</li>
+</ul>
+<figure class="diagram" aria-label="Score-range sharding: computing a global rank"><figcaption class="diagram__title">Score-range sharding: computing a global rank</figcaption>
+  <pre class="mermaid">flowchart TB
+    Q[&#34;Rank for player P&lt;br/&gt;score 4820&#34;] --&gt; S[&#34;Locate shard by score&lt;br/&gt;4820 is in shard 1&#34;]
+    S --&gt; H[&#34;Sum populations of&lt;br/&gt;higher shards&lt;br/&gt;shard 2 + shard 3 = 12 M&#34;]
+    S --&gt; L[&#34;ZREVRANK within shard 1&lt;br/&gt;= 170 045&#34;]
+    H --&gt; R[&#34;Global rank&lt;br/&gt;12 000 000 + 170 045 + 1&#34;]
+    L --&gt; R</pre>
+</figure>
+<aside class="callout callout--warning" role="note">
+  <p class="callout__title"><span class="callout__label">Warning</span><span class="callout__heading">Do not shard by player</span></p>
+  <div class="callout__body"><p>Hash-partitioning the player id is the instinctive move and it is wrong here. It gives O(1) score lookups and makes rank unanswerable. The partition key must align with the query, and the query is about order.</p></div>
+</aside><h2 id="deep-dive-ties-resets-and-monotonicity">Deep dive: ties, resets and monotonicity<a class="heading-anchor" href="#deep-dive-ties-resets-and-monotonicity" aria-label="Link to this section">#</a></h2>
+<p><strong>Ties.</strong> Two players on 4,820 both get a rank, and which one is &ldquo;higher&rdquo; is arbitrary unless you decide. Redis breaks ties lexicographically by member, which means a player&rsquo;s rank can change when someone else&rsquo;s score changes to equal theirs. If the product cares, encode the tiebreak into the score itself: store <code>score * 10^k - (timestamp normalised)</code> as a float so that, among equal scores, the earlier achiever ranks higher. This costs precision — a 64-bit float holds 53 bits of integer mantissa, so budget the bits deliberately.</p>
+<p><strong>Monthly reset.</strong> Do not delete and recreate. Use a period-scoped key (<code>lb:2026-11</code>, <code>lb:2026-12</code>) and switch the key the service reads at the boundary:</p>
+<ol>
+<li>Before the boundary, create <code>lb:2026-12</code> empty.</li>
+<li>At the boundary, flip the service&rsquo;s &ldquo;current period&rdquo; — a configuration value, or simply derived from the clock.</li>
+<li>Snapshot <code>lb:2026-11</code> to object storage with <code>ZRANGEBYSCORE</code> in batches, and record the final top N in the durable store.</li>
+<li>Set a TTL on the old Redis key, long enough that in-flight requests for the previous period still work — a week is generous.</li>
+</ol>
+<p>The old board stays readable from the archive, which also gives you the &ldquo;all-time&rdquo; and &ldquo;last month&rdquo; views for free.</p>
+<p><strong>Monotonicity.</strong> A player who has not played should not see their rank improve and then worsen on refresh. This happens when reads hit replicas with different lag. The fix is <strong>sticky reads</strong>: route a player&rsquo;s reads to the same replica for the duration of a session, by hashing the player id to a replica. It does not give global consistency, and it does not need to — it removes the visible flicker, which is the actual requirement.</p>
+<h2 id="scaling">Scaling<a class="heading-anchor" href="#scaling" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Service tier</strong> — stateless, scales horizontally behind a load balancer. At 62,500 peak reads and 2 ms of CPU each, roughly 20 servers at 60% utilisation, call it 30 across three zones.</li>
+<li><strong>Redis reads</strong> — replicas. Each replica adds capacity without adding write load.</li>
+<li><strong>Redis writes</strong> — one primary handles the stated 12,500/s with headroom. Beyond that, score-range sharding as above, or batch updates: accumulate deltas for a second in the service and apply one <code>ZINCRBY</code> per player per batch, which collapses a player finishing several matches quickly into one command.</li>
+<li><strong>Durable store</strong> — 2,500 writes a second to a single table, partitioned by period. Well within one well-provisioned primary; partition by <code>period</code> so each month&rsquo;s data is physically separate and the archive step is a partition drop.</li>
+<li><strong>Player-name hydration</strong> — a separate cache, sized for the long tail of ids appearing in relative windows. Cache misses here must not fail the leaderboard response; return the id and let the client show a placeholder.</li>
+</ul>
+<h2 id="failure-handling">Failure handling<a class="heading-anchor" href="#failure-handling" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Failure</th>
+      <th>Behaviour</th>
+      <th>Recovery</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Redis primary lost</td>
+      <td>Replica promoted by Sentinel or managed failover; writes pause for a few seconds</td>
+      <td>Writes buffer in the service for up to 30 s, then return <code>503</code> to game servers, which retry with their idempotency key</td>
+    </tr>
+    <tr>
+      <td>Redis data lost entirely</td>
+      <td>Ranks unavailable; scores intact in the durable store</td>
+      <td>Rebuild: <code>ZADD</code> in batches from the durable store. 100 M entries at 100,000 ops/s in pipelines ≈ <strong>17 minutes</strong>. This rebuild time is the reason the durable store exists</td>
+    </tr>
+    <tr>
+      <td>Durable store down</td>
+      <td>Reads unaffected; score updates return <code>503</code></td>
+      <td>Game servers retry. Do <strong>not</strong> accept the write into Redis alone — a Redis-only score is unrecoverable</td>
+    </tr>
+    <tr>
+      <td>Redis write succeeded, database write failed</td>
+      <td>Divergence: Redis is ahead</td>
+      <td>A periodic reconciliation job compares the two for recently updated players and corrects Redis to match the record. Because scores only increase, <code>ZADD GT</code> makes correction idempotent</td>
+    </tr>
+    <tr>
+      <td>Kafka down</td>
+      <td>No archiving or analytics</td>
+      <td>Events buffer; the critical path is unaffected because publishing is fire-and-forget</td>
+    </tr>
+    <tr>
+      <td>Replica lag spikes</td>
+      <td>Stale ranks</td>
+      <td>Serve from the primary when lag exceeds one second; shed non-essential reads first</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--tip" role="note">
+  <p class="callout__title"><span class="callout__label">Tip</span><span class="callout__heading">The 17-minute number</span></p>
+  <div class="callout__body"><p>Being able to say how long a rebuild takes, and from where, is what separates &ldquo;we have a durable store&rdquo; from a recovery plan. Compute it: entries ÷ pipelined ops per second.</p></div>
+</aside><h2 id="security">Security<a class="heading-anchor" href="#security" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Score writes are server-to-server only.</strong> A client-submitted score is a cheating vector, full stop. Authenticate game servers with short-lived tokens, and authorise per game mode.</li>
+<li><strong>Validate at the boundary.</strong> Reject points outside the possible range for one match, and rate-limit per player — a player posting 500 match results an hour is either a bug or a bot. See <a href="/system-design/case-studies/rate-limiter/">rate limiter</a>.</li>
+<li><strong>Keep the match log.</strong> Every accepted score traces back to a <code>matchId</code>, which is what makes retrospective invalidation possible when cheating is found. Removing a cheater&rsquo;s score is <code>ZREM</code> plus a durable-store update; removing their <em>history</em> requires the log.</li>
+<li><strong>Do not leak player data.</strong> The leaderboard returns ids and scores; names come from a profile service that applies the player&rsquo;s own privacy settings. A player who has opted out of public boards is excluded at hydration, not at ranking — otherwise their absence changes everyone else&rsquo;s rank.</li>
+<li><strong>Rate-limit reads too.</strong> Relative-window queries are cheap but not free, and a scraper enumerating 100 million ranks is a plausible load spike.</li>
+</ul>
+<h2 id="observability">Observability<a class="heading-anchor" href="#observability" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><code>ZREVRANK</code> and <code>ZREVRANGE</code> latency at p50, p99, p999, split by primary and replica.</li>
+<li>Redis memory used, and the headroom against the configured <code>maxmemory</code>. The leaderboard must never be subject to eviction — set <code>maxmemory-policy noeviction</code> for this instance and alert well before the limit.</li>
+<li>Score-update success rate, idempotency-hit rate (a rising rate means game servers are retrying more, which is a signal about something else).</li>
+<li>Divergence count from the reconciliation job. This should be near zero; a non-zero trend means the dual write is failing silently.</li>
+<li>Replication lag, in milliseconds, against the one-second budget.</li>
+<li>Period-rollover success, as a single alert at the boundary.</li>
+</ul>
+<h2 id="bottlenecks">Bottlenecks<a class="heading-anchor" href="#bottlenecks" aria-label="Link to this section">#</a></h2>
+<p>The binding constraint is <strong>Redis memory and the single primary&rsquo;s write throughput</strong>, in that order. Memory is predictable — 80 bytes per player per period — and alerting on it is straightforward. Write throughput is the one that surprises people, because it is not the steady rate that hurts but a correlated burst: a tournament ending, or a game-server fleet reconnecting after an outage and flushing its retry queues. Batching deltas in the service tier is the cheapest defence.</p>
+<p>A secondary bottleneck is <strong>name hydration</strong>. The relative-window query returns nine arbitrary player ids, which is a near-random access pattern into the profile store with a poor cache hit rate. If p99 drifts, this is usually where it is going.</p>
+<h2 id="design-alternatives">Design alternatives<a class="heading-anchor" href="#design-alternatives" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Approximate rank.</strong> Maintain counters per score bucket (every 100 points) and answer &ldquo;top 2%&rdquo; instead of &ldquo;rank 182,045&rdquo;. Vastly cheaper, shards trivially, and for most products it is what players actually want. Worth proposing: the exact-rank requirement is often an assumption, not a need.</li>
+<li><strong>Relational table with a periodically materialised rank column.</strong> Recompute ranks every minute with a window function, store the result, serve reads from it. Simple, uses infrastructure you already have, and gives minute-stale ranks. A genuinely good answer when the freshness requirement is loose.</li>
+<li><strong>A search engine</strong> (Elasticsearch) with scores as a sortable field. Handles rank via aggregations and is flexible for filtered boards (by region, by platform), but is heavier and slower per query than a sorted set.</li>
+<li><strong>Client-side interpolation.</strong> Fetch the top N and a coarse distribution, and estimate the player&rsquo;s position. Removes the rank query entirely at the cost of precision.</li>
+</ul>
+<h2 id="trade-offs">Trade-offs<a class="heading-anchor" href="#trade-offs" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Redis gives O(log N) rank at the cost of a second system to operate and reconcile.</strong> The dual write to Redis and the durable store is the main source of complexity in this design, and it is the price of fast rank queries.</li>
+<li><strong>Exact rank costs far more than approximate rank.</strong> Ranking 100 million players exactly is the requirement that rules out the simplest designs. Challenge it before building for it.</li>
+<li><strong>Score-range sharding preserves rank but adds rebalancing.</strong> Hash sharding is simpler and cannot answer the question. There is no partitioning scheme that is both simple and order-preserving.</li>
+<li><strong>Encoding a tiebreak into the score buys determinism and spends float precision.</strong> Decide the bit budget deliberately or ties will reappear at the top of the board, where they are most visible.</li>
+<li><strong>Serving reads from replicas meets the latency target and allows stale and non-monotonic ranks.</strong> Sticky reads hide the flicker without fixing the staleness, which is the right trade here but should be said out loud.</li>
+</ul>
+<h2 id="interview-follow-up-questions">Interview follow-up questions<a class="heading-anchor" href="#interview-follow-up-questions" aria-label="Link to this section">#</a></h2>
+<p><strong>&ldquo;Why not just use a database with an index on score?&rdquo;</strong> Top 10 is fine; rank is not. Computing a rank means counting every row above the player&rsquo;s score — tens of millions of index entries per request. A sorted set maintains skip-list span counts, so it answers the same question in O(log N) without counting.</p>
+<p><strong>&ldquo;How do you handle a player whose score puts them in the top 10 for a moment?&rdquo;</strong> Nothing special is needed — <code>ZADD</code> places them, and the next <code>ZREVRANGE 0 9</code> includes them. Top-10 reads are so cheap that caching them is optional; if you do cache, a one-second TTL is enough and keeps the board feeling live.</p>
+<p><strong>&ldquo;What if the leaderboard needs to be per-region as well as global?&rdquo;</strong> One sorted set per region plus the global one: <code>lb:2026-11:eu</code>, <code>lb:2026-11</code>. A score update writes to both, which doubles the write rate — 25,000/s at peak, still inside one primary. Memory grows by the sum of regional populations, not by a multiple, since each player appears in one region.</p>
+<p><strong>&ldquo;Ten million players tie on zero. What happens?&rdquo;</strong> They occupy ranks in an arbitrary order that changes as the set is modified, which looks broken to them. Either exclude zero-score players from the board entirely (the usual product answer), or bucket them and report &ldquo;unranked&rdquo;.</p>
+<p><strong>&ldquo;How would you support an all-time leaderboard?&rdquo;</strong> A separate, permanent sorted set that is never reset, updated by the same write path. Memory grows with total unique players rather than monthly actives — for a game with 500 million lifetime players, 500 M × 80 B = <strong>40 GB</strong>, which is where sharding or a Redis cluster finally becomes necessary.</p>
+<p><strong>&ldquo;A player claims their score is wrong. How do you investigate?&rdquo;</strong> Query the match-id table for that player and period, sum the points, and compare with the durable store and Redis. All three agreeing means the player is mistaken; the durable store disagreeing with the match log means a bug in score application; Redis disagreeing with the durable store means the reconciliation job is not keeping up.</p>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>Why is <code>ZREVRANK</code> O(log N) when <code>COUNT(*)</code> on an indexed column is O(N)?</strong> A skip list stores, on each forward pointer, how many members it skips. Descending the levels and summing those spans yields the rank after about log N hops, without visiting the members. A B-tree index has no such counts, so counting means walking the entries.</p>
+<p><strong>Why can&rsquo;t you shard a leaderboard by player id?</strong> Rank is a global property of the whole population. A shard holding a hash slice of players knows nothing about the players on other shards, so it cannot say how many of them score higher. Partition by score range instead, and sum the populations of the higher ranges.</p>
+<p><strong>What makes a score update idempotent, and why does it matter here?</strong> A <code>matchId</code> recorded in a conditional insert, plus <code>ZADD GT</code> so a replay cannot lower or double a score. It matters because scores only increase: a double-counted retry is a permanent, invisible error that corrupts the board and cannot be detected from the score alone.</p>
+<p><strong>Redis loses all its data. What is the user-visible impact and how long does it last?</strong> Ranks and the top 10 are unavailable; scores are safe in the durable store. Rebuilding 100 million entries with pipelined <code>ZADD</code> at ~100,000 ops/s takes about 17 minutes, during which the service can serve scores but not ranks.</p>
+<p><strong>Why hold only ids and scores in the sorted set?</strong> It keeps the structure at 80 bytes per player, so a 100-million-player board fits in 8 GB and needs no sharding. Display names, avatars and country flags are fetched from a profile cache at render time, where they can also respect the player&rsquo;s privacy settings.</p>
+<h2 id="summary">Summary<a class="heading-anchor" href="#summary" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>The hard problem is the <strong>rank query</strong>, not storing scores. A relational <code>COUNT(*)</code> above a score is O(N) and cannot serve 62,500 reads a second.</li>
+<li><strong>Redis sorted sets</strong> give O(log N) <code>ZADD</code>, <code>ZREVRANK</code> and <code>ZREVRANGE</code>, which answers all three read patterns directly.</li>
+<li>100 million players × ~80 bytes = <strong>8 GB</strong>: the whole global ranking fits in memory on one node. Compute this before designing a distributed ranking system you do not need.</li>
+<li>Scale reads with <strong>replicas</strong>; shard only if forced, and then <strong>by score range</strong>, never by player id, because rank is a global property.</li>
+<li>The <strong>durable store is the system of record</strong>; Redis is a fast index that can be rebuilt from it in minutes. Reconcile the two, and know the rebuild time.</li>
+<li>Score writes come from <strong>game servers with idempotency keys</strong>. A client that can post its own score is the cheat.</li>
+<li>Periods are <strong>separate keys</strong>, archived at rollover. Never delete and recreate the live board.</li>
+</ul>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/system-design/building-blocks/caching-strategies/">Caching Strategies</a></li>
+<li><a href="/system-design/building-blocks/choosing-a-database/">Choosing a Database</a></li>
+<li><a href="/system-design/building-blocks/consistent-hashing/">Consistent Hashing</a></li>
+<li><a href="/system-design/case-studies/flash-sale/">Designing a Flash Sale</a></li>
+<li><a href="/system-design/case-studies/rate-limiter/">Designing a Rate Limiter</a></li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Alex Xu and Sahn Lam. <em>System Design Interview — An Insider&rsquo;s Guide, Volume 2</em>. Chapter on a real-time gaming leaderboard.</li>
+<li>Redis documentation: sorted sets, <code>ZADD</code> with <code>GT</code>/<code>LT</code>, <code>ZREVRANK</code>, and the skip-list implementation notes in <code>t_zset.c</code>.</li>
+<li>William Pugh. <em>Skip Lists: A Probabilistic Alternative to Balanced Trees</em> (1990) — the structure that makes rank queries logarithmic.</li>
+<li>Redis memory optimisation guide, for the per-entry overhead figures behind the 80-byte estimate.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/flash-sale/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Flash Sale</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/choosing-a-database/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Choosing a database</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/consistent-hashing/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Consistent hashing</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/news-feed/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">News Feed</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/rate-limiter/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Rate Limiter</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/system-design/case-studies/file-storage-sync/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">File Storage and Sync</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/system-design/case-studies/hotel-reservation/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Hotel reservation</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#functional-requirements">Functional requirements</a></li>
+    <li><a href="#nonfunctional-requirements">Nonfunctional requirements</a></li>
+    <li><a href="#traffic-and-capacity-estimates">Traffic and capacity estimates</a></li>
+    <li><a href="#api-design">API design</a></li>
+    <li><a href="#data-model">Data model</a></li>
+    <li><a href="#why-rank-queries-are-hard">Why rank queries are hard</a>
+      <ul>
+        <li><a href="#option-a--a-relational-table">Option A — a relational table</a></li>
+        <li><a href="#option-b--redis-sorted-set-chosen">Option B — Redis sorted set (chosen)</a></li>
+        <li><a href="#option-c--a-counting-structure-of-your-own">Option C — a counting structure of your own</a></li>
+      </ul>
+    </li>
+    <li><a href="#high-level-architecture">High-level architecture</a></li>
+    <li><a href="#component-responsibilities">Component responsibilities</a></li>
+    <li><a href="#data-flow">Data flow</a></li>
+    <li><a href="#deep-dive-when-one-redis-node-is-not-enough">Deep dive: when one Redis node is not enough</a></li>
+    <li><a href="#deep-dive-ties-resets-and-monotonicity">Deep dive: ties, resets and monotonicity</a></li>
+    <li><a href="#scaling">Scaling</a></li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#security">Security</a></li>
+    <li><a href="#observability">Observability</a></li>
+    <li><a href="#bottlenecks">Bottlenecks</a></li>
+    <li><a href="#design-alternatives">Design alternatives</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">System Design Interview Knowledge Hub</p>
+      <p>Frame the problem. Size it. Defend the design.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/system-design/about/">About &amp; conventions</a></li><li><a href="/system-design/tags/">All tags</a></li>
+      <li><a href="/system-design/index.xml">RSS feed</a></li>
+      <li><a href="/system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/system-design/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+<script src="/system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

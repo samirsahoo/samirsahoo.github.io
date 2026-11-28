@@ -1,0 +1,703 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Designing a Proximity Service (Nearby Places) · System Design Interview Knowledge Hub</title>
+<meta name="description" content="Designing &#39;find restaurants near me&#39; with the 18-step framework: requirements and estimates, why latitude and longitude range queries are slow, geohash (prefixes, precision, boundary issues, neighbours), quadtrees built in memory, Google S2, a read-heavy architecture with a business service and location-based service, and why read replicas beat sharding here.">
+<link rel="canonical" href="https://samirsahoo.github.io/system-design/case-studies/proximity-service/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="System Design Interview Knowledge Hub">
+<meta property="og:title" content="Designing a Proximity Service (Nearby Places)">
+<meta property="og:description" content="Designing &#39;find restaurants near me&#39; with the 18-step framework: requirements and estimates, why latitude and longitude range queries are slow, geohash (prefixes, precision, boundary issues, neighbours), quadtrees built in memory, Google S2, a read-heavy architecture with a business service and location-based service, and why read replicas beat sharding here.">
+<meta property="og:url" content="https://samirsahoo.github.io/system-design/case-studies/proximity-service/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Designing a Proximity Service (Nearby Places)">
+<meta name="twitter:description" content="Designing &#39;find restaurants near me&#39; with the 18-step framework: requirements and estimates, why latitude and longitude range queries are slow, geohash (prefixes, precision, boundary issues, neighbours), quadtrees built in memory, Google S2, a read-heavy architecture with a business service and location-based service, and why read replicas beat sharding here.">
+<meta name="keywords" content="system-design, case-study, geospatial, geohash, quadtree, caching">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"Designing 'find restaurants near me' with the 18-step framework: requirements and estimates, why latitude and longitude range queries are slow, geohash (prefixes, precision, boundary issues, neighbours), quadtrees built in memory, Google S2, a read-heavy architecture with a business service and location-based service, and why read replicas beat sharding here.","headline":"Designing a Proximity Service (Nearby Places)","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, case-study, geospatial, geohash, quadtree, caching","proficiencyLevel":"Advanced","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/case-studies/proximity-service/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/","name":"System Design Case Studies","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/proximity-service/","name":"Proximity Service","position":3}]}
+</script>
+
+<link rel="icon" href="/system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/system-design/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-case-studies">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/system-design/" aria-label="System Design Interview Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/system-design/search/" method="get" data-index="/system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/system-design/learning-paths/">Learning paths</a>
+      <a href="/system-design/glossary/">Glossary</a>
+      <a href="/system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/learning-paths/">Learning Paths</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/learning-paths/system-design-interview/">System design interview</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/building-blocks/">System Design Building Blocks</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/back-of-the-envelope-estimation/">Back-of-the-envelope estimation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/scaling-from-zero-to-millions/">Scaling to millions of users</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/load-balancing/">Load balancing and proxies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/caching-strategies/">Caching strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/consistent-hashing/">Consistent hashing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/cap-theorem-and-pacelc/">CAP and PACELC</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/choosing-a-database/">Choosing a database</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/unique-id-generation/">Unique ID generation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Queues and delivery semantics</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/real-time-communication/">Real-time communication</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/deployment-strategies/">Deployment strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/security-fundamentals/">Security fundamentals</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/dns-and-web-request-lifecycle/">DNS and the request lifecycle</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/probabilistic-data-structures/">Probabilistic data structures</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/system-design/case-studies/">System Design Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/order-management-system/">Order Management System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/url-shortener/">URL Shortener</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/rate-limiter/">Rate Limiter</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/payment-system/">Payment System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/proximity-service/" aria-current="page">Proximity Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/chat-system/">Chat System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/news-feed/">News Feed</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/notification-service/">Notification Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/video-streaming/">Video Streaming</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/web-crawler/">Web Crawler</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/search-autocomplete/">Search Autocomplete</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-key-value-store/">Distributed Key-Value Store</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/collaborative-editing/">Collaborative Editing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/stock-exchange/">Stock Exchange</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ride-sharing/">Ride Sharing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/metrics-monitoring/">Metrics and Alerting</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/flash-sale/">Flash Sale</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/file-storage-sync/">File Storage and Sync</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/gaming-leaderboard/">Gaming leaderboard</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/hotel-reservation/">Hotel reservation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/nearby-friends/">Nearby friends</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/maps-and-routing/">Maps and routing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-message-queue/">Distributed message queue</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ad-click-aggregation/">Ad click aggregation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-email/">Distributed email</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/object-storage/">Object storage</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/digital-wallet/">Digital wallet</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/system-design/">Home</a></li>
+    <li><a href="/system-design/case-studies/">System Design Case Studies</a></li>
+    <li><span aria-current="page">Proximity Service</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Designing a Proximity Service (Nearby Places)</h1><p class="article__lede" itemprop="description">Designing &#39;find restaurants near me&#39; with the 18-step framework: requirements and estimates, why latitude and longitude range queries are slow, geohash (prefixes, precision, boundary issues, neighbours), quadtrees built in memory, Google S2, a read-heavy architecture with a business service and location-based service, and why read replicas beat sharding here.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--advanced">Advanced</span></li>
+  <li>14 min read</li>
+  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/case-study/">#Case-Study</a><a class="tag" href="/system-design/tags/geospatial/">#Geospatial</a><a class="tag" href="/system-design/tags/geohash/">#Geohash</a><a class="tag" href="/system-design/tags/quadtree/">#Quadtree</a><a class="tag" href="/system-design/tags/caching/">#Caching</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/system-design/introduction/">Introduction</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#functional-requirements">Functional requirements</a></li>
+    <li><a href="#nonfunctional-requirements">Nonfunctional requirements</a></li>
+    <li><a href="#capacity-estimates">Capacity estimates</a></li>
+    <li><a href="#api-design">API design</a></li>
+    <li><a href="#data-model">Data model</a></li>
+    <li><a href="#why-not-just-query-latitude-and-longitude">Why not just query latitude and longitude?</a></li>
+    <li><a href="#option-1-geohash">Option 1: geohash</a></li>
+    <li><a href="#option-2-quadtree">Option 2: quadtree</a></li>
+    <li><a href="#option-3-google-s2-and-others">Option 3: Google S2 and others</a></li>
+    <li><a href="#high-level-architecture">High-level architecture</a></li>
+    <li><a href="#component-responsibilities">Component responsibilities</a></li>
+    <li><a href="#data-flow">Data flow</a></li>
+    <li><a href="#deep-dive-the-boundary-problem-and-why-it-decides-the-implementation">Deep dive: the boundary problem, and why it decides the implementation</a>
+      <ul>
+        <li><a href="#sparse-and-dense-cells">Sparse and dense cells</a></li>
+      </ul>
+    </li>
+    <li><a href="#deep-dive-it-fits-on-one-server-so-do-not-shard">Deep dive: it fits on one server, so do not shard</a></li>
+    <li><a href="#caching">Caching</a></li>
+    <li><a href="#database-selection-and-scaling">Database selection and scaling</a></li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#security-and-privacy">Security and privacy</a></li>
+    <li><a href="#observability">Observability</a></li>
+    <li><a href="#bottlenecks">Bottlenecks</a></li>
+    <li><a href="#design-alternatives">Design alternatives</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="overview">Overview<a class="heading-anchor" href="#overview" aria-label="Link to this section">#</a></h2>
+<p>A <strong>proximity service</strong> answers &ldquo;what is near me?&rdquo;: restaurants within 1 km, hotels near a landmark, drivers near a pickup point. Yelp and Google Maps rely on one. The interesting part is the <strong>geospatial index</strong>: how to find nearby points among hundreds of millions quickly. This design follows the <a href="/system-design/introduction/">18-step framework</a>.</p>
+<h2 id="functional-requirements">Functional requirements<a class="heading-anchor" href="#functional-requirements" aria-label="Link to this section">#</a></h2>
+<ol>
+<li>Given a location (latitude, longitude) and a radius, return businesses within the radius, optionally filtered by category.</li>
+<li>Business owners add, update or delete businesses; changes may appear the next day.</li>
+<li>Users view business details.</li>
+</ol>
+<h2 id="nonfunctional-requirements">Nonfunctional requirements<a class="heading-anchor" href="#nonfunctional-requirements" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Low latency</strong> search (p99 &lt; 200 ms).</li>
+<li><strong>High availability</strong> and handling of peak traffic in dense cities at lunchtime.</li>
+<li><strong>Read-heavy:</strong> searches vastly outnumber business updates.</li>
+<li>Data privacy: user locations are sensitive and not stored longer than needed.</li>
+</ul>
+<h2 id="capacity-estimates">Capacity estimates<a class="heading-anchor" href="#capacity-estimates" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Assumption</th>
+      <th>Value</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Daily active users</td>
+      <td>100 million</td>
+    </tr>
+    <tr>
+      <td>Searches per user per day</td>
+      <td>5</td>
+    </tr>
+    <tr>
+      <td>Businesses</td>
+      <td>200 million</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<ul>
+<li>Search QPS: 100 M × 5 / 86,400 ≈ <strong>5,800/s</strong> (peak several times higher).</li>
+<li>Geospatial index size: 200 M businesses × (8-byte ID + geohash/coordinates ≈ 24 bytes) ≈ <strong>6 GB</strong> with overhead. A quadtree over the same data is smaller still, on the order of 2 GB. Either way it <strong>fits in memory on one server</strong>.</li>
+<li>Business details: 200 M × 1 KB ≈ 200 GB — a normal database with caching.</li>
+</ul>
+<h2 id="api-design">API design<a class="heading-anchor" href="#api-design" aria-label="Link to this section">#</a></h2>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-http" data-lang="http"><span class="line"><span class="cl"><span class="err">GET /v1/search/nearby?lat=37.776&amp;lon=-122.416&amp;radius=1000&amp;category=restaurant
+</span></span></span><span class="line"><span class="cl"><span class="err">200 OK
+</span></span></span><span class="line"><span class="cl"><span class="err">{ &#34;total&#34;: 42, &#34;businesses&#34;: [ { &#34;id&#34;: 343, &#34;name&#34;: &#34;...&#34;, &#34;distanceM&#34;: 120 }, ... ] }
+</span></span></span><span class="line"><span class="cl"><span class="err">
+</span></span></span><span class="line"><span class="cl"><span class="err">GET  /v1/businesses/343
+</span></span></span><span class="line"><span class="cl"><span class="err">POST /v1/businesses        PUT /v1/businesses/343        DELETE /v1/businesses/343
+</span></span></span></code></pre></div><p>Paginate search results; the client fetches details for the visible page only.</p>
+<h2 id="data-model">Data model<a class="heading-anchor" href="#data-model" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><code>business(id, name, address, category, lat, lon, ...)</code> — relational, read-heavy.</li>
+<li><code>geospatial_index</code> — derived from <code>business</code>: geohash → business IDs, or an in-memory quadtree.</li>
+</ul>
+<h2 id="why-not-just-query-latitude-and-longitude">Why not just query latitude and longitude?<a class="heading-anchor" href="#why-not-just-query-latitude-and-longitude" aria-label="Link to this section">#</a></h2>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-sql" data-lang="sql"><span class="line"><span class="cl"><span class="k">SELECT</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">business</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="k">WHERE</span><span class="w"> </span><span class="n">lat</span><span class="w"> </span><span class="k">BETWEEN</span><span class="w"> </span><span class="p">:</span><span class="n">lat</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="p">:</span><span class="n">d</span><span class="w"> </span><span class="k">AND</span><span class="w"> </span><span class="p">:</span><span class="n">lat</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">:</span><span class="n">d</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="k">AND</span><span class="w"> </span><span class="n">lon</span><span class="w"> </span><span class="k">BETWEEN</span><span class="w"> </span><span class="p">:</span><span class="n">lon</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="p">:</span><span class="n">d</span><span class="w"> </span><span class="k">AND</span><span class="w"> </span><span class="p">:</span><span class="n">lon</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">:</span><span class="n">d</span><span class="p">;</span><span class="w">
+</span></span></span></code></pre></div><p>Even with indexes on <code>lat</code> and <code>lon</code>, a B-tree index works on <strong>one dimension</strong>: the database fetches every business in the latitude band (a strip around the whole planet) and every business in the longitude band, then intersects them. That is far too much data. We need to map two dimensions to one, so that <strong>nearby points have nearby keys</strong>.</p>
+<h2 id="option-1-geohash">Option 1: geohash<a class="heading-anchor" href="#option-1-geohash" aria-label="Link to this section">#</a></h2>
+<p>Geohash recursively divides the world into grids:</p>
+<ol>
+<li>Split the planet along the equator and prime meridian: longitude [−180, 0] → bit 0, [0, 180] → bit 1; latitude [−90, 0] → 0, [0, 90] → 1.</li>
+<li>Divide each cell into four again, alternating longitude and latitude bits.</li>
+<li>Encode the bits in base32: <code>9q8yyk</code> is a cell in San Francisco.</li>
+</ol>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Geohash length</th>
+      <th>Cell size (approx.)</th>
+      <th>Use for radius</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>4</td>
+      <td>39 km × 19.5 km</td>
+      <td>20 km</td>
+    </tr>
+    <tr>
+      <td>5</td>
+      <td>4.9 km × 4.9 km</td>
+      <td>2 km</td>
+    </tr>
+    <tr>
+      <td>6</td>
+      <td>1.2 km × 0.6 km</td>
+      <td>1 km / 500 m</td>
+    </tr>
+    <tr>
+      <td>7</td>
+      <td>153 m × 153 m</td>
+      <td>—</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Shared prefix ⇒ nearby.</strong> All businesses in a cell share its prefix, so search becomes a prefix (range) query on an ordinary index:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-sql" data-lang="sql"><span class="line"><span class="cl"><span class="k">SELECT</span><span class="w"> </span><span class="n">business_id</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">geohash_index</span><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="n">geohash</span><span class="w"> </span><span class="k">LIKE</span><span class="w"> </span><span class="s1">&#39;9q8yy%&#39;</span><span class="p">;</span><span class="w">
+</span></span></span></code></pre></div><p><strong>Boundary issues:</strong> two points can be very close but in different cells with no common prefix (on either side of the equator or a cell edge). The fix is to search the user&rsquo;s cell <strong>plus its eight neighbours</strong>, which are computable from the geohash. If too few results come back, drop a character (a larger cell) and repeat.</p>
+<p>Geohash is simple, fits any database with a string index (or Redis <code>GEOSEARCH</code>), and updates are trivial (recompute one row&rsquo;s geohash).</p>
+<h2 id="option-2-quadtree">Option 2: quadtree<a class="heading-anchor" href="#option-2-quadtree" aria-label="Link to this section">#</a></h2>
+<p>A <strong>quadtree</strong> is an in-memory tree that recursively splits a region into four quadrants <strong>until no leaf has more than, say, 100 businesses</strong>. Dense downtown areas get deep, small cells; oceans stay as one big leaf. This adapts to density, which fixed geohash grids do not (a single geohash cell in Manhattan may hold thousands of businesses, while one in the ocean holds none).</p>
+<figure class="diagram" aria-label="A quadtree splits only where businesses are dense"><figcaption class="diagram__title">A quadtree splits only where businesses are dense</figcaption>
+  <pre class="mermaid">flowchart TD
+    W[&#34;World: 200 M businesses&#34;] --&gt; NW[&#34;NW quadrant&#34;]
+    W --&gt; NE[&#34;NE quadrant&#34;]
+    W --&gt; SW[&#34;SW quadrant&lt;br/&gt;(leaf: 40)&#34;]
+    W --&gt; SE[&#34;SE quadrant&#34;]
+    NE --&gt; NE1[&#34;... leaf ≤ 100&#34;]
+    NE --&gt; NE2[&#34;... split further&lt;br/&gt;(dense city)&#34;]</pre>
+</figure>
+<ul>
+<li><strong>Search:</strong> walk from the root to the leaf containing the user; if it has enough businesses, return them, otherwise add businesses from neighbouring leaves.</li>
+<li><strong>Build:</strong> at server start-up, from all businesses: O(n log n), a few minutes for 200 million. While building, the server cannot serve traffic, so <strong>roll out new server versions to a small subset of servers at a time</strong> to avoid a brownout.</li>
+<li><strong>Updates:</strong> adding or removing a business means updating the tree in memory (and rebalancing). Since updates may be applied the next day, rebuild nightly or apply incremental changes carefully (locking).</li>
+</ul>
+<h2 id="option-3-google-s2-and-others">Option 3: Google S2 and others<a class="heading-anchor" href="#option-3-google-s2-and-others" aria-label="Link to this section">#</a></h2>
+<p><strong>S2</strong> maps the sphere onto a <strong>Hilbert curve</strong>, giving each cell a 64-bit ID where nearby points tend to have nearby IDs. It handles arbitrary regions (geofences) well and is used by Google Maps and Tinder. <strong>R-trees</strong> (PostGIS, spatial indexes in databases) are another classic.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      <th>Geohash</th>
+      <th>Quadtree</th>
+      <th>S2</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Storage</td>
+      <td>Database index or Redis</td>
+      <td>In memory on each server</td>
+      <td>Library + database/in-memory</td>
+    </tr>
+    <tr>
+      <td>Adapts to density</td>
+      <td>No (fixed precision)</td>
+      <td><strong>Yes</strong></td>
+      <td>Yes (cell coverings)</td>
+    </tr>
+    <tr>
+      <td>Updates</td>
+      <td>Trivial</td>
+      <td>Tree updates or rebuild</td>
+      <td>Moderate</td>
+    </tr>
+    <tr>
+      <td>Complexity</td>
+      <td>Low</td>
+      <td>Medium</td>
+      <td>Higher</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Choice:</strong> geohash in the database (or Redis) for simplicity and easy updates; consider a quadtree when density varies hugely and &ldquo;k nearest&rdquo; queries are common.</p>
+<h2 id="high-level-architecture">High-level architecture<a class="heading-anchor" href="#high-level-architecture" aria-label="Link to this section">#</a></h2>
+<p class="interactive-diagram">
+  <a class="button" href="/system-design/diagrams/proximity-service.html">Open the interactive diagram: Proximity service architecture</a>
+  <span class="interactive-diagram__note">Standalone page with zoom, light/dark themes and SVG/PNG export, generated with Archify.</span>
+</p>
+
+<figure class="diagram" aria-label="Proximity service architecture"><figcaption class="diagram__title">Proximity service architecture</figcaption>
+  <pre class="mermaid">flowchart LR
+    U((Users)) --&gt; LB[Load balancer]
+    LB -- &#34;/search/nearby&#34; --&gt; LBS[Location-based service&lt;br/&gt;stateless, read-only]
+    LB -- &#34;/businesses&#34; --&gt; BS[Business service]
+    LBS --&gt; GC[(Redis: geohash → IDs)]
+    LBS --&gt; RR[(Read replicas)]
+    BS --&gt; P[(Primary DB)]
+    BS --&gt; BC[(Cache: business details)]
+    P -- replication --&gt; RR
+    P -. &#34;nightly job rebuilds index&#34; .-&gt; GC</pre>
+</figure>
+<h2 id="component-responsibilities">Component responsibilities<a class="heading-anchor" href="#component-responsibilities" aria-label="Link to this section">#</a></h2>
+<p>The system splits cleanly into two services:</p>
+<ul>
+<li><strong>Location-based service (LBS):</strong> given a location and radius, return nearby business IDs. Read-only, high QPS, stateless, scales horizontally.</li>
+<li><strong>Business service:</strong> CRUD for businesses (low QPS writes) and business details (high QPS reads, cacheable).</li>
+</ul>
+<h2 id="data-flow">Data flow<a class="heading-anchor" href="#data-flow" aria-label="Link to this section">#</a></h2>
+<ol>
+<li>The client sends location and radius.</li>
+<li>The LBS computes the geohash precision for the radius, the user&rsquo;s cell and its eight neighbours.</li>
+<li>It fetches business IDs for those nine cells (Redis or the index table on replicas).</li>
+<li>It computes exact distances, filters by radius and category, sorts and paginates.</li>
+<li>The client fetches details for the visible businesses from the business service (served mostly from cache).</li>
+</ol>
+<h2 id="deep-dive-the-boundary-problem-and-why-it-decides-the-implementation">Deep dive: the boundary problem, and why it decides the implementation<a class="heading-anchor" href="#deep-dive-the-boundary-problem-and-why-it-decides-the-implementation" aria-label="Link to this section">#</a></h2>
+<p>Every grid-based geospatial index has the same flaw, and handling it is most of the real work.</p>
+<p>A geohash prefix defines a rectangular cell. Two points can be metres apart and share no prefix, because they sit either side of a cell boundary:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">point A  geohash  u09tvw1...      (just west of a boundary)
+</span></span><span class="line"><span class="cl">point B  geohash  u09tvw3...      -&gt; same 7-char prefix, found
+</span></span><span class="line"><span class="cl">point C  geohash  u09tvx0...      -&gt; differs at char 7, NOT found by a prefix query
+</span></span></code></pre></div><p>Point C may be 10 metres from A. A naive prefix query misses it entirely, so the &ldquo;nearest restaurant&rdquo; is sometimes the second-nearest, which is a visible product defect rather than a rounding error.</p>
+<p><strong>The fix: always query the cell plus its eight neighbours.</strong> Geohash neighbour computation is a known algorithm (decode, step one cell in each direction, re-encode), so a search becomes nine prefix queries instead of one, the results are unioned, exact distances are computed, and the set is filtered and sorted.</p>
+<figure class="diagram" aria-label="Query the cell and its eight neighbours, then filter by true distance"><figcaption class="diagram__title">Query the cell and its eight neighbours, then filter by true distance</figcaption>
+  <pre class="mermaid">flowchart TB
+    subgraph G[&#34;3 x 3 cells around the user&#34;]
+        NW[&#34;NW&#34;] --- N[&#34;N&#34;] --- NE[&#34;NE&#34;]
+        W[&#34;W&#34;] --- C[&#34;centre&lt;br/&gt;user is here&#34;] --- E[&#34;E&#34;]
+        SW[&#34;SW&#34;] --- S[&#34;S&#34;] --- SE[&#34;SE&#34;]
+    end
+    G --&gt; U[&#34;Union of 9 prefix queries&#34;]
+    U --&gt; D[&#34;Compute true distance&lt;br/&gt;(haversine) for each&#34;]
+    D --&gt; F[&#34;Filter to radius,&lt;br/&gt;sort, take top N&#34;]</pre>
+</figure>
+<p>This also fixes a second problem: the search radius may exceed one cell. If the user asks for 5 km and the chosen precision gives 1.2 km cells, nine cells cover only about 3.6 km across — so the precision must be chosen from the radius, and for large radii more rings are needed.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Geohash length</th>
+      <th>Cell size (approx.)</th>
+      <th>Suits a radius of</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>4</td>
+      <td>39 km × 20 km</td>
+      <td>20 km+</td>
+    </tr>
+    <tr>
+      <td>5</td>
+      <td>4.9 km × 4.9 km</td>
+      <td>2–5 km</td>
+    </tr>
+    <tr>
+      <td>6</td>
+      <td>1.2 km × 0.6 km</td>
+      <td>500 m – 1 km</td>
+    </tr>
+    <tr>
+      <td>7</td>
+      <td>153 m × 153 m</td>
+      <td>under 200 m</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>So the service picks the precision from the requested radius, then queries that cell and its neighbours. Supporting several radii means <strong>indexing each business at several precisions</strong> — a row per (precision, geohash) — which multiplies the index rows by the number of supported precisions but keeps every query a simple prefix match.</p>
+<h3 id="sparse-and-dense-cells">Sparse and dense cells<a class="heading-anchor" href="#sparse-and-dense-cells" aria-label="Link to this section">#</a></h3>
+<p>Grid cells are uniform; businesses are not. A cell covering central Paris holds thousands; one covering farmland holds none.</p>
+<ul>
+<li><strong>Dense cells</strong> make a query return far more candidates than needed, so the distance-and-sort step dominates. Mitigate by using a finer precision in dense areas, or by capping candidates per cell and accepting approximate results for &ldquo;show me 20 nearby&rdquo; (which is all the product needs).</li>
+<li><strong>Sparse cells</strong> mean nine cells may contain nothing, and the user still expects a result. Handle it by expanding outward — query a wider ring, or step to a coarser precision — until enough candidates are found. A rural query is therefore slower and touches more cells, which is worth stating in the latency budget.</li>
+</ul>
+<p>This non-uniformity is exactly what a <strong>quadtree</strong> addresses: it subdivides only where density requires, so leaf nodes hold a bounded number of points regardless of location. The cost is a tree that must be built in memory and rebalanced as data changes, against a geohash&rsquo;s stateless, indexable string that any database can store. For data that changes rarely — which business listings do — the geohash&rsquo;s simplicity usually wins, and that is the trade to state.</p>
+<h2 id="deep-dive-it-fits-on-one-server-so-do-not-shard">Deep dive: it fits on one server, so do not shard<a class="heading-anchor" href="#deep-dive-it-fits-on-one-server-so-do-not-shard" aria-label="Link to this section">#</a></h2>
+<p>The estimates established that the geospatial index is a few gigabytes. That single fact should change the shape of the answer, and it is the most common place this design is over-engineered.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">200 M businesses × ~32 B (id + geohash + coordinates)   ≈ 6 GB
+</span></span><span class="line"><span class="cl">with several precisions indexed                         ≈ 20-30 GB
+</span></span><span class="line"><span class="cl">business detail records (name, hours, photos refs)      ≈ 200 GB
+</span></span></code></pre></div><p>So the index is comfortably within one machine&rsquo;s memory, and the detail records fit on one well-provisioned node with replicas.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Pressure</th>
+      <th>Right response</th>
+      <th>Wrong response</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Read load (thousands of QPS)</td>
+      <td>Read replicas and caching</td>
+      <td>Sharding</td>
+    </tr>
+    <tr>
+      <td>Index size (tens of GB)</td>
+      <td>Nothing — it fits</td>
+      <td>Sharding</td>
+    </tr>
+    <tr>
+      <td>Business details (200 GB)</td>
+      <td>One node with replicas; shard by business id only if it grows</td>
+      <td>Shard by geohash</td>
+    </tr>
+    <tr>
+      <td>Write load (listings change rarely)</td>
+      <td>Nothing</td>
+      <td>Anything</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Sharding by geohash would be actively harmful.</strong> The boundary problem means a query already spans nine cells; if those cells live on different shards, one user request becomes nine cross-shard queries. And geographic sharding guarantees hot shards, because population is not uniform — the shard holding Tokyo would receive orders of magnitude more traffic than the one holding the Pacific.</p>
+<p>If the dataset genuinely outgrew one machine, the right partition key would be <strong>business id</strong> for the detail records, with the geospatial index replicated in full to every query node — because the index is small and the details are large. Saying that explicitly is more valuable than naming a shard key.</p>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">The read:write ratio is the whole story</span></p>
+  <div class="callout__body"><p>Business listings change a few thousand times a day and are queried thousands of times a second. That is a read-heavy, small-dataset, rarely-updated workload — the easiest shape there is. Replicas and caching solve it completely, and the index can even be rebuilt offline and shipped as an immutable snapshot, which removes update consistency as a concern altogether.</p></div>
+</aside><h2 id="caching">Caching<a class="heading-anchor" href="#caching" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Geohash cell → business IDs, for each precision used, in Redis (a few GB).</li>
+<li>Business ID → details, in Redis.</li>
+<li>Caching by raw user coordinates is useless (every location differs); caching by <strong>cell</strong> works because many users share cells.</li>
+</ul>
+<h2 id="database-selection-and-scaling">Database selection and scaling<a class="heading-anchor" href="#database-selection-and-scaling" aria-label="Link to this section">#</a></h2>
+<p>Writes are rare; reads are many; the dataset fits on one server. So: <strong>do not jump to sharding</strong>. The whole geospatial index fits in the working set of a modern database server, so the bottleneck is read throughput, solved with <strong>read replicas</strong> (and caching), which are far simpler than application-level sharding. Business details (200 GB) may be sharded by business ID if needed, but replicas usually suffice.</p>
+<p>Deploy in several regions close to users; data is mostly static, so asynchronous replication to regional replicas works well.</p>
+<h2 id="failure-handling">Failure handling<a class="heading-anchor" href="#failure-handling" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Cache miss storms after a restart: warm caches before taking traffic.</li>
+<li>Replica lag: newly added businesses appear later — acceptable per requirements.</li>
+<li>Quadtree option: staggered restarts so rebuilding servers never take a large share of capacity offline.</li>
+</ul>
+<h2 id="security-and-privacy">Security and privacy<a class="heading-anchor" href="#security-and-privacy" aria-label="Link to this section">#</a></h2>
+<p>Do not log precise user locations; round or discard them after the search. Rate-limit search APIs to prevent scraping of the business database. Authenticate business owners for updates.</p>
+<h2 id="observability">Observability<a class="heading-anchor" href="#observability" aria-label="Link to this section">#</a></h2>
+<p>Search latency per region, results-per-query distribution (too few results means the precision choice is wrong), cache hit rates, replica lag.</p>
+<h2 id="bottlenecks">Bottlenecks<a class="heading-anchor" href="#bottlenecks" aria-label="Link to this section">#</a></h2>
+<p>Dense areas with huge numbers of businesses per cell (paginate, choose finer precision, or switch to a quadtree), and lunchtime peaks in big cities.</p>
+<h2 id="design-alternatives">Design alternatives<a class="heading-anchor" href="#design-alternatives" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>PostGIS with a GiST (R-tree) index for a single-database solution.</li>
+<li>Elasticsearch <code>geo_point</code> with <code>geo_distance</code> queries, combining text search and location.</li>
+<li>Redis <code>GEOADD</code>/<code>GEOSEARCH</code> (geohash-based sorted sets).</li>
+</ul>
+<h2 id="trade-offs">Trade-offs<a class="heading-anchor" href="#trade-offs" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Geohash: simple and update-friendly, but not density-adaptive and needs neighbour queries.</li>
+<li>Quadtree: adaptive, but in-memory, slower to build and harder to update.</li>
+<li>Read replicas over sharding: simpler, at the cost of replication lag for new businesses.</li>
+</ul>
+<h2 id="interview-follow-up-questions">Interview follow-up questions<a class="heading-anchor" href="#interview-follow-up-questions" aria-label="Link to this section">#</a></h2>
+<p><strong>How would you return the k nearest businesses rather than all within a radius?</strong> Expand the search ring by ring (geohash neighbours or quadtree leaves) until k candidates are found, then sort by distance.</p>
+<p><strong>How would you support moving objects such as drivers?</strong> Very different write load: drivers update every few seconds, so keep their positions in memory (Redis geo sets) with short TTLs, and shard by region.</p>
+<p><strong>Why is caching by user location ineffective?</strong> Coordinates are almost always unique; cache by geohash cell instead.</p>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>What is the boundary problem, and what is the fix?</strong> Two points metres apart can fall in adjacent grid cells and share no geohash prefix, so a single prefix query misses the genuinely nearest result. The fix is to query the cell <strong>and its eight neighbours</strong>, union the candidates, then compute true distances and filter — nine prefix queries instead of one.</p>
+<p><strong>How is the geohash precision chosen?</strong> From the requested radius, because nine cells must cover it. A 5 km radius needs roughly 5 km cells (5 characters); a 200 m radius needs 153 m cells (7 characters). Supporting several radii means indexing each business at several precisions, which multiplies index rows but keeps every query a simple prefix match.</p>
+<p><strong>What happens to a query in a rural area where nine cells are empty?</strong> It expands outward — a wider ring, or a coarser precision — until enough candidates are found. Sparse regions therefore cost more cells and more latency than dense ones, which belongs in the latency budget rather than coming as a surprise.</p>
+<p><strong>Why is sharding by geohash a bad idea here?</strong> Two reasons. A query already spans nine cells, so geographic sharding turns one user request into nine cross-shard queries. And population is not uniform, so the shard holding a major city receives orders of magnitude more traffic than one holding ocean — guaranteed hot shards by construction.</p>
+<p><strong>Given the index is a few gigabytes, what is the correct scaling answer?</strong> Read replicas and caching, and nothing else. The whole geospatial index fits in memory on one machine and the data changes a few thousand times a day. If the detail records outgrew one node, shard those by business id and replicate the small index to every query node.</p>
+<p><strong>When would a quadtree beat a geohash?</strong> When density varies enough that uniform cells are a problem, since a quadtree subdivides only where points are dense and so bounds the candidates per leaf. The cost is an in-memory tree that must be built and rebalanced, against a geohash&rsquo;s stateless string that any database can index — which is why rarely-changing listing data usually favours the geohash.</p>
+<h2 id="summary">Summary<a class="heading-anchor" href="#summary" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Two-dimensional proximity needs a one-dimensional key with locality: geohash, quadtree or S2.</li>
+<li>Geohash: prefix queries plus eight neighbours; quadtree: density-adaptive, in memory.</li>
+<li>Separate the read-heavy location service from the business service.</li>
+<li>Estimate first: the index fits on one server, so read replicas beat sharding.</li>
+</ul>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/system-design/building-blocks/caching-strategies/">Caching Strategies</a></li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/partitioning/" rel="noopener">Partitioning (Sharding)</a></li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/storage-engines/" rel="noopener">Storage Engines: spatial indexes</a></li>
+<li><a href="/system-design/building-blocks/scaling-from-zero-to-millions/">Scaling from Zero to Millions of Users</a></li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Alex Xu. <em>ByteByteGo System Design Handbook</em>: how do we find nearby restaurants on Yelp; quadtree; back-of-the-envelope estimation.</li>
+<li>Alex Xu, Sahn Lam. <em>System Design Interview – An Insider&rsquo;s Guide, Volume 2</em>. Chapter 1: Proximity service.</li>
+<li><a href="https://en.wikipedia.org/wiki/Geohash" rel="noopener">Geohash</a>; <a href="http://s2geometry.io/" rel="noopener">S2 Geometry</a>.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/caching-strategies/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Caching strategies</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/scaling-from-zero-to-millions/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Scaling to millions of users</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/nearby-friends/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Nearby friends</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/search-autocomplete/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Search Autocomplete</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/maps-and-routing/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Maps and routing</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/system-design/case-studies/payment-system/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Payment System</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/system-design/case-studies/chat-system/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Chat System</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#functional-requirements">Functional requirements</a></li>
+    <li><a href="#nonfunctional-requirements">Nonfunctional requirements</a></li>
+    <li><a href="#capacity-estimates">Capacity estimates</a></li>
+    <li><a href="#api-design">API design</a></li>
+    <li><a href="#data-model">Data model</a></li>
+    <li><a href="#why-not-just-query-latitude-and-longitude">Why not just query latitude and longitude?</a></li>
+    <li><a href="#option-1-geohash">Option 1: geohash</a></li>
+    <li><a href="#option-2-quadtree">Option 2: quadtree</a></li>
+    <li><a href="#option-3-google-s2-and-others">Option 3: Google S2 and others</a></li>
+    <li><a href="#high-level-architecture">High-level architecture</a></li>
+    <li><a href="#component-responsibilities">Component responsibilities</a></li>
+    <li><a href="#data-flow">Data flow</a></li>
+    <li><a href="#deep-dive-the-boundary-problem-and-why-it-decides-the-implementation">Deep dive: the boundary problem, and why it decides the implementation</a>
+      <ul>
+        <li><a href="#sparse-and-dense-cells">Sparse and dense cells</a></li>
+      </ul>
+    </li>
+    <li><a href="#deep-dive-it-fits-on-one-server-so-do-not-shard">Deep dive: it fits on one server, so do not shard</a></li>
+    <li><a href="#caching">Caching</a></li>
+    <li><a href="#database-selection-and-scaling">Database selection and scaling</a></li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#security-and-privacy">Security and privacy</a></li>
+    <li><a href="#observability">Observability</a></li>
+    <li><a href="#bottlenecks">Bottlenecks</a></li>
+    <li><a href="#design-alternatives">Design alternatives</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">System Design Interview Knowledge Hub</p>
+      <p>Frame the problem. Size it. Defend the design.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/system-design/about/">About &amp; conventions</a></li><li><a href="/system-design/tags/">All tags</a></li>
+      <li><a href="/system-design/index.xml">RSS feed</a></li>
+      <li><a href="/system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/system-design/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+<script src="/system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

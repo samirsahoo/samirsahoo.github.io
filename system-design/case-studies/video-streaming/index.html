@@ -1,0 +1,639 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Designing a Video Streaming Platform (YouTube, Netflix) · System Design Interview Knowledge Hub</title>
+<meta name="description" content="A video platform designed with the 18-step framework: resumable uploads, a parallel transcoding DAG producing a bitrate ladder, HLS and DASH segments and manifests, adaptive bitrate playback, CDN and ISP-embedded caches like Netflix Open Connect, metadata and view counting, cost control and failure handling.">
+<link rel="canonical" href="https://samirsahoo.github.io/system-design/case-studies/video-streaming/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="System Design Interview Knowledge Hub">
+<meta property="og:title" content="Designing a Video Streaming Platform (YouTube, Netflix)">
+<meta property="og:description" content="A video platform designed with the 18-step framework: resumable uploads, a parallel transcoding DAG producing a bitrate ladder, HLS and DASH segments and manifests, adaptive bitrate playback, CDN and ISP-embedded caches like Netflix Open Connect, metadata and view counting, cost control and failure handling.">
+<meta property="og:url" content="https://samirsahoo.github.io/system-design/case-studies/video-streaming/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Designing a Video Streaming Platform (YouTube, Netflix)">
+<meta name="twitter:description" content="A video platform designed with the 18-step framework: resumable uploads, a parallel transcoding DAG producing a bitrate ladder, HLS and DASH segments and manifests, adaptive bitrate playback, CDN and ISP-embedded caches like Netflix Open Connect, metadata and view counting, cost control and failure handling.">
+<meta name="keywords" content="system-design, case-study, video, cdn, transcoding">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"A video platform designed with the 18-step framework: resumable uploads, a parallel transcoding DAG producing a bitrate ladder, HLS and DASH segments and manifests, adaptive bitrate playback, CDN and ISP-embedded caches like Netflix Open Connect, metadata and view counting, cost control and failure handling.","headline":"Designing a Video Streaming Platform (YouTube, Netflix)","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, case-study, video, cdn, transcoding","proficiencyLevel":"Advanced","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/case-studies/video-streaming/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/","name":"System Design Case Studies","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/video-streaming/","name":"Video Streaming","position":3}]}
+</script>
+
+<link rel="icon" href="/system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/system-design/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-case-studies">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/system-design/" aria-label="System Design Interview Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/system-design/search/" method="get" data-index="/system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/system-design/learning-paths/">Learning paths</a>
+      <a href="/system-design/glossary/">Glossary</a>
+      <a href="/system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/learning-paths/">Learning Paths</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/learning-paths/system-design-interview/">System design interview</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/building-blocks/">System Design Building Blocks</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/back-of-the-envelope-estimation/">Back-of-the-envelope estimation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/scaling-from-zero-to-millions/">Scaling to millions of users</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/load-balancing/">Load balancing and proxies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/caching-strategies/">Caching strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/consistent-hashing/">Consistent hashing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/cap-theorem-and-pacelc/">CAP and PACELC</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/choosing-a-database/">Choosing a database</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/unique-id-generation/">Unique ID generation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Queues and delivery semantics</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/real-time-communication/">Real-time communication</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/deployment-strategies/">Deployment strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/security-fundamentals/">Security fundamentals</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/dns-and-web-request-lifecycle/">DNS and the request lifecycle</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/probabilistic-data-structures/">Probabilistic data structures</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/system-design/case-studies/">System Design Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/order-management-system/">Order Management System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/url-shortener/">URL Shortener</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/rate-limiter/">Rate Limiter</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/payment-system/">Payment System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/proximity-service/">Proximity Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/chat-system/">Chat System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/news-feed/">News Feed</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/notification-service/">Notification Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/video-streaming/" aria-current="page">Video Streaming</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/web-crawler/">Web Crawler</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/search-autocomplete/">Search Autocomplete</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-key-value-store/">Distributed Key-Value Store</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/collaborative-editing/">Collaborative Editing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/stock-exchange/">Stock Exchange</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ride-sharing/">Ride Sharing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/metrics-monitoring/">Metrics and Alerting</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/flash-sale/">Flash Sale</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/file-storage-sync/">File Storage and Sync</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/gaming-leaderboard/">Gaming leaderboard</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/hotel-reservation/">Hotel reservation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/nearby-friends/">Nearby friends</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/maps-and-routing/">Maps and routing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-message-queue/">Distributed message queue</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ad-click-aggregation/">Ad click aggregation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-email/">Distributed email</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/object-storage/">Object storage</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/digital-wallet/">Digital wallet</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/system-design/">Home</a></li>
+    <li><a href="/system-design/case-studies/">System Design Case Studies</a></li>
+    <li><span aria-current="page">Video Streaming</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Designing a Video Streaming Platform (YouTube, Netflix)</h1><p class="article__lede" itemprop="description">A video platform designed with the 18-step framework: resumable uploads, a parallel transcoding DAG producing a bitrate ladder, HLS and DASH segments and manifests, adaptive bitrate playback, CDN and ISP-embedded caches like Netflix Open Connect, metadata and view counting, cost control and failure handling.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--advanced">Advanced</span></li>
+  <li>11 min read</li>
+  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/case-study/">#Case-Study</a><a class="tag" href="/system-design/tags/video/">#Video</a><a class="tag" href="/system-design/tags/cdn/">#Cdn</a><a class="tag" href="/system-design/tags/transcoding/">#Transcoding</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/system-design/introduction/">Introduction</a>, <a href="/system-design/building-blocks/caching-strategies/">Caching strategies</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#functional-requirements">Functional requirements</a></li>
+    <li><a href="#nonfunctional-requirements">Nonfunctional requirements</a></li>
+    <li><a href="#capacity-estimates">Capacity estimates</a></li>
+    <li><a href="#api-design">API design</a></li>
+    <li><a href="#high-level-architecture">High-level architecture</a></li>
+    <li><a href="#upload">Upload</a></li>
+    <li><a href="#transcoding-as-a-dag">Transcoding as a DAG</a></li>
+    <li><a href="#adaptive-bitrate-abr-playback">Adaptive bitrate (ABR) playback</a></li>
+    <li><a href="#delivery-cdns-and-isp-caches">Delivery: CDNs and ISP caches</a></li>
+    <li><a href="#metadata-and-views">Metadata and views</a></li>
+    <li><a href="#deep-dive-why-transcoding-dominates-the-cost-and-the-complexity">Deep dive: why transcoding dominates the cost and the complexity</a>
+      <ul>
+        <li><a href="#why-the-pipeline-is-a-dag-not-a-script">Why the pipeline is a DAG, not a script</a></li>
+        <li><a href="#publish-atomically">Publish atomically</a></li>
+      </ul>
+    </li>
+    <li><a href="#deep-dive-adaptive-bitrate-is-a-client-decision">Deep dive: adaptive bitrate is a client decision</a>
+      <ul>
+        <li><a href="#delivery-the-cdn-is-most-of-the-system">Delivery: the CDN is most of the system</a></li>
+      </ul>
+    </li>
+    <li><a href="#cost-control">Cost control</a></li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#security">Security</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="overview">Overview<a class="heading-anchor" href="#overview" aria-label="Link to this section">#</a></h2>
+<p>A video platform has two very different halves: a <strong>write path</strong> where creators upload large files that are processed into many formats, and a <strong>read path</strong> where millions of viewers stream those formats with smooth playback on any network. Bandwidth, not compute, dominates cost, so most of the design is about <strong>getting bytes close to viewers</strong>. This case study follows the <a href="/system-design/introduction/">18-step framework</a>.</p>
+<h2 id="functional-requirements">Functional requirements<a class="heading-anchor" href="#functional-requirements" aria-label="Link to this section">#</a></h2>
+<ol>
+<li>Creators upload videos (up to several GB) and see processing status.</li>
+<li>Viewers stream videos on phones, TVs and browsers with adaptive quality.</li>
+<li>Video metadata, search, thumbnails, view counts.</li>
+</ol>
+<h2 id="nonfunctional-requirements">Nonfunctional requirements<a class="heading-anchor" href="#nonfunctional-requirements" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Playback starts within ~2 s; rebuffering is rare.</li>
+<li>Highly available read path; upload processing may take minutes.</li>
+<li>Cost-efficient storage and delivery; global audience.</li>
+</ul>
+<h2 id="capacity-estimates">Capacity estimates<a class="heading-anchor" href="#capacity-estimates" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Assumption</th>
+      <th>Value</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Daily active viewers</td>
+      <td>100 million, 5 videos/day each</td>
+    </tr>
+    <tr>
+      <td>Average watched bitrate</td>
+      <td>3 Mbps, 5 minutes per video</td>
+    </tr>
+    <tr>
+      <td>Uploads</td>
+      <td>500,000 videos/day, average 300 MB original</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<ul>
+<li>Egress: 500 M views × 5 min × 3 Mbps ≈ 500 M × 112 MB ≈ <strong>56 PB/day</strong> ≈ 5 Tbps average. This is why CDNs exist.</li>
+<li>Upload storage: 500 k × 300 MB = 150 TB/day originals; encoded renditions add 2–3×.</li>
+</ul>
+<h2 id="api-design">API design<a class="heading-anchor" href="#api-design" aria-label="Link to this section">#</a></h2>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-http" data-lang="http"><span class="line"><span class="cl"><span class="err">POST /v1/uploads                       → { &#34;uploadId&#34;, &#34;partUrls&#34;: [...] }   (resumable, multipart)
+</span></span></span><span class="line"><span class="cl"><span class="err">POST /v1/uploads/{id}/complete         → { &#34;videoId&#34;, &#34;status&#34;: &#34;PROCESSING&#34; }
+</span></span></span><span class="line"><span class="cl"><span class="err">GET  /v1/videos/{id}                   → metadata + manifest URL
+</span></span></span><span class="line"><span class="cl"><span class="err">GET  https://cdn.example/v/{id}/master.m3u8   (HLS master playlist)
+</span></span></span></code></pre></div><h2 id="high-level-architecture">High-level architecture<a class="heading-anchor" href="#high-level-architecture" aria-label="Link to this section">#</a></h2>
+<p class="interactive-diagram">
+  <a class="button" href="/system-design/diagrams/video-pipeline.html">Open the interactive diagram: Video upload, transcode and stream pipeline</a>
+  <span class="interactive-diagram__note">Standalone page with zoom, light/dark themes and SVG/PNG export, generated with Archify.</span>
+</p>
+
+<figure class="diagram" aria-label="Video platform — upload and playback"><figcaption class="diagram__title">Video platform — upload and playback</figcaption>
+  <pre class="mermaid">flowchart LR
+    CR[Creator] -- multipart upload --&gt; RAW[(Raw object store)]
+    RAW -- event --&gt; DAG[Processing DAG&lt;br/&gt;split · encode · package]
+    DAG --&gt; SEG[(Segment store&lt;br/&gt;HLS / DASH)]
+    DAG --&gt; META[(Metadata DB)]
+    SEG -- origin pull --&gt; CDN[CDN / ISP caches]
+    V[Viewer player] -- manifest --&gt; META
+    V -- segments --&gt; CDN</pre>
+</figure>
+<h2 id="upload">Upload<a class="heading-anchor" href="#upload" aria-label="Link to this section">#</a></h2>
+<p>Clients upload in parts (5–100 MB) directly to object storage using presigned URLs (<a href="/system-design/building-blocks/choosing-a-database/#block-file-and-object-storage">multipart upload</a>); a dropped connection only retries one part. On completion an event starts processing. The metadata service tracks status (<code>UPLOADED → PROCESSING → READY</code>).</p>
+<h2 id="transcoding-as-a-dag">Transcoding as a DAG<a class="heading-anchor" href="#transcoding-as-a-dag" aria-label="Link to this section">#</a></h2>
+<p>Processing is a directed acyclic graph of tasks:</p>
+<ol>
+<li><strong>Inspect and validate</strong> (format, duration, malware/content checks).</li>
+<li><strong>Split</strong> into chunks aligned to keyframes (GOPs), so chunks encode independently and in parallel.</li>
+<li><strong>Encode</strong> each chunk into a <strong>bitrate ladder</strong>: for example 240p to 4K, several codecs (H.264 for compatibility, VP9/AV1/HEVC for efficiency). Netflix optimises encodes per title and per shot, using a perceptual quality metric (VMAF) to pick bitrates.</li>
+<li><strong>Package</strong> into short segments (2–6 s) with manifests: HLS (<code>.m3u8</code>) and/or MPEG-DASH (<code>.mpd</code>), plus DRM encryption.</li>
+<li><strong>Thumbnails</strong>, captions, and audio tracks in parallel.</li>
+</ol>
+<p>A workflow engine schedules tasks on a worker pool (queues per task type, spot instances for cost), retries failed chunks, and marks the video ready when all required renditions exist. Popular formats can be encoded first and rarer ones later.</p>
+<h2 id="adaptive-bitrate-abr-playback">Adaptive bitrate (ABR) playback<a class="heading-anchor" href="#adaptive-bitrate-abr-playback" aria-label="Link to this section">#</a></h2>
+<p>The player downloads the master manifest listing renditions, then fetches segments one at a time. After each segment it measures throughput and buffer level and picks the next segment&rsquo;s bitrate: low when the network is poor (avoid stalls), higher when the buffer is healthy. Because every rendition is cut at the same boundaries, switching mid-video is seamless. ABR logic runs <strong>on the client</strong>.</p>
+<h2 id="delivery-cdns-and-isp-caches">Delivery: CDNs and ISP caches<a class="heading-anchor" href="#delivery-cdns-and-isp-caches" aria-label="Link to this section">#</a></h2>
+<p>Video popularity is extremely skewed: a small set of titles accounts for most views. Segments are cached at CDN edge locations. <strong>Netflix Open Connect</strong> goes further: Netflix places its own cache appliances inside ISP networks and at internet exchange points, and <strong>pre-positions</strong> content overnight based on predicted popularity, so most bytes never cross the wider internet. A steering service tells each client which nearby cache to use. Long-tail videos are served from regional caches or the origin.</p>
+<h2 id="metadata-and-views">Metadata and views<a class="heading-anchor" href="#metadata-and-views" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Video metadata (title, owner, status, renditions) in a sharded relational or document store, heavily cached.</li>
+<li><strong>View counts</strong>: never update a row per view. Clients send playback events to a stream; aggregate in the stream processor and update counters in batches (approximate in real time, exact later). See <a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/stream-processing/" rel="noopener">Stream Processing</a>.</li>
+<li>Search uses a separate index fed by change events.</li>
+</ul>
+<h2 id="deep-dive-why-transcoding-dominates-the-cost-and-the-complexity">Deep dive: why transcoding dominates the cost and the complexity<a class="heading-anchor" href="#deep-dive-why-transcoding-dominates-the-cost-and-the-complexity" aria-label="Link to this section">#</a></h2>
+<p>Uploading a video is cheap. Making it playable on every device over every connection is where the work is, and the multiplication is the reason.</p>
+<p>One source video must become many <strong>renditions</strong> — combinations of resolution, bitrate and codec — each segmented for adaptive streaming.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Rendition</th>
+      <th>Resolution</th>
+      <th>Bitrate</th>
+      <th>Codec</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>1</td>
+      <td>240p</td>
+      <td>400 kbps</td>
+      <td>H.264</td>
+    </tr>
+    <tr>
+      <td>2</td>
+      <td>360p</td>
+      <td>800 kbps</td>
+      <td>H.264</td>
+    </tr>
+    <tr>
+      <td>3</td>
+      <td>480p</td>
+      <td>1.2 Mbps</td>
+      <td>H.264</td>
+    </tr>
+    <tr>
+      <td>4</td>
+      <td>720p</td>
+      <td>2.5 Mbps</td>
+      <td>H.264</td>
+    </tr>
+    <tr>
+      <td>5</td>
+      <td>1080p</td>
+      <td>5 Mbps</td>
+      <td>H.264</td>
+    </tr>
+    <tr>
+      <td>6</td>
+      <td>1080p</td>
+      <td>3.5 Mbps</td>
+      <td><strong>AV1</strong> (smaller, newer devices only)</td>
+    </tr>
+    <tr>
+      <td>7</td>
+      <td>4K</td>
+      <td>15 Mbps</td>
+      <td>H.265</td>
+    </tr>
+    <tr>
+      <td>8</td>
+      <td>Audio only</td>
+      <td>128 kbps</td>
+      <td>AAC</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>So one upload becomes <strong>8 or more outputs</strong>, each cut into 2–10 second segments, each segment a separate object. A 10-minute video at 4-second segments is 150 segments per rendition, or <strong>1,200 objects</strong> for one upload — before thumbnails, subtitle tracks and the manifest.</p>
+<p><strong>Storage multiplier.</strong> The renditions together typically total 2–3× the size of the highest-quality one. For 1,000 hours uploaded a day at an average 2 GB per hour of source:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">source/day            = 1 000 h × 2 GB        = 2 TB
+</span></span><span class="line"><span class="cl">all renditions        ≈ 2 TB × 2.5           = 5 TB/day
+</span></span><span class="line"><span class="cl">per year              ≈ 1.8 PB
+</span></span></code></pre></div><p><strong>Compute.</strong> Transcoding is roughly 1–5× real time per rendition on CPU, far faster on hardware encoders. 1,000 hours a day × 8 renditions = 8,000 rendition-hours a day; at 2× real time that is 16,000 CPU-hours a day, or <strong>about 670 cores running continuously.</strong> This is why transcoding is a fleet, why it runs on spot or preemptible capacity, and why hardware-accelerated encoding is worth the specialised instances.</p>
+<h3 id="why-the-pipeline-is-a-dag-not-a-script">Why the pipeline is a DAG, not a script<a class="heading-anchor" href="#why-the-pipeline-is-a-dag-not-a-script" aria-label="Link to this section">#</a></h3>
+<p>Transcoding is not one job. It is a graph of stages with different resource profiles and different failure characteristics:</p>
+<figure class="diagram" aria-label="Transcoding pipeline as a DAG"><figcaption class="diagram__title">Transcoding pipeline as a DAG</figcaption>
+  <pre class="mermaid">flowchart LR
+    UP[&#34;Upload to&lt;br/&gt;staging storage&#34;] --&gt; INSP[&#34;Inspect&lt;br/&gt;probe codec, duration,&lt;br/&gt;resolution, audio tracks&#34;]
+    INSP --&gt; SPLIT[&#34;Split into&lt;br/&gt;GOP-aligned chunks&#34;]
+    SPLIT --&gt; T1[&#34;Transcode chunk 1&lt;br/&gt;x 8 renditions&#34;]
+    SPLIT --&gt; T2[&#34;Transcode chunk 2&#34;]
+    SPLIT --&gt; TN[&#34;Transcode chunk N&#34;]
+    T1 --&gt; JOIN[&#34;Assemble segments&lt;br/&gt;per rendition&#34;]
+    T2 --&gt; JOIN
+    TN --&gt; JOIN
+    JOIN --&gt; PKG[&#34;Package&lt;br/&gt;HLS + DASH manifests&#34;]
+    INSP --&gt; THUMB[&#34;Thumbnails&lt;br/&gt;and preview sprite&#34;]
+    INSP --&gt; MOD[&#34;Content moderation&lt;br/&gt;and copyright match&#34;]
+    PKG --&gt; PUB[&#34;Publish:&lt;br/&gt;manifest visible&#34;]
+    THUMB --&gt; PUB
+    MOD --&gt; PUB</pre>
+</figure>
+<p>Three properties the DAG buys:</p>
+<ul>
+<li><strong>Chunk-level parallelism.</strong> Splitting the source at GOP boundaries (so each chunk is independently decodable) lets 150 chunks transcode on 150 workers simultaneously. A 10-minute video finishes in the time one chunk takes, not the time the whole video takes. This is the single biggest lever on upload-to-playable latency.</li>
+<li><strong>Per-stage retry.</strong> A failed chunk is retried alone. Without chunking, a transient failure 90% of the way through a 4-hour video restarts everything.</li>
+<li><strong>Independent, optional stages.</strong> Moderation and copyright matching run in parallel with transcoding and gate publication rather than blocking it, so the expensive work is not serialised behind a policy check.</li>
+</ul>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">GOP alignment is what makes parallelism possible</span></p>
+  <div class="callout__body"><p>A chunk boundary must fall on a keyframe, or the chunk cannot be decoded independently and the rendition will show artefacts at the seam. &ldquo;Split the file into equal pieces&rdquo; is the wrong instruction; &ldquo;split at group-of-pictures boundaries nearest to the target chunk size&rdquo; is the right one.</p></div>
+</aside><h3 id="publish-atomically">Publish atomically<a class="heading-anchor" href="#publish-atomically" aria-label="Link to this section">#</a></h3>
+<p>A video is playable only when its manifest lists segments that all exist. Publishing the manifest before every segment is uploaded produces playback that stalls partway through — which looks like a network problem to the user and is actually a pipeline bug.</p>
+<p>So the manifest is written <strong>last</strong>, and writing it is the publish event. Everything before that is invisible. This also makes a failed transcode harmless: the segments are orphans, collected later, and no user ever saw a broken video.</p>
+<h2 id="deep-dive-adaptive-bitrate-is-a-client-decision">Deep dive: adaptive bitrate is a client decision<a class="heading-anchor" href="#deep-dive-adaptive-bitrate-is-a-client-decision" aria-label="Link to this section">#</a></h2>
+<p>The server offers renditions; the <strong>client chooses</strong> which to play, segment by segment. That division matters, because it means playback quality is controlled by code you ship to devices rather than by the infrastructure.</p>
+<p>A player&rsquo;s algorithm balances three signals:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Signal</th>
+      <th>Used for</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Measured throughput over recent segments</td>
+      <td>Estimating what bitrate the connection can sustain</td>
+    </tr>
+    <tr>
+      <td>Buffer level (seconds of video held)</td>
+      <td>Urgency — a nearly empty buffer forces a drop in quality</td>
+    </tr>
+    <tr>
+      <td>Screen size and decoder capability</td>
+      <td>Ceiling — never fetch 4K for a phone screen</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The failure modes are instructive:</p>
+<ul>
+<li><strong>Too aggressive</strong>: the player picks 1080p on a marginal connection, the buffer drains, and playback stalls. A stall is far worse for perceived quality than a lower resolution — this is the most important finding in streaming quality research, and it is why modern players are buffer-based rather than purely throughput-based.</li>
+<li><strong>Too conservative</strong>: the player stays at 480p on a good connection and the video looks soft. Users notice less than they notice stalls, which is why conservatism is the safer error.</li>
+<li><strong>Oscillating</strong>: the player switches every segment, which is visibly distracting. Hysteresis — requiring a sustained improvement before stepping up, and a sharper drop before stepping down — fixes it.</li>
+</ul>
+<p><strong>Start-up is a special case.</strong> The first segment must arrive fast, because abandonment rises steeply with start-up delay. Players therefore begin at a low bitrate and step up once a buffer exists, which is why a video often looks poor for its first few seconds and then sharpens. Short initial segments make this transition quicker.</p>
+<h3 id="delivery-the-cdn-is-most-of-the-system">Delivery: the CDN is most of the system<a class="heading-anchor" href="#delivery-the-cdn-is-most-of-the-system" aria-label="Link to this section">#</a></h3>
+<p>At streaming scale, egress dominates every other cost. 100,000 concurrent viewers at 3 Mbps is <strong>300 Gbps</strong> sustained, which is not something an origin serves.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Layer</th>
+      <th>Role</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Player cache</td>
+      <td>Prefetches the next few segments</td>
+    </tr>
+    <tr>
+      <td>ISP cache / embedded appliance</td>
+      <td>Serves popular content from inside the viewer&rsquo;s own network — the cheapest possible delivery</td>
+    </tr>
+    <tr>
+      <td>CDN edge</td>
+      <td>Serves the long tail of popular content</td>
+    </tr>
+    <tr>
+      <td>CDN mid-tier</td>
+      <td>Shields the origin from edge misses</td>
+    </tr>
+    <tr>
+      <td>Origin (object storage)</td>
+      <td>Serves only genuine misses</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Two properties of video make this unusually effective. Segments are <strong>immutable and content-addressed by path</strong>, so they cache indefinitely with no invalidation. And popularity is <strong>extremely skewed</strong>, so a small cache holds a large share of demand — which is why placing appliances inside ISP networks, serving the most popular titles, is the standard arrangement for large services.</p>
+<h2 id="cost-control">Cost control<a class="heading-anchor" href="#cost-control" aria-label="Link to this section">#</a></h2>
+<p>Encode only what will be watched (lazy encoding for rarely watched formats), use efficient codecs for high-volume titles, move cold originals to archival storage tiers, and push traffic to the cheapest healthy delivery path.</p>
+<h2 id="failure-handling">Failure handling<a class="heading-anchor" href="#failure-handling" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Transcoding task failures retry per chunk; poison inputs go to a dead-letter queue for review.</li>
+<li>CDN edge failure: clients fail over to another cache from the steering list.</li>
+<li>Player-level resilience: lower bitrate rather than stall.</li>
+</ul>
+<h2 id="security">Security<a class="heading-anchor" href="#security" aria-label="Link to this section">#</a></h2>
+<p>Signed, expiring URLs for segments; DRM (Widevine, FairPlay, PlayReady) for premium content; content scanning on upload; rate limits on upload APIs.</p>
+<h2 id="trade-offs">Trade-offs<a class="heading-anchor" href="#trade-offs" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Storing many renditions costs storage but saves bandwidth and improves playback.</li>
+<li>Pre-positioning in ISPs is a huge investment that pays off only at very large scale.</li>
+<li>Short segments adapt faster but add request overhead; 2–6 s is the usual compromise.</li>
+</ul>
+<h2 id="interview-follow-up-questions">Interview follow-up questions<a class="heading-anchor" href="#interview-follow-up-questions" aria-label="Link to this section">#</a></h2>
+<p><strong>How do you make uploads resumable?</strong> Multipart upload with per-part retries and an upload ID that survives app restarts.</p>
+<p><strong>How do you speed up transcoding of a 2-hour video?</strong> Split into keyframe-aligned chunks and encode them in parallel, then stitch manifests.</p>
+<p><strong>How does live streaming differ?</strong> Ingest via RTMP/SRT, transcode in real time, publish segments continuously with short (low-latency) segments; no pre-positioning.</p>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>One upload becomes how many stored objects, and why?</strong> Roughly 8 renditions × 150 segments for a 10-minute video, so around 1,200 objects plus thumbnails, subtitles and manifests. Adaptive streaming needs every quality level cut into independently fetchable segments, and the segment is the unit the player switches between.</p>
+<p><strong>Why must chunk boundaries fall on keyframes?</strong> Because a chunk that does not begin with a group-of-pictures boundary cannot be decoded independently, so it cannot be transcoded in parallel and will show artefacts at the seam. GOP alignment is what turns a 10-minute serial transcode into 150 parallel ones.</p>
+<p><strong>Why is the manifest written last?</strong> Because it is the publish event: a video is playable only when the manifest lists segments that all exist. Publishing earlier produces playback that stalls partway through, and a failed transcode would leave a visibly broken video rather than invisible orphan segments.</p>
+<p><strong>Who chooses the playback bitrate, and what does the choice optimise for?</strong> The client, per segment, from measured throughput, buffer level and device capability. It optimises for <em>not stalling</em>: a stall hurts perceived quality far more than a lower resolution, which is why modern players weight buffer level heavily and prefer to be conservative.</p>
+<p><strong>Why does a video often look soft for its first few seconds?</strong> The player deliberately starts at a low bitrate so the first segment arrives quickly — abandonment rises steeply with start-up delay — and steps up once a buffer has formed.</p>
+<p><strong>What makes video segments unusually CDN-friendly?</strong> They are immutable and addressed by path, so they cache indefinitely with no invalidation, and popularity is extremely skewed, so a small cache serves a large share of demand. That combination is why ISP-embedded caches serving the most popular titles are the cheapest layer in the delivery chain.</p>
+<h2 id="summary">Summary<a class="heading-anchor" href="#summary" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Upload in resumable parts to object storage; process with a parallel DAG.</li>
+<li>Produce a bitrate ladder of segmented renditions with HLS/DASH manifests.</li>
+<li>Clients adapt bitrate per segment; CDNs and ISP caches carry the bandwidth.</li>
+<li>Count views with streams, not row updates.</li>
+</ul>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/system-design/building-blocks/caching-strategies/">Caching Strategies: CDNs</a></li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/batch-processing/" rel="noopener">Batch Processing</a></li>
+<li><a href="/system-design/case-studies/file-storage-sync/">Designing File Storage and Sync</a></li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Netflix. <a href="https://openconnect.netflix.com/" rel="noopener">Open Connect overview</a> and the Netflix TechBlog on per-title and shot-based encoding and VMAF.</li>
+<li>Alex Xu. <em>System Design Interview – An Insider&rsquo;s Guide</em>. Chapter 14: Design YouTube.</li>
+<li>Alex Xu. <em>ByteByteGo System Design Handbook</em>: upload large files; block, file and object storage.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/choosing-a-database/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Choosing a database</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/file-storage-sync/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">File Storage and Sync</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/maps-and-routing/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Maps and routing</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/caching-strategies/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Caching strategies</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/dns-and-web-request-lifecycle/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">DNS and the request lifecycle</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/system-design/case-studies/notification-service/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Notification Service</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/system-design/case-studies/web-crawler/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Web Crawler</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#functional-requirements">Functional requirements</a></li>
+    <li><a href="#nonfunctional-requirements">Nonfunctional requirements</a></li>
+    <li><a href="#capacity-estimates">Capacity estimates</a></li>
+    <li><a href="#api-design">API design</a></li>
+    <li><a href="#high-level-architecture">High-level architecture</a></li>
+    <li><a href="#upload">Upload</a></li>
+    <li><a href="#transcoding-as-a-dag">Transcoding as a DAG</a></li>
+    <li><a href="#adaptive-bitrate-abr-playback">Adaptive bitrate (ABR) playback</a></li>
+    <li><a href="#delivery-cdns-and-isp-caches">Delivery: CDNs and ISP caches</a></li>
+    <li><a href="#metadata-and-views">Metadata and views</a></li>
+    <li><a href="#deep-dive-why-transcoding-dominates-the-cost-and-the-complexity">Deep dive: why transcoding dominates the cost and the complexity</a>
+      <ul>
+        <li><a href="#why-the-pipeline-is-a-dag-not-a-script">Why the pipeline is a DAG, not a script</a></li>
+        <li><a href="#publish-atomically">Publish atomically</a></li>
+      </ul>
+    </li>
+    <li><a href="#deep-dive-adaptive-bitrate-is-a-client-decision">Deep dive: adaptive bitrate is a client decision</a>
+      <ul>
+        <li><a href="#delivery-the-cdn-is-most-of-the-system">Delivery: the CDN is most of the system</a></li>
+      </ul>
+    </li>
+    <li><a href="#cost-control">Cost control</a></li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#security">Security</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">System Design Interview Knowledge Hub</p>
+      <p>Frame the problem. Size it. Defend the design.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/system-design/about/">About &amp; conventions</a></li><li><a href="/system-design/tags/">All tags</a></li>
+      <li><a href="/system-design/index.xml">RSS feed</a></li>
+      <li><a href="/system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/system-design/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+<script src="/system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

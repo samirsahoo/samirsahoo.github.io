@@ -1,0 +1,631 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Designing a News Feed (Twitter / Instagram Timeline) · System Design Interview Knowledge Hub</title>
+<meta name="description" content="A social news feed designed with the 18-step framework: fan-out on write versus fan-out on read, the hybrid approach for celebrities, timeline caches of post IDs in Redis, hydration and ranking, cursor pagination, media, and the numbers behind each decision.">
+<link rel="canonical" href="https://samirsahoo.github.io/system-design/case-studies/news-feed/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="System Design Interview Knowledge Hub">
+<meta property="og:title" content="Designing a News Feed (Twitter / Instagram Timeline)">
+<meta property="og:description" content="A social news feed designed with the 18-step framework: fan-out on write versus fan-out on read, the hybrid approach for celebrities, timeline caches of post IDs in Redis, hydration and ranking, cursor pagination, media, and the numbers behind each decision.">
+<meta property="og:url" content="https://samirsahoo.github.io/system-design/case-studies/news-feed/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Designing a News Feed (Twitter / Instagram Timeline)">
+<meta name="twitter:description" content="A social news feed designed with the 18-step framework: fan-out on write versus fan-out on read, the hybrid approach for celebrities, timeline caches of post IDs in Redis, hydration and ranking, cursor pagination, media, and the numbers behind each decision.">
+<meta name="keywords" content="system-design, case-study, news-feed, fan-out, redis, caching">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"A social news feed designed with the 18-step framework: fan-out on write versus fan-out on read, the hybrid approach for celebrities, timeline caches of post IDs in Redis, hydration and ranking, cursor pagination, media, and the numbers behind each decision.","headline":"Designing a News Feed (Twitter / Instagram Timeline)","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, case-study, news-feed, fan-out, redis, caching","proficiencyLevel":"Advanced","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/case-studies/news-feed/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/","name":"System Design Case Studies","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/news-feed/","name":"News Feed","position":3}]}
+</script>
+
+<link rel="icon" href="/system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/system-design/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-case-studies">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/system-design/" aria-label="System Design Interview Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/system-design/search/" method="get" data-index="/system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/system-design/learning-paths/">Learning paths</a>
+      <a href="/system-design/glossary/">Glossary</a>
+      <a href="/system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/learning-paths/">Learning Paths</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/learning-paths/system-design-interview/">System design interview</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/building-blocks/">System Design Building Blocks</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/back-of-the-envelope-estimation/">Back-of-the-envelope estimation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/scaling-from-zero-to-millions/">Scaling to millions of users</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/load-balancing/">Load balancing and proxies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/caching-strategies/">Caching strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/consistent-hashing/">Consistent hashing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/cap-theorem-and-pacelc/">CAP and PACELC</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/choosing-a-database/">Choosing a database</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/unique-id-generation/">Unique ID generation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Queues and delivery semantics</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/real-time-communication/">Real-time communication</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/deployment-strategies/">Deployment strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/security-fundamentals/">Security fundamentals</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/dns-and-web-request-lifecycle/">DNS and the request lifecycle</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/probabilistic-data-structures/">Probabilistic data structures</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/system-design/case-studies/">System Design Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/order-management-system/">Order Management System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/url-shortener/">URL Shortener</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/rate-limiter/">Rate Limiter</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/payment-system/">Payment System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/proximity-service/">Proximity Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/chat-system/">Chat System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/news-feed/" aria-current="page">News Feed</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/notification-service/">Notification Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/video-streaming/">Video Streaming</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/web-crawler/">Web Crawler</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/search-autocomplete/">Search Autocomplete</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-key-value-store/">Distributed Key-Value Store</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/collaborative-editing/">Collaborative Editing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/stock-exchange/">Stock Exchange</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ride-sharing/">Ride Sharing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/metrics-monitoring/">Metrics and Alerting</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/flash-sale/">Flash Sale</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/file-storage-sync/">File Storage and Sync</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/gaming-leaderboard/">Gaming leaderboard</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/hotel-reservation/">Hotel reservation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/nearby-friends/">Nearby friends</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/maps-and-routing/">Maps and routing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-message-queue/">Distributed message queue</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ad-click-aggregation/">Ad click aggregation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-email/">Distributed email</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/object-storage/">Object storage</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/digital-wallet/">Digital wallet</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/system-design/">Home</a></li>
+    <li><a href="/system-design/case-studies/">System Design Case Studies</a></li>
+    <li><span aria-current="page">News Feed</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Designing a News Feed (Twitter / Instagram Timeline)</h1><p class="article__lede" itemprop="description">A social news feed designed with the 18-step framework: fan-out on write versus fan-out on read, the hybrid approach for celebrities, timeline caches of post IDs in Redis, hydration and ranking, cursor pagination, media, and the numbers behind each decision.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--advanced">Advanced</span></li>
+  <li>11 min read</li>
+  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/case-study/">#Case-Study</a><a class="tag" href="/system-design/tags/news-feed/">#News-Feed</a><a class="tag" href="/system-design/tags/fan-out/">#Fan-Out</a><a class="tag" href="/system-design/tags/redis/">#Redis</a><a class="tag" href="/system-design/tags/caching/">#Caching</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/system-design/introduction/">Introduction</a>, <a href="/system-design/building-blocks/caching-strategies/">Caching strategies</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#functional-requirements">Functional requirements</a></li>
+    <li><a href="#nonfunctional-requirements">Nonfunctional requirements</a></li>
+    <li><a href="#capacity-estimates">Capacity estimates</a></li>
+    <li><a href="#api-design">API design</a></li>
+    <li><a href="#data-model">Data model</a></li>
+    <li><a href="#fan-out-on-write-versus-fan-out-on-read">Fan-out on write versus fan-out on read</a></li>
+    <li><a href="#high-level-architecture">High-level architecture</a></li>
+    <li><a href="#data-flow">Data flow</a></li>
+    <li><a href="#ranking">Ranking</a></li>
+    <li><a href="#caching">Caching</a></li>
+    <li><a href="#deep-dive-the-arithmetic-behind-the-hybrid">Deep dive: the arithmetic behind the hybrid</a>
+      <ul>
+        <li><a href="#choosing-the-thresholds">Choosing the thresholds</a></li>
+      </ul>
+    </li>
+    <li><a href="#deep-dive-fan-out-is-asynchronous-and-that-has-consequences">Deep dive: fan-out is asynchronous, and that has consequences</a>
+      <ul>
+        <li><a href="#deletes-and-privacy-changes-are-the-awkward-part">Deletes and privacy changes are the awkward part</a></li>
+      </ul>
+    </li>
+    <li><a href="#database-selection-and-scaling">Database selection and scaling</a></li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="overview">Overview<a class="heading-anchor" href="#overview" aria-label="Link to this section">#</a></h2>
+<p>A news feed shows each user the recent posts of the accounts they follow, newest or best first. It is the canonical example of <strong>fan-out</strong>: one post must appear in the feeds of every follower, and follower counts range from zero to hundreds of millions. Kleppmann uses Twitter&rsquo;s home timeline as his main example of describing load. This design follows the <a href="/system-design/introduction/">18-step framework</a>.</p>
+<h2 id="functional-requirements">Functional requirements<a class="heading-anchor" href="#functional-requirements" aria-label="Link to this section">#</a></h2>
+<ol>
+<li>Users publish posts (text, images, video).</li>
+<li>Users see a home feed of posts from accounts they follow.</li>
+<li>Feed is paginated (infinite scroll); new posts appear on refresh.</li>
+<li>Optional ranking (&ldquo;top&rdquo; rather than chronological).</li>
+</ol>
+<h2 id="nonfunctional-requirements">Nonfunctional requirements<a class="heading-anchor" href="#nonfunctional-requirements" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Feed load p99 &lt; 500 ms; posting may take a little longer.</li>
+<li>Highly available; eventual consistency is acceptable (a post may appear in followers&rsquo; feeds a few seconds later).</li>
+<li>Read-heavy: feeds are read far more than posts are written.</li>
+</ul>
+<h2 id="capacity-estimates">Capacity estimates<a class="heading-anchor" href="#capacity-estimates" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Assumption</th>
+      <th>Value</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Daily active users</td>
+      <td>300 million</td>
+    </tr>
+    <tr>
+      <td>Posts per day</td>
+      <td>500 million</td>
+    </tr>
+    <tr>
+      <td>Feed loads per user per day</td>
+      <td>10</td>
+    </tr>
+    <tr>
+      <td>Average followers</td>
+      <td>200</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<ul>
+<li>Writes: 500 M / 86,400 ≈ <strong>5,800 posts/s</strong> (peak ~12,000).</li>
+<li>Reads: 3 billion feed loads/day ≈ <strong>35,000/s</strong> (peak ~100,000).</li>
+<li>Fan-out on write: 5,800 × 200 = <strong>1.2 million timeline inserts/s</strong> on average.</li>
+<li>Timeline cache: keep 800 post IDs (8 bytes) per active user: 300 M × 6.4 KB ≈ <strong>2 TB</strong> of Redis — large but feasible across a cluster; store IDs, not posts.</li>
+</ul>
+<h2 id="api-design">API design<a class="heading-anchor" href="#api-design" aria-label="Link to this section">#</a></h2>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-http" data-lang="http"><span class="line"><span class="cl"><span class="err">POST /v1/posts                       { &#34;text&#34;: &#34;...&#34;, &#34;mediaIds&#34;: [&#34;m1&#34;] }   → 201 { &#34;postId&#34;: ... }
+</span></span></span><span class="line"><span class="cl"><span class="err">GET  /v1/feed?cursor=&lt;opaque&gt;&amp;limit=20  → { &#34;posts&#34;: [...], &#34;nextCursor&#34;: &#34;...&#34; }
+</span></span></span></code></pre></div><p>Cursor pagination (by post ID or rank score), not offsets: new posts arriving at the top would shift offsets and duplicate items.</p>
+<h2 id="data-model">Data model<a class="heading-anchor" href="#data-model" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><code>posts(post_id, author_id, text, media, created_at)</code> — partitioned by <code>post_id</code>.</li>
+<li><code>follows(follower_id, followee_id)</code> — stored in both directions (followers of X, followees of Y), the social graph.</li>
+<li><code>timeline:{user_id}</code> — Redis list or sorted set of recent post IDs.</li>
+</ul>
+<h2 id="fan-out-on-write-versus-fan-out-on-read">Fan-out on write versus fan-out on read<a class="heading-anchor" href="#fan-out-on-write-versus-fan-out-on-read" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      <th>Fan-out on write (push)</th>
+      <th>Fan-out on read (pull)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>On post</td>
+      <td>Insert post ID into every follower&rsquo;s timeline</td>
+      <td>Store once</td>
+    </tr>
+    <tr>
+      <td>On feed load</td>
+      <td>Read one precomputed list</td>
+      <td>Query every followee, merge, sort</td>
+    </tr>
+    <tr>
+      <td>Cost</td>
+      <td>Write amplification = followers</td>
+      <td>Read amplification = followees</td>
+    </tr>
+    <tr>
+      <td>Latency</td>
+      <td>Fast reads</td>
+      <td>Slow reads for users following many accounts</td>
+    </tr>
+    <tr>
+      <td>Problem case</td>
+      <td><strong>Celebrities</strong>: 100 M followers → 100 M writes per post</td>
+      <td>Heavy readers</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>The hybrid approach:</strong> push for ordinary accounts; for accounts with more than, say, 100,000 followers, do not fan out. At read time, merge the user&rsquo;s precomputed timeline with recent posts from the few celebrities they follow. Inactive users can be skipped during fan-out and have their timeline rebuilt on next login.</p>
+<h2 id="high-level-architecture">High-level architecture<a class="heading-anchor" href="#high-level-architecture" aria-label="Link to this section">#</a></h2>
+<p class="interactive-diagram">
+  <a class="button" href="/system-design/diagrams/news-feed.html">Open the interactive diagram: News feed hybrid fan-out architecture</a>
+  <span class="interactive-diagram__note">Standalone page with zoom, light/dark themes and SVG/PNG export, generated with Archify.</span>
+</p>
+
+<figure class="diagram" aria-label="News feed — write and read paths"><figcaption class="diagram__title">News feed — write and read paths</figcaption>
+  <pre class="mermaid">flowchart LR
+    C[Clients] --&gt; GW[API gateway]
+    GW -- create --&gt; PS[Post service]
+    PS --&gt; PDB[(Post store)]
+    PS -- PostCreated --&gt; K[(Kafka)]
+    K --&gt; FO[Fan-out workers]
+    FO --&gt; SG[(Social graph)]
+    FO -- push IDs --&gt; TC[(Timeline cache)]
+    GW -- feed --&gt; FS[Feed service]
+    FS --&gt; TC
+    FS -- hydrate + celebrities --&gt; PDB</pre>
+</figure>
+<h2 id="data-flow">Data flow<a class="heading-anchor" href="#data-flow" aria-label="Link to this section">#</a></h2>
+<p><strong>Post:</strong> store the post → publish <code>PostCreated</code> → fan-out workers page through the author&rsquo;s followers (skipping inactive ones), <code>LPUSH</code> the post ID to each <code>timeline:{follower}</code> and <code>LTRIM</code> to 800 entries. If the author is a celebrity, skip fan-out.</p>
+<p><strong>Read feed:</strong> read post IDs from <code>timeline:{me}</code> → fetch recent posts from followed celebrities → merge by time or score → <strong>hydrate</strong>: fetch post bodies, author profiles and counters (batched, from caches) → filter (blocked users, deleted posts) → rank → return a page and a cursor.</p>
+<h2 id="ranking">Ranking<a class="heading-anchor" href="#ranking" aria-label="Link to this section">#</a></h2>
+<p>A chronological feed sorts by <code>post_id</code>. A ranked feed scores candidates (recency, affinity with the author, engagement, content type) with a model, which turns the feed service into a <strong>candidate retrieval → ranking → filtering</strong> pipeline. Precomputed timelines become the main candidate source; others include topic and recommendation sources.</p>
+<h2 id="caching">Caching<a class="heading-anchor" href="#caching" aria-label="Link to this section">#</a></h2>
+<p>Several caches, each with a different job: timelines (post IDs), posts (by ID), user profiles, social graph, and counters (likes, replies) kept separately because they change constantly. Celebrities&rsquo; recent posts are hot keys; cache them locally in feed servers.</p>
+<h2 id="deep-dive-the-arithmetic-behind-the-hybrid">Deep dive: the arithmetic behind the hybrid<a class="heading-anchor" href="#deep-dive-the-arithmetic-behind-the-hybrid" aria-label="Link to this section">#</a></h2>
+<p>Push versus pull is usually argued qualitatively. The numbers decide it, and they also show why neither pure strategy works.</p>
+<p>Take 300 million daily users, 2 posts per user per day, 10 feed views per user per day, and an average of 500 followers.</p>
+<p><strong>Pure fan-out on write (push).</strong></p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">posts/day        = 300 M × 2            = 600 M
+</span></span><span class="line"><span class="cl">writes/day       = 600 M × 500          = 300 billion feed-entry writes
+</span></span><span class="line"><span class="cl">writes/s         = 300 × 10⁹ / 10⁵      = 3 million/s
+</span></span><span class="line"><span class="cl">feed reads       = one cached list read — trivially cheap
+</span></span></code></pre></div><p>Three million writes a second, and most of that work is wasted: it writes into the feeds of users who will not log in today. With 300 M daily users out of (say) 2 billion registered, roughly <strong>85% of those writes are never read.</strong></p>
+<p><strong>Pure fan-out on read (pull).</strong></p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">feed views/day   = 300 M × 10           = 3 billion
+</span></span><span class="line"><span class="cl">views/s          = 3 × 10⁹ / 10⁵        = 30 000/s
+</span></span><span class="line"><span class="cl">per view         = fetch recent posts from 500 followees, merge, rank
+</span></span><span class="line"><span class="cl">reads/s          = 30 000 × 500         = 15 million/s
+</span></span></code></pre></div><p>Writes become one row per post — 7,000 a second, nothing. Reads become 15 million fan-out queries a second, each needing a merge of 500 sorted lists. The latency is unacceptable and the read amplification is 500×.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      <th>Push</th>
+      <th>Pull</th>
+      <th>Hybrid</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Writes/s</td>
+      <td>3,000,000</td>
+      <td>7,000</td>
+      <td>~450,000</td>
+    </tr>
+    <tr>
+      <td>Reads/s (store queries)</td>
+      <td>30,000</td>
+      <td>15,000,000</td>
+      <td>~500,000</td>
+    </tr>
+    <tr>
+      <td>Feed read latency</td>
+      <td>Excellent</td>
+      <td>Poor</td>
+      <td>Good</td>
+    </tr>
+    <tr>
+      <td>Wasted work</td>
+      <td>~85% of writes</td>
+      <td>None</td>
+      <td>Small</td>
+    </tr>
+    <tr>
+      <td>Celebrity post</td>
+      <td><strong>Catastrophic</strong></td>
+      <td>Free</td>
+      <td>Handled by the pull path</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>The hybrid.</strong> Push for ordinary users, pull for high-follower accounts, merged at read time:</p>
+<ul>
+<li>Push only into the feeds of <strong>active</strong> users — those who logged in within, say, 7 days. If 15% of followers are active, write amplification drops from 500 to 75, giving ~450,000 writes a second.</li>
+<li>Do not push for accounts above a follower threshold. Their posts are fetched at read time from a small per-author list, which is one extra read per celebrity the viewer follows.</li>
+<li>A feed read is then: the precomputed list, plus posts from the handful of celebrities followed, merged and ranked.</li>
+</ul>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">Why the celebrity case forces the hybrid</span></p>
+  <div class="callout__body"><p>An account with 50 million followers makes one post into 50 million writes. At 3 million writes a second of baseline load, that single post is 16 seconds of the entire system&rsquo;s write capacity — and a dozen such accounts posting together is an outage. Pull for high-follower accounts is not an optimisation; it is what makes push viable for everyone else.</p></div>
+</aside><h3 id="choosing-the-thresholds">Choosing the thresholds<a class="heading-anchor" href="#choosing-the-thresholds" aria-label="Link to this section">#</a></h3>
+<p>Both thresholds are tuning parameters with clear meanings, and an interviewer will ask how you picked them.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Parameter</th>
+      <th>Typical value</th>
+      <th>What moves it</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Active-user window</td>
+      <td>3–14 days</td>
+      <td>Longer wastes writes; shorter means more users get a cold feed built on demand</td>
+    </tr>
+    <tr>
+      <td>Celebrity follower threshold</td>
+      <td>10,000–100,000</td>
+      <td>Lower moves more load to the read path; higher leaves big fan-outs on the write path</td>
+    </tr>
+    <tr>
+      <td>Feed entries retained per user</td>
+      <td>500–1,000</td>
+      <td>The cost of storage against how far users scroll</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The active-user window has a visible consequence: a user returning after the window has no precomputed feed, so their first load is a pull. That request is slower, and the system should build their feed in the background immediately afterwards so the second load is fast.</p>
+<h2 id="deep-dive-fan-out-is-asynchronous-and-that-has-consequences">Deep dive: fan-out is asynchronous, and that has consequences<a class="heading-anchor" href="#deep-dive-fan-out-is-asynchronous-and-that-has-consequences" aria-label="Link to this section">#</a></h2>
+<p>A post cannot wait for 75 feed writes, let alone 50 million. The write path is: persist the post, return success, publish a fan-out task, and let workers do the rest.</p>
+<figure class="diagram" aria-label="Asynchronous fan-out with checkpointing"><figcaption class="diagram__title">Asynchronous fan-out with checkpointing</figcaption>
+  <pre class="mermaid">flowchart LR
+    P[&#34;POST /posts&#34;] --&gt; DB[(Post store)]
+    DB --&gt; OK[&#34;201 Created&#34;]
+    DB --&gt; Q[(Fan-out queue)]
+    Q --&gt; W1[&#34;Worker: followers 0-10k&#34;]
+    Q --&gt; W2[&#34;Worker: followers 10k-20k&#34;]
+    Q --&gt; WN[&#34;Worker: ...&#34;]
+    W1 --&gt; FC[(Feed cache / store)]
+    W2 --&gt; FC
+    WN --&gt; FC
+    W1 -.-&gt;|checkpoint| CK[(Progress per task)]</pre>
+</figure>
+<p>Four properties this forces:</p>
+<ul>
+<li><strong>Partial visibility is normal.</strong> Some followers see the post before others. For a social feed this is entirely acceptable and matches how these products have always behaved — but it must be stated, not discovered.</li>
+<li><strong>Large fan-outs are chunked and checkpointed.</strong> A task covering 500,000 followers records progress, so a worker crash resumes rather than restarting. Without checkpointing, a crash near the end repeats the whole fan-out.</li>
+<li><strong>Fan-out must be idempotent.</strong> At-least-once queue delivery means a chunk can be processed twice. Writing a feed entry keyed by (user, post) makes the repeat a no-op; appending blindly shows the post twice.</li>
+<li><strong>The author&rsquo;s own feed is written synchronously.</strong> A user who posts and immediately refreshes must see their own post — read-your-writes on the one feed where staleness is obvious. Everyone else&rsquo;s can wait for the workers.</li>
+</ul>
+<h3 id="deletes-and-privacy-changes-are-the-awkward-part">Deletes and privacy changes are the awkward part<a class="heading-anchor" href="#deletes-and-privacy-changes-are-the-awkward-part" aria-label="Link to this section">#</a></h3>
+<p>Precomputing a feed means the same data exists in millions of places, so a change must propagate.</p>
+<ul>
+<li><strong>Deleting a post</strong> requires removing it from every feed it reached, or filtering it at read time. Read-time filtering is the practical answer: keep a small set of deleted post ids and drop them when assembling the response, then clean up lazily. Chasing 50 million feed entries synchronously is not feasible.</li>
+<li><strong>Blocking a user</strong> must take effect immediately, which again means read-time filtering rather than rewriting feeds.</li>
+<li><strong>Making an account private</strong> has the same shape.</li>
+</ul>
+<p>The general rule: <strong>precompute for speed, filter at read time for correctness.</strong> Anything that must be immediate belongs in the read path; anything that can be eventual belongs in the write path.</p>
+<h2 id="database-selection-and-scaling">Database selection and scaling<a class="heading-anchor" href="#database-selection-and-scaling" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Posts: wide-column or sharded relational store keyed by <code>post_id</code>.</li>
+<li>Social graph: sharded by user, stored both directions; or a graph store.</li>
+<li>Timelines: Redis Cluster, replicated; can be rebuilt from posts + graph, so losing a shard is an inconvenience, not data loss.</li>
+<li>Fan-out workers scale with Kafka partitions; a burst of posts increases lag (feeds a little stale), not errors.</li>
+</ul>
+<h2 id="failure-handling">Failure handling<a class="heading-anchor" href="#failure-handling" aria-label="Link to this section">#</a></h2>
+<p>If fan-out lags, feeds are slightly stale. If the timeline cache is lost, rebuild lazily on read (pull model) while rate-limiting the rebuild. Deleted posts may remain in timelines as IDs; hydration filters them.</p>
+<h2 id="trade-offs">Trade-offs<a class="heading-anchor" href="#trade-offs" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Hybrid fan-out balances write amplification against read latency.</li>
+<li>Storing IDs, not posts, keeps timelines small and edits consistent.</li>
+<li>Eventual consistency in exchange for availability and speed.</li>
+</ul>
+<h2 id="interview-follow-up-questions">Interview follow-up questions<a class="heading-anchor" href="#interview-follow-up-questions" aria-label="Link to this section">#</a></h2>
+<p><strong>Where do you draw the celebrity threshold?</strong> Where the cost of fan-out (followers × posts per day) exceeds the extra read cost for their followers; measure and tune, often a few hundred thousand followers.</p>
+<p><strong>How do you show &ldquo;new posts&rdquo; without reloading?</strong> Poll a lightweight endpoint with the newest ID seen, or push a hint over an existing connection (<a href="/system-design/building-blocks/real-time-communication/">SSE</a>).</p>
+<p><strong>How do you handle a user following 5,000 accounts?</strong> Precomputed timelines make that cheap for push accounts; limit how many celebrity sources are merged at read time.</p>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>Give the arithmetic that rules out pure push.</strong> 600 million posts a day × 500 followers = 300 billion feed writes a day, or 3 million a second — and with only 15% of followers active, roughly 85% of that work is never read. The celebrity case is worse: one post from a 50-million-follower account consumes about 16 seconds of the entire system&rsquo;s write capacity.</p>
+<p><strong>Give the arithmetic that rules out pure pull.</strong> 3 billion feed views a day is 30,000 a second, each merging recent posts from ~500 followees — 15 million store queries a second and a 500× read amplification per view, with latency to match.</p>
+<p><strong>What exactly does the hybrid do differently?</strong> It pushes only to <em>active</em> followers, cutting write amplification from 500 to about 75, and it does not push at all for high-follower accounts, whose posts are pulled at read time and merged in. The celebrity exception is what makes push viable for everyone else.</p>
+<p><strong>Why must fan-out be idempotent, and how is that achieved?</strong> Because the fan-out queue delivers at least once, so a chunk can be reprocessed after a worker crash. Writing each feed entry keyed by (user, post) makes a repeat a no-op; appending blindly shows the same post twice in a feed.</p>
+<p><strong>A user deletes a post that reached 50 million feeds. What happens?</strong> It is filtered at read time against a small set of deleted post ids, and the feed entries are cleaned up lazily. Chasing 50 million precomputed entries synchronously is not feasible — which is the general rule here: precompute for speed, filter at read time for anything that must be correct immediately.</p>
+<p><strong>Why is the author&rsquo;s own feed written synchronously when everyone else&rsquo;s is not?</strong> Read-your-writes. A user who posts and refreshes must see their own post; a delay of a few seconds is invisible in anyone else&rsquo;s feed and glaring in your own.</p>
+<h2 id="summary">Summary<a class="heading-anchor" href="#summary" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Fan-out is the core problem; use push for most accounts and pull for celebrities.</li>
+<li>Timelines store post IDs in Redis; hydrate and rank at read time.</li>
+<li>Paginate with cursors; accept eventual consistency.</li>
+</ul>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/reliability-scalability-maintainability/" rel="noopener">Reliability, Scalability and Maintainability</a> — describing load with fan-out</li>
+<li><a href="/system-design/building-blocks/caching-strategies/">Caching Strategies</a></li>
+<li><a href="/system-design/case-studies/chat-system/">Designing a Chat System</a></li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Martin Kleppmann. <em>Designing Data-Intensive Applications</em>. Chapter 1 (Twitter&rsquo;s home timeline).</li>
+<li>Raffi Krikorian. &ldquo;Timelines at Scale.&rdquo; QCon San Francisco, 2012, summarised in <a href="https://highscalability.com/the-architecture-twitter-uses-to-deal-with-150m-active-users/" rel="noopener">High Scalability: The architecture Twitter uses to deal with 150M active users</a>.</li>
+<li>Alex Xu. <em>ByteByteGo System Design Handbook</em>: how does Twitter work.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/message-queues-and-delivery-semantics/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Queues and delivery semantics</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/chat-system/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Chat System</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/caching-strategies/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Caching strategies</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/search-autocomplete/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Search Autocomplete</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/flash-sale/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Flash Sale</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/system-design/case-studies/chat-system/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Chat System</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/system-design/case-studies/notification-service/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Notification Service</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#functional-requirements">Functional requirements</a></li>
+    <li><a href="#nonfunctional-requirements">Nonfunctional requirements</a></li>
+    <li><a href="#capacity-estimates">Capacity estimates</a></li>
+    <li><a href="#api-design">API design</a></li>
+    <li><a href="#data-model">Data model</a></li>
+    <li><a href="#fan-out-on-write-versus-fan-out-on-read">Fan-out on write versus fan-out on read</a></li>
+    <li><a href="#high-level-architecture">High-level architecture</a></li>
+    <li><a href="#data-flow">Data flow</a></li>
+    <li><a href="#ranking">Ranking</a></li>
+    <li><a href="#caching">Caching</a></li>
+    <li><a href="#deep-dive-the-arithmetic-behind-the-hybrid">Deep dive: the arithmetic behind the hybrid</a>
+      <ul>
+        <li><a href="#choosing-the-thresholds">Choosing the thresholds</a></li>
+      </ul>
+    </li>
+    <li><a href="#deep-dive-fan-out-is-asynchronous-and-that-has-consequences">Deep dive: fan-out is asynchronous, and that has consequences</a>
+      <ul>
+        <li><a href="#deletes-and-privacy-changes-are-the-awkward-part">Deletes and privacy changes are the awkward part</a></li>
+      </ul>
+    </li>
+    <li><a href="#database-selection-and-scaling">Database selection and scaling</a></li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">System Design Interview Knowledge Hub</p>
+      <p>Frame the problem. Size it. Defend the design.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/system-design/about/">About &amp; conventions</a></li><li><a href="/system-design/tags/">All tags</a></li>
+      <li><a href="/system-design/index.xml">RSS feed</a></li>
+      <li><a href="/system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/system-design/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+<script src="/system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

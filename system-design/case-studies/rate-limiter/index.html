@@ -1,0 +1,697 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Designing a Rate Limiter · System Design Interview Knowledge Hub</title>
+<meta name="description" content="A distributed rate limiter designed with the 18-step framework: where to place it, token bucket, leaky bucket, fixed window, sliding log and sliding window counter algorithms compared, atomic Redis implementation with Lua, race conditions, multi-region synchronisation, HTTP 429 and rate-limit headers, and failure modes.">
+<link rel="canonical" href="https://samirsahoo.github.io/system-design/case-studies/rate-limiter/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="System Design Interview Knowledge Hub">
+<meta property="og:title" content="Designing a Rate Limiter">
+<meta property="og:description" content="A distributed rate limiter designed with the 18-step framework: where to place it, token bucket, leaky bucket, fixed window, sliding log and sliding window counter algorithms compared, atomic Redis implementation with Lua, race conditions, multi-region synchronisation, HTTP 429 and rate-limit headers, and failure modes.">
+<meta property="og:url" content="https://samirsahoo.github.io/system-design/case-studies/rate-limiter/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Designing a Rate Limiter">
+<meta name="twitter:description" content="A distributed rate limiter designed with the 18-step framework: where to place it, token bucket, leaky bucket, fixed window, sliding log and sliding window counter algorithms compared, atomic Redis implementation with Lua, race conditions, multi-region synchronisation, HTTP 429 and rate-limit headers, and failure modes.">
+<meta name="keywords" content="system-design, case-study, rate-limiting, redis, api-gateway">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"A distributed rate limiter designed with the 18-step framework: where to place it, token bucket, leaky bucket, fixed window, sliding log and sliding window counter algorithms compared, atomic Redis implementation with Lua, race conditions, multi-region synchronisation, HTTP 429 and rate-limit headers, and failure modes.","headline":"Designing a Rate Limiter","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, case-study, rate-limiting, redis, api-gateway","proficiencyLevel":"Intermediate","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/case-studies/rate-limiter/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/","name":"System Design Case Studies","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/rate-limiter/","name":"Rate Limiter","position":3}]}
+</script>
+
+<link rel="icon" href="/system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/system-design/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-case-studies">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/system-design/" aria-label="System Design Interview Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/system-design/search/" method="get" data-index="/system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/system-design/learning-paths/">Learning paths</a>
+      <a href="/system-design/glossary/">Glossary</a>
+      <a href="/system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/learning-paths/">Learning Paths</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/learning-paths/system-design-interview/">System design interview</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/building-blocks/">System Design Building Blocks</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/back-of-the-envelope-estimation/">Back-of-the-envelope estimation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/scaling-from-zero-to-millions/">Scaling to millions of users</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/load-balancing/">Load balancing and proxies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/caching-strategies/">Caching strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/consistent-hashing/">Consistent hashing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/cap-theorem-and-pacelc/">CAP and PACELC</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/choosing-a-database/">Choosing a database</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/unique-id-generation/">Unique ID generation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Queues and delivery semantics</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/real-time-communication/">Real-time communication</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/deployment-strategies/">Deployment strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/security-fundamentals/">Security fundamentals</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/dns-and-web-request-lifecycle/">DNS and the request lifecycle</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/probabilistic-data-structures/">Probabilistic data structures</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/system-design/case-studies/">System Design Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/order-management-system/">Order Management System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/url-shortener/">URL Shortener</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/rate-limiter/" aria-current="page">Rate Limiter</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/payment-system/">Payment System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/proximity-service/">Proximity Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/chat-system/">Chat System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/news-feed/">News Feed</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/notification-service/">Notification Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/video-streaming/">Video Streaming</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/web-crawler/">Web Crawler</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/search-autocomplete/">Search Autocomplete</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-key-value-store/">Distributed Key-Value Store</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/collaborative-editing/">Collaborative Editing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/stock-exchange/">Stock Exchange</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ride-sharing/">Ride Sharing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/metrics-monitoring/">Metrics and Alerting</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/flash-sale/">Flash Sale</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/file-storage-sync/">File Storage and Sync</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/gaming-leaderboard/">Gaming leaderboard</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/hotel-reservation/">Hotel reservation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/nearby-friends/">Nearby friends</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/maps-and-routing/">Maps and routing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-message-queue/">Distributed message queue</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ad-click-aggregation/">Ad click aggregation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-email/">Distributed email</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/object-storage/">Object storage</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/digital-wallet/">Digital wallet</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/system-design/">Home</a></li>
+    <li><a href="/system-design/case-studies/">System Design Case Studies</a></li>
+    <li><span aria-current="page">Rate Limiter</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Designing a Rate Limiter</h1><p class="article__lede" itemprop="description">A distributed rate limiter designed with the 18-step framework: where to place it, token bucket, leaky bucket, fixed window, sliding log and sliding window counter algorithms compared, atomic Redis implementation with Lua, race conditions, multi-region synchronisation, HTTP 429 and rate-limit headers, and failure modes.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--intermediate">Intermediate</span></li>
+  <li>13 min read</li>
+  <li>Java 21</li>
+  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/case-study/">#Case-Study</a><a class="tag" href="/system-design/tags/rate-limiting/">#Rate-Limiting</a><a class="tag" href="/system-design/tags/redis/">#Redis</a><a class="tag" href="/system-design/tags/api-gateway/">#Api-Gateway</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/system-design/introduction/">Introduction</a>, <a href="/system-design/building-blocks/caching-strategies/">Caching strategies</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#functional-requirements">Functional requirements</a></li>
+    <li><a href="#nonfunctional-requirements">Nonfunctional requirements</a></li>
+    <li><a href="#capacity-estimates">Capacity estimates</a></li>
+    <li><a href="#where-to-put-the-limiter">Where to put the limiter</a></li>
+    <li><a href="#algorithms">Algorithms</a></li>
+    <li><a href="#api-and-responses">API and responses</a></li>
+    <li><a href="#data-model">Data model</a></li>
+    <li><a href="#high-level-architecture">High-level architecture</a></li>
+    <li><a href="#data-flow-and-the-race-condition">Data flow and the race condition</a></li>
+    <li><a href="#deep-dive-the-memory-cost-of-each-algorithm">Deep dive: the memory cost of each algorithm</a>
+      <ul>
+        <li><a href="#how-wrong-is-the-sliding-window-counter">How wrong is the sliding window counter?</a></li>
+      </ul>
+    </li>
+    <li><a href="#deep-dive-redis-as-a-dependency-on-the-critical-path">Deep dive: Redis as a dependency on the critical path</a></li>
+    <li><a href="#deep-dive-what-to-key-the-limit-on">Deep dive: what to key the limit on</a></li>
+    <li><a href="#scaling">Scaling</a></li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#security">Security</a></li>
+    <li><a href="#observability">Observability</a></li>
+    <li><a href="#bottlenecks">Bottlenecks</a></li>
+    <li><a href="#design-alternatives">Design alternatives</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="overview">Overview<a class="heading-anchor" href="#overview" aria-label="Link to this section">#</a></h2>
+<p>A <strong>rate limiter</strong> caps how many requests a client may make in a time period, for example 100 requests per minute per API key. It protects services from abuse and denial-of-service, controls cost (paid third-party APIs), and keeps one noisy tenant from starving others. This case study designs a distributed rate limiter for an API platform, following the <a href="/system-design/introduction/">18-step framework</a>.</p>
+<h2 id="functional-requirements">Functional requirements<a class="heading-anchor" href="#functional-requirements" aria-label="Link to this section">#</a></h2>
+<ol>
+<li>Limit requests per client identity (API key, user ID or IP) and per rule (endpoint, plan).</li>
+<li>Rules are configurable without redeploying: <code>{ &quot;plan&quot;: &quot;free&quot;, &quot;endpoint&quot;: &quot;/search&quot;, &quot;limit&quot;: 100, &quot;window&quot;: &quot;1m&quot; }</code>.</li>
+<li>Rejected requests get <strong>HTTP 429 Too Many Requests</strong> with headers telling the client when to retry.</li>
+<li>Works across many API servers (a client&rsquo;s requests hit different servers).</li>
+</ol>
+<h2 id="nonfunctional-requirements">Nonfunctional requirements<a class="heading-anchor" href="#nonfunctional-requirements" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Low latency:</strong> adds &lt; 2 ms to each request.</li>
+<li><strong>Highly available and fault tolerant:</strong> if the limiter fails, the API keeps working (fail open, by default).</li>
+<li><strong>Accurate enough:</strong> small overshoot at boundaries is acceptable; large bursts are not.</li>
+<li><strong>Memory efficient:</strong> millions of clients.</li>
+</ul>
+<h2 id="capacity-estimates">Capacity estimates<a class="heading-anchor" href="#capacity-estimates" aria-label="Link to this section">#</a></h2>
+<p>Assumptions: 10 million active API keys, 50,000 requests/s at peak, one or two rules per request.</p>
+<ul>
+<li>Limiter operations: ~100,000/s at peak — one Redis cluster with a few shards handles this.</li>
+<li>Memory with a counter per key and window: 10 M × ~100 bytes ≈ <strong>1 GB</strong>. Sliding logs would need far more (one entry per request).</li>
+</ul>
+<h2 id="where-to-put-the-limiter">Where to put the limiter<a class="heading-anchor" href="#where-to-put-the-limiter" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Placement</th>
+      <th>Pros</th>
+      <th>Cons</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Client side</td>
+      <td>Saves round trips</td>
+      <td>Untrusted; easily bypassed</td>
+    </tr>
+    <tr>
+      <td><strong>API gateway / middleware</strong> (chosen)</td>
+      <td>One place for all services; rejects before work is done</td>
+      <td>Gateway must reach the counter store quickly</td>
+    </tr>
+    <tr>
+      <td>Inside each service</td>
+      <td>Fine-grained, business-aware limits</td>
+      <td>Duplicated logic in every service</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The <a href="https://samirsahoo.github.io/design-patterns-hub/microservices/fundamentals/api-gateway/" rel="noopener">API gateway</a> is the natural place; Spring Cloud Gateway&rsquo;s <code>RequestRateLimiter</code> filter implements a Redis token bucket.</p>
+<h2 id="algorithms">Algorithms<a class="heading-anchor" href="#algorithms" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Algorithm</th>
+      <th>How</th>
+      <th>Pros</th>
+      <th>Cons</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Token bucket</strong></td>
+      <td>A bucket holds up to <em>b</em> tokens, refilled at <em>r</em> per second; each request takes one</td>
+      <td>Allows short bursts up to <em>b</em>; memory-efficient; widely used (AWS, Stripe)</td>
+      <td>Two parameters to tune</td>
+    </tr>
+    <tr>
+      <td><strong>Leaky bucket</strong></td>
+      <td>Requests enter a FIFO queue processed at a fixed rate</td>
+      <td>Smooth, constant outflow</td>
+      <td>Bursts fill the queue and delay recent requests</td>
+    </tr>
+    <tr>
+      <td><strong>Fixed window counter</strong></td>
+      <td>Count per window (<code>12:00–12:01</code>); reject above the limit</td>
+      <td>Simplest, tiny memory</td>
+      <td>Up to <strong>2× the limit</strong> across a window boundary</td>
+    </tr>
+    <tr>
+      <td><strong>Sliding window log</strong></td>
+      <td>Store each request timestamp; count those in the last window</td>
+      <td>Exact</td>
+      <td>Memory per request</td>
+    </tr>
+    <tr>
+      <td><strong>Sliding window counter</strong></td>
+      <td>Current window count + previous window count × overlap fraction</td>
+      <td>Smooth, small memory, approximation good in practice</td>
+      <td>Slightly approximate</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The fixed-window boundary problem: with a limit of 100/min, a client sends 100 requests at 12:00:59 and 100 at 12:01:00 — 200 requests in two seconds, all allowed.</p>
+<p>The sliding window counter fixes most of it: at 12:01:15, with 80 requests in the previous minute and 30 so far in the current one, the estimate is <code>30 + 80 × (45/60) = 90</code>.</p>
+<p><strong>Choice:</strong> token bucket for per-client API limits (bursts are natural for real clients), sliding window counter where smoothness matters.</p>
+<h2 id="api-and-responses">API and responses<a class="heading-anchor" href="#api-and-responses" aria-label="Link to this section">#</a></h2>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-http" data-lang="http"><span class="line"><span class="cl"><span class="kr">HTTP</span><span class="o">/</span><span class="m">1.1</span> <span class="m">429</span> <span class="ne">Too Many Requests</span>
+</span></span><span class="line"><span class="cl"><span class="n">Retry-After</span><span class="o">:</span> <span class="l">12</span>
+</span></span><span class="line"><span class="cl"><span class="n">RateLimit-Limit</span><span class="o">:</span> <span class="l">100</span>
+</span></span><span class="line"><span class="cl"><span class="n">RateLimit-Remaining</span><span class="o">:</span> <span class="l">0</span>
+</span></span><span class="line"><span class="cl"><span class="n">RateLimit-Reset</span><span class="o">:</span> <span class="l">12</span>
+</span></span><span class="line"><span class="cl"><span class="n">Content-Type</span><span class="o">:</span> <span class="l">application/problem+json</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="p">{</span> <span class="nt">&#34;type&#34;</span><span class="p">:</span> <span class="s2">&#34;https://api.example.com/problems/rate-limited&#34;</span><span class="p">,</span> <span class="nt">&#34;title&#34;</span><span class="p">:</span> <span class="s2">&#34;Too many requests&#34;</span><span class="p">,</span> <span class="nt">&#34;status&#34;</span><span class="p">:</span> <span class="mi">429</span> <span class="p">}</span>
+</span></span></code></pre></div><p>Successful responses also carry <code>RateLimit-Remaining</code> so well-behaved clients can slow down. (These header names follow the IETF RateLimit header fields draft; <code>X-RateLimit-*</code> is the older convention.)</p>
+<h2 id="data-model">Data model<a class="heading-anchor" href="#data-model" aria-label="Link to this section">#</a></h2>
+<p>Per client and rule, in Redis:</p>
+<ul>
+<li>Token bucket: a hash <code>rl:{apiKey}:{rule}</code> with fields <code>tokens</code> and <code>updatedAtMillis</code>, with a TTL slightly longer than a full refill.</li>
+<li>Rules: stored in a configuration database, cached in every gateway instance and refreshed on change.</li>
+</ul>
+<h2 id="high-level-architecture">High-level architecture<a class="heading-anchor" href="#high-level-architecture" aria-label="Link to this section">#</a></h2>
+<p class="interactive-diagram">
+  <a class="button" href="/system-design/diagrams/rate-limiter.html">Open the interactive diagram: Rate limiter architecture</a>
+  <span class="interactive-diagram__note">Standalone page with zoom, light/dark themes and SVG/PNG export, generated with Archify.</span>
+</p>
+
+<figure class="diagram" aria-label="Distributed rate limiter at the gateway"><figcaption class="diagram__title">Distributed rate limiter at the gateway</figcaption>
+  <pre class="mermaid">flowchart LR
+    C((Clients)) --&gt; LB[Load balancer]
+    LB --&gt; G1[Gateway 1&lt;br/&gt;rate-limit filter]
+    LB --&gt; G2[Gateway 2&lt;br/&gt;rate-limit filter]
+    G1 --&gt; R[(Redis cluster&lt;br/&gt;counters / buckets)]
+    G2 --&gt; R
+    CFG[(Rules config)] -. &#34;cached, refreshed&#34; .-&gt; G1
+    CFG -.-&gt; G2
+    G1 -- allowed --&gt; S[Backend services]
+    G2 -- allowed --&gt; S
+    G1 -- &#34;429&#34; --&gt; C</pre>
+</figure>
+<h2 id="data-flow-and-the-race-condition">Data flow and the race condition<a class="heading-anchor" href="#data-flow-and-the-race-condition" aria-label="Link to this section">#</a></h2>
+<p>A naive implementation reads the counter, checks it, and writes it back — two gateways can both read 99 and both allow, exceeding the limit. The check-and-update must be <strong>atomic</strong>. In Redis, use a <strong>Lua script</strong>, which runs atomically on the server:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-lua" data-lang="lua"><span class="line"><span class="cl"><span class="c1">-- KEYS[1] = bucket key; ARGV = capacity, refill per ms, now ms, requested tokens</span>
+</span></span><span class="line"><span class="cl"><span class="kd">local</span> <span class="n">b</span> <span class="o">=</span> <span class="n">redis.call</span><span class="p">(</span><span class="s1">&#39;HMGET&#39;</span><span class="p">,</span> <span class="n">KEYS</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="s1">&#39;tokens&#39;</span><span class="p">,</span> <span class="s1">&#39;ts&#39;</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl"><span class="kd">local</span> <span class="n">capacity</span><span class="p">,</span> <span class="n">rate</span><span class="p">,</span> <span class="n">now</span><span class="p">,</span> <span class="n">req</span> <span class="o">=</span> <span class="n">tonumber</span><span class="p">(</span><span class="n">ARGV</span><span class="p">[</span><span class="mi">1</span><span class="p">]),</span> <span class="n">tonumber</span><span class="p">(</span><span class="n">ARGV</span><span class="p">[</span><span class="mi">2</span><span class="p">]),</span> <span class="n">tonumber</span><span class="p">(</span><span class="n">ARGV</span><span class="p">[</span><span class="mi">3</span><span class="p">]),</span> <span class="n">tonumber</span><span class="p">(</span><span class="n">ARGV</span><span class="p">[</span><span class="mi">4</span><span class="p">])</span>
+</span></span><span class="line"><span class="cl"><span class="kd">local</span> <span class="n">tokens</span> <span class="o">=</span> <span class="n">tonumber</span><span class="p">(</span><span class="n">b</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span> <span class="ow">or</span> <span class="n">capacity</span>
+</span></span><span class="line"><span class="cl"><span class="kd">local</span> <span class="n">ts</span> <span class="o">=</span> <span class="n">tonumber</span><span class="p">(</span><span class="n">b</span><span class="p">[</span><span class="mi">2</span><span class="p">])</span> <span class="ow">or</span> <span class="n">now</span>
+</span></span><span class="line"><span class="cl"><span class="n">tokens</span> <span class="o">=</span> <span class="n">math.min</span><span class="p">(</span><span class="n">capacity</span><span class="p">,</span> <span class="n">tokens</span> <span class="o">+</span> <span class="p">(</span><span class="n">now</span> <span class="o">-</span> <span class="n">ts</span><span class="p">)</span> <span class="o">*</span> <span class="n">rate</span><span class="p">)</span>          <span class="c1">-- refill since last request</span>
+</span></span><span class="line"><span class="cl"><span class="kd">local</span> <span class="n">allowed</span> <span class="o">=</span> <span class="n">tokens</span> <span class="o">&gt;=</span> <span class="n">req</span>
+</span></span><span class="line"><span class="cl"><span class="kr">if</span> <span class="n">allowed</span> <span class="kr">then</span> <span class="n">tokens</span> <span class="o">=</span> <span class="n">tokens</span> <span class="o">-</span> <span class="n">req</span> <span class="kr">end</span>
+</span></span><span class="line"><span class="cl"><span class="n">redis.call</span><span class="p">(</span><span class="s1">&#39;HSET&#39;</span><span class="p">,</span> <span class="n">KEYS</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="s1">&#39;tokens&#39;</span><span class="p">,</span> <span class="n">tokens</span><span class="p">,</span> <span class="s1">&#39;ts&#39;</span><span class="p">,</span> <span class="n">now</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl"><span class="n">redis.call</span><span class="p">(</span><span class="s1">&#39;PEXPIRE&#39;</span><span class="p">,</span> <span class="n">KEYS</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">math.ceil</span><span class="p">(</span><span class="n">capacity</span> <span class="o">/</span> <span class="n">rate</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1000</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl"><span class="kr">return</span> <span class="p">{</span> <span class="n">allowed</span> <span class="ow">and</span> <span class="mi">1</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">,</span> <span class="n">math.floor</span><span class="p">(</span><span class="n">tokens</span><span class="p">)</span> <span class="p">}</span>
+</span></span></code></pre></div><p>Use the Redis server&rsquo;s time (<code>TIME</code>) or tolerate small clock differences between gateways. For a fixed or sliding window counter, <code>INCR</code> + <code>EXPIRE</code> in a script or pipeline is enough.</p>
+<p>The same algorithm in-process (for a single instance or a local pre-filter):</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="kd">final</span><span class="w"> </span><span class="kd">class</span> <span class="nc">TokenBucket</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kd">private</span><span class="w"> </span><span class="kd">final</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="n">capacity</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kd">private</span><span class="w"> </span><span class="kd">final</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">refillPerNano</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kd">private</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">tokens</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kd">private</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="n">lastRefill</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">System</span><span class="p">.</span><span class="na">nanoTime</span><span class="p">();</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="n">TokenBucket</span><span class="p">(</span><span class="kt">long</span><span class="w"> </span><span class="n">capacity</span><span class="p">,</span><span class="w"> </span><span class="n">Duration</span><span class="w"> </span><span class="n">refillPeriod</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">this</span><span class="p">.</span><span class="na">capacity</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">capacity</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">this</span><span class="p">.</span><span class="na">refillPerNano</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="kt">double</span><span class="p">)</span><span class="w"> </span><span class="n">capacity</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">refillPeriod</span><span class="p">.</span><span class="na">toNanos</span><span class="p">();</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">this</span><span class="p">.</span><span class="na">tokens</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">capacity</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kd">synchronized</span><span class="w"> </span><span class="kt">boolean</span><span class="w"> </span><span class="nf">tryAcquire</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="kt">long</span><span class="w"> </span><span class="n">now</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">System</span><span class="p">.</span><span class="na">nanoTime</span><span class="p">();</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="n">tokens</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Math</span><span class="p">.</span><span class="na">min</span><span class="p">(</span><span class="n">capacity</span><span class="p">,</span><span class="w"> </span><span class="n">tokens</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">(</span><span class="n">now</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">lastRefill</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">refillPerNano</span><span class="p">);</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="n">lastRefill</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">now</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">tokens</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="n">1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">tokens</span><span class="w"> </span><span class="o">-=</span><span class="w"> </span><span class="n">1</span><span class="p">;</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span><span class="w"> </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="kc">false</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="p">}</span><span class="w">
+</span></span></span></code></pre></div><p>Libraries: Bucket4j (with Redis or Hazelcast back ends), Resilience4j&rsquo;s <code>RateLimiter</code> for client-side limits on outgoing calls (<a href="https://samirsahoo.github.io/design-patterns-hub/microservices/reliability/circuit-breakers-and-resilience4j/" rel="noopener">Circuit Breakers and Resilience4j</a>).</p>
+<h2 id="deep-dive-the-memory-cost-of-each-algorithm">Deep dive: the memory cost of each algorithm<a class="heading-anchor" href="#deep-dive-the-memory-cost-of-each-algorithm" aria-label="Link to this section">#</a></h2>
+<p>Algorithm choice is usually argued on accuracy. At scale it is decided by memory, and the numbers settle the argument. Take 10 million API keys, each subject to 3 rules, with a limit of 1,000 requests a minute.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Algorithm</th>
+      <th>State per (key, rule)</th>
+      <th>Total for 30 M entries</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Fixed window counter</td>
+      <td>1 integer + key overhead ≈ 80 B</td>
+      <td><strong>2.4 GB</strong></td>
+    </tr>
+    <tr>
+      <td>Sliding window counter</td>
+      <td>2 integers + overhead ≈ 100 B</td>
+      <td><strong>3 GB</strong></td>
+    </tr>
+    <tr>
+      <td>Token bucket</td>
+      <td>2 fields (tokens, timestamp) + overhead ≈ 120 B</td>
+      <td><strong>3.6 GB</strong></td>
+    </tr>
+    <tr>
+      <td>Sliding window log</td>
+      <td>1 timestamp (8 B) <strong>per request in the window</strong></td>
+      <td>up to 1,000 × 8 B + overhead ≈ 8 KB → <strong>240 GB</strong></td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The sliding window log is exact and costs two orders of magnitude more memory than any alternative, because its state grows with the <em>limit</em> rather than being constant. For a limit of 10 requests a minute it is a perfectly good choice; for 1,000 it is disqualified by arithmetic.</p>
+<p>This is why the token bucket and the sliding window counter dominate in practice: <strong>constant state per key</strong>, independent of the limit.</p>
+<h3 id="how-wrong-is-the-sliding-window-counter">How wrong is the sliding window counter?<a class="heading-anchor" href="#how-wrong-is-the-sliding-window-counter" aria-label="Link to this section">#</a></h3>
+<p>Its approximation assumes requests were spread uniformly across the previous window. The error is bounded and, in the direction that matters, conservative in some cases and permissive in others.</p>
+<p>Worst case for over-admission: all of the previous window&rsquo;s requests arrived in its final instant. With a limit of 100/min, 100 requests at 12:00:59.9 and the estimate taken at 12:01:01:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">estimate = current + previous × overlap
+</span></span><span class="line"><span class="cl">         = 0 + 100 × (59/60)
+</span></span><span class="line"><span class="cl">         ≈ 98        → only 2 more allowed
+</span></span><span class="line"><span class="cl">actual requests in the trailing 60 s = 100
+</span></span></code></pre></div><p>The estimate is close. Worst case for over-admission is roughly a <strong>limit + limit × (1 − overlap)</strong> burst around the boundary, which is far better than the fixed window&rsquo;s 2× and acceptable for essentially all API limiting. Where an exact bound is a contractual requirement — a paid quota, a regulatory cap — use the log and pay for the memory, or use the counter and set the limit slightly below the contractual figure.</p>
+<h2 id="deep-dive-redis-as-a-dependency-on-the-critical-path">Deep dive: Redis as a dependency on the critical path<a class="heading-anchor" href="#deep-dive-redis-as-a-dependency-on-the-critical-path" aria-label="Link to this section">#</a></h2>
+<p>Every request now depends on Redis. That is a deliberate trade and it needs its failure story designed, not assumed.</p>
+<p><strong>Latency.</strong> A Lua script round trip inside one data centre is roughly 0.5–1 ms. At 100,000 requests a second that is 100,000 Redis operations a second — well within one node, but it adds a millisecond to <strong>every</strong> request including the ones that are allowed. Two mitigations:</p>
+<ul>
+<li><strong>Local pre-filter.</strong> Keep an in-process bucket sized to the instance&rsquo;s fair share of the limit. Requests that the local bucket can clearly reject never touch Redis; everything else is checked centrally. This removes the Redis call for the heaviest abusers, which are exactly the requests you have the most of.</li>
+<li><strong>Batched or deferred sync.</strong> Each gateway holds a local allowance and reconciles with Redis every <em>n</em> milliseconds. Dramatically fewer Redis calls, and the limit becomes approximate across the fleet — tolerable for abuse prevention, not for a billed quota.</li>
+</ul>
+<p><strong>Failure.</strong> When Redis is unreachable, the limiter must choose:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Policy</th>
+      <th>Behaviour</th>
+      <th>When it is right</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Fail open</strong></td>
+      <td>Allow all traffic</td>
+      <td>Rate limiting protects against accidental overload. Preferred default: the limiter must not be the reason the API is down</td>
+    </tr>
+    <tr>
+      <td><strong>Fail closed</strong></td>
+      <td>Reject all traffic</td>
+      <td>The limit enforces a hard safety or billing constraint, and exceeding it is worse than an outage</td>
+    </tr>
+    <tr>
+      <td><strong>Degrade to local</strong></td>
+      <td>Each instance enforces <code>limit / instanceCount</code> locally</td>
+      <td>The pragmatic middle: approximate enforcement survives, and it is uneven if traffic is not evenly balanced</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>&ldquo;Degrade to local&rdquo; is usually the right answer and it must be stated with its weakness: a client whose requests all land on one gateway gets one instance&rsquo;s share, so the effective limit for them drops. That is acceptable during an incident and would not be acceptable as the steady state.</p>
+<aside class="callout callout--warning" role="note">
+  <p class="callout__title"><span class="callout__label">Warning</span><span class="callout__heading">A rate limiter that fails closed can take down your API</span></p>
+  <div class="callout__body"><p>The component added to protect the system becomes the thing that breaks it. Unless the limit is a hard billing or safety boundary, fail open on infrastructure failure, alert loudly, and keep a local fallback so abuse is still bounded.</p></div>
+</aside><h2 id="deep-dive-what-to-key-the-limit-on">Deep dive: what to key the limit on<a class="heading-anchor" href="#deep-dive-what-to-key-the-limit-on" aria-label="Link to this section">#</a></h2>
+<p>The algorithm is the easy part. Choosing the identity being limited is where real systems get it wrong.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Key</th>
+      <th>Catches</th>
+      <th>Misses / harms</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>API key or account</td>
+      <td>Per-customer fairness and billing</td>
+      <td>Nothing for unauthenticated endpoints such as login and signup</td>
+    </tr>
+    <tr>
+      <td>User id</td>
+      <td>Per-user fairness</td>
+      <td>Useless before authentication — which is where credential-stuffing happens</td>
+    </tr>
+    <tr>
+      <td>IP address</td>
+      <td>Crude abuse from one source</td>
+      <td><strong>Harms shared egress</strong>: an office, a university or a mobile carrier NAT shares one IP, so one abuser limits thousands of users</td>
+    </tr>
+    <tr>
+      <td>IP subnet (/24, /64)</td>
+      <td>Distributed abuse from one network</td>
+      <td>Same collateral damage, wider</td>
+    </tr>
+    <tr>
+      <td>Device or client fingerprint</td>
+      <td>Abuse that rotates IPs</td>
+      <td>Spoofable; privacy implications</td>
+    </tr>
+    <tr>
+      <td>Endpoint + key</td>
+      <td>Protects the expensive endpoints specifically</td>
+      <td>More rules to manage</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Two rules that follow:</p>
+<p><strong>Limit on several keys at once, with different limits.</strong> A login endpoint should be limited per account (to stop targeted brute force), per IP (to stop broad scanning), and globally (to protect the service). A request must pass all of them. The response should say which limit was hit — or deliberately not, for login, where revealing &ldquo;this account is rate limited&rdquo; confirms the account exists.</p>
+<p><strong>IPv6 needs subnet keying.</strong> A single client may have a /64 — about 18 quintillion addresses. Limiting per IPv6 address is no limit at all; limit per /64 or wider.</p>
+<h2 id="scaling">Scaling<a class="heading-anchor" href="#scaling" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Shard Redis by key; each client&rsquo;s bucket lives on one shard.</li>
+<li><strong>Local pre-limiting:</strong> each gateway keeps an in-memory bucket allowing <code>limit / gatewayCount</code>, syncing with Redis periodically — fewer Redis calls, slightly less accuracy.</li>
+<li><strong>Multi-region:</strong> synchronising counters across regions on every request is too slow. Use per-region limits (global limit split by expected traffic share) with asynchronous reconciliation, accepting some overshoot.</li>
+</ul>
+<h2 id="failure-handling">Failure handling<a class="heading-anchor" href="#failure-handling" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Redis unavailable or slow:</strong> <strong>fail open</strong> (allow requests, rely on local limits) for availability; fail closed only for limits that protect something critical (e.g. SMS sending costs). Use a short timeout (a few ms) on the Redis call.</li>
+<li><strong>Hot clients:</strong> one abusive key concentrates on one shard; block it earlier with a local deny list or at the edge (WAF).</li>
+<li><strong>Clock skew:</strong> use Redis time inside the script.</li>
+</ul>
+<h2 id="security">Security<a class="heading-anchor" href="#security" aria-label="Link to this section">#</a></h2>
+<p>Identify clients reliably: authenticate the API key before rate limiting per key; limit by IP only for anonymous traffic (and beware many users behind one NAT). Layer limits: edge/WAF per IP for DDoS, gateway per key for fairness, service-level for expensive operations.</p>
+<h2 id="observability">Observability<a class="heading-anchor" href="#observability" aria-label="Link to this section">#</a></h2>
+<p>Count allowed and rejected requests per rule and plan, Redis latency, fail-open events, and top rejected clients. Alert on sudden spikes of 429s (a client bug or an attack).</p>
+<h2 id="bottlenecks">Bottlenecks<a class="heading-anchor" href="#bottlenecks" aria-label="Link to this section">#</a></h2>
+<p>Redis round trips per request (mitigated with local pre-limits and pipelining) and hot keys.</p>
+<h2 id="design-alternatives">Design alternatives<a class="heading-anchor" href="#design-alternatives" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Fixed window with <code>INCR</code>/<code>EXPIRE</code> — simplest, accepts boundary bursts.</li>
+<li>Leaky bucket via a queue — for smoothing traffic to a fragile downstream (shaping, not rejecting).</li>
+<li>Service mesh rate limiting (Envoy&rsquo;s global rate limit service).</li>
+</ul>
+<h2 id="trade-offs">Trade-offs<a class="heading-anchor" href="#trade-offs" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Token bucket allows bursts that a strict window would forbid — usually desirable.</li>
+<li>Fail open favours availability over strict enforcement.</li>
+<li>Approximate distributed counting trades accuracy for latency.</li>
+</ul>
+<h2 id="interview-follow-up-questions">Interview follow-up questions<a class="heading-anchor" href="#interview-follow-up-questions" aria-label="Link to this section">#</a></h2>
+<p><strong>How do you rate-limit by multiple dimensions (per user and per IP)?</strong> Evaluate each rule independently and reject if any is exceeded; a single Lua script can check several keys atomically if they hash to the same Redis slot (use hash tags).</p>
+<p><strong>How do you give paid customers higher limits?</strong> Rules keyed by plan; the gateway resolves the client&rsquo;s plan from the authenticated token.</p>
+<p><strong>What is the difference between rate limiting and load shedding?</strong> Rate limiting enforces per-client fairness; load shedding drops excess traffic when the whole service is overloaded, regardless of client.</p>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>Why is the fixed window counter&rsquo;s failure mode &ldquo;2× the limit&rdquo;?</strong> Because the counter resets at the window boundary, so a client can spend its full quota at the very end of one window and the full quota again at the start of the next — twice the limit within a couple of seconds, all of it allowed by the rule as written.</p>
+<p><strong>Which algorithm has state that grows with the limit, and why does that disqualify it at scale?</strong> The sliding window log, which stores one timestamp per request in the window. For 30 million (key, rule) pairs at a limit of 1,000/min that is around 240 GB, against roughly 3 GB for the token bucket or sliding window counter, whose state is constant per key.</p>
+<p><strong>What exactly is the race in a naive distributed limiter, and what closes it?</strong> Two gateways both read the counter at 99, both decide the request is under the limit, and both allow it. Closing it requires the read, the check and the write to be one atomic operation — a Redis Lua script, or an atomic <code>INCR</code> whose result is compared against the limit.</p>
+<p><strong>Redis becomes unreachable. Should the limiter allow or reject?</strong> Allow, in almost all cases, while alerting and falling back to per-instance local limits. A limiter exists to protect the service from overload; one that fails closed converts a cache outage into a full API outage, which is strictly worse.</p>
+<p><strong>Why is limiting per IP address both necessary and harmful?</strong> Necessary because unauthenticated endpoints have no better identity, and harmful because a corporate NAT, a university or a mobile carrier presents thousands of users behind one address — so one abuser&rsquo;s limit becomes everyone&rsquo;s. Apply several keys with different limits rather than relying on IP alone, and key IPv6 by subnet because a single client may hold a /64.</p>
+<h2 id="summary">Summary<a class="heading-anchor" href="#summary" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Put the limiter at the gateway; respond with 429 and retry headers.</li>
+<li>Token bucket for bursty APIs, sliding window counter for smooth limits; avoid naive fixed windows.</li>
+<li>Make check-and-update atomic (Redis Lua); fail open with short timeouts.</li>
+<li>Use local pre-limits and per-region budgets to scale.</li>
+</ul>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/microservices/fundamentals/api-gateway/" rel="noopener">API Gateway with Spring Cloud Gateway</a></li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/microservices/reliability/circuit-breakers-and-resilience4j/" rel="noopener">Circuit Breakers and Resilience4j</a></li>
+<li><a href="/system-design/building-blocks/caching-strategies/">Caching Strategies: Redis</a></li>
+<li><a href="/system-design/case-studies/url-shortener/">Designing a URL Shortener</a></li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Alex Xu. <em>System Design Interview – An Insider&rsquo;s Guide</em>. Chapter 4: Design a rate limiter.</li>
+<li>Stripe Engineering. &ldquo;<a href="https://stripe.com/blog/rate-limiters" rel="noopener">Scaling your API with rate limiters</a>.&rdquo;</li>
+<li>IETF draft. <a href="https://datatracker.ietf.org/doc/draft-ietf-httpapi-ratelimit-headers/" rel="noopener">RateLimit header fields for HTTP</a>.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/url-shortener/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">URL Shortener</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/flash-sale/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Flash Sale</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/news-feed/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">News Feed</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/gaming-leaderboard/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Gaming leaderboard</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/caching-strategies/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Caching strategies</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/system-design/case-studies/url-shortener/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">URL Shortener</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/system-design/case-studies/payment-system/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Payment System</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#functional-requirements">Functional requirements</a></li>
+    <li><a href="#nonfunctional-requirements">Nonfunctional requirements</a></li>
+    <li><a href="#capacity-estimates">Capacity estimates</a></li>
+    <li><a href="#where-to-put-the-limiter">Where to put the limiter</a></li>
+    <li><a href="#algorithms">Algorithms</a></li>
+    <li><a href="#api-and-responses">API and responses</a></li>
+    <li><a href="#data-model">Data model</a></li>
+    <li><a href="#high-level-architecture">High-level architecture</a></li>
+    <li><a href="#data-flow-and-the-race-condition">Data flow and the race condition</a></li>
+    <li><a href="#deep-dive-the-memory-cost-of-each-algorithm">Deep dive: the memory cost of each algorithm</a>
+      <ul>
+        <li><a href="#how-wrong-is-the-sliding-window-counter">How wrong is the sliding window counter?</a></li>
+      </ul>
+    </li>
+    <li><a href="#deep-dive-redis-as-a-dependency-on-the-critical-path">Deep dive: Redis as a dependency on the critical path</a></li>
+    <li><a href="#deep-dive-what-to-key-the-limit-on">Deep dive: what to key the limit on</a></li>
+    <li><a href="#scaling">Scaling</a></li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#security">Security</a></li>
+    <li><a href="#observability">Observability</a></li>
+    <li><a href="#bottlenecks">Bottlenecks</a></li>
+    <li><a href="#design-alternatives">Design alternatives</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">System Design Interview Knowledge Hub</p>
+      <p>Frame the problem. Size it. Defend the design.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/system-design/about/">About &amp; conventions</a></li><li><a href="/system-design/tags/">All tags</a></li>
+      <li><a href="/system-design/index.xml">RSS feed</a></li>
+      <li><a href="/system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/system-design/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+<script src="/system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

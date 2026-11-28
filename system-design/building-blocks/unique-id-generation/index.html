@@ -1,0 +1,695 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Unique ID Generation in Distributed Systems · System Design Interview Knowledge Hub</title>
+<meta name="description" content="Generating unique identifiers at scale: requirements (unique, sortable, 64-bit, fast), database auto-increment and multi-master step, UUID v4 and v7, ticket servers and range allocation, and Twitter&#39;s Snowflake layout with timestamp, machine and sequence bits — clock rollback handling and a Java implementation.">
+<link rel="canonical" href="https://samirsahoo.github.io/system-design/building-blocks/unique-id-generation/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="System Design Interview Knowledge Hub">
+<meta property="og:title" content="Unique ID Generation in Distributed Systems">
+<meta property="og:description" content="Generating unique identifiers at scale: requirements (unique, sortable, 64-bit, fast), database auto-increment and multi-master step, UUID v4 and v7, ticket servers and range allocation, and Twitter&#39;s Snowflake layout with timestamp, machine and sequence bits — clock rollback handling and a Java implementation.">
+<meta property="og:url" content="https://samirsahoo.github.io/system-design/building-blocks/unique-id-generation/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Unique ID Generation in Distributed Systems">
+<meta name="twitter:description" content="Generating unique identifiers at scale: requirements (unique, sortable, 64-bit, fast), database auto-increment and multi-master step, UUID v4 and v7, ticket servers and range allocation, and Twitter&#39;s Snowflake layout with timestamp, machine and sequence bits — clock rollback handling and a Java implementation.">
+<meta name="keywords" content="system-design, distributed-systems, id-generation, snowflake">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"Generating unique identifiers at scale: requirements (unique, sortable, 64-bit, fast), database auto-increment and multi-master step, UUID v4 and v7, ticket servers and range allocation, and Twitter's Snowflake layout with timestamp, machine and sequence bits — clock rollback handling and a Java implementation.","headline":"Unique ID Generation in Distributed Systems","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, distributed-systems, id-generation, snowflake","proficiencyLevel":"Intermediate","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/building-blocks/unique-id-generation/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/","name":"System Design Building Blocks","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/unique-id-generation/","name":"Unique ID generation","position":3}]}
+</script>
+
+<link rel="icon" href="/system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/system-design/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-building-blocks">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/system-design/" aria-label="System Design Interview Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/system-design/search/" method="get" data-index="/system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/system-design/learning-paths/">Learning paths</a>
+      <a href="/system-design/glossary/">Glossary</a>
+      <a href="/system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/learning-paths/">Learning Paths</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/learning-paths/system-design-interview/">System design interview</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/system-design/building-blocks/">System Design Building Blocks</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/back-of-the-envelope-estimation/">Back-of-the-envelope estimation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/scaling-from-zero-to-millions/">Scaling to millions of users</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/load-balancing/">Load balancing and proxies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/caching-strategies/">Caching strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/consistent-hashing/">Consistent hashing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/cap-theorem-and-pacelc/">CAP and PACELC</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/choosing-a-database/">Choosing a database</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/unique-id-generation/" aria-current="page">Unique ID generation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Queues and delivery semantics</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/real-time-communication/">Real-time communication</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/deployment-strategies/">Deployment strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/security-fundamentals/">Security fundamentals</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/dns-and-web-request-lifecycle/">DNS and the request lifecycle</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/probabilistic-data-structures/">Probabilistic data structures</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/case-studies/">System Design Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/order-management-system/">Order Management System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/url-shortener/">URL Shortener</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/rate-limiter/">Rate Limiter</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/payment-system/">Payment System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/proximity-service/">Proximity Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/chat-system/">Chat System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/news-feed/">News Feed</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/notification-service/">Notification Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/video-streaming/">Video Streaming</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/web-crawler/">Web Crawler</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/search-autocomplete/">Search Autocomplete</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-key-value-store/">Distributed Key-Value Store</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/collaborative-editing/">Collaborative Editing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/stock-exchange/">Stock Exchange</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ride-sharing/">Ride Sharing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/metrics-monitoring/">Metrics and Alerting</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/flash-sale/">Flash Sale</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/file-storage-sync/">File Storage and Sync</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/gaming-leaderboard/">Gaming leaderboard</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/hotel-reservation/">Hotel reservation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/nearby-friends/">Nearby friends</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/maps-and-routing/">Maps and routing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-message-queue/">Distributed message queue</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ad-click-aggregation/">Ad click aggregation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-email/">Distributed email</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/object-storage/">Object storage</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/digital-wallet/">Digital wallet</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/system-design/">Home</a></li>
+    <li><a href="/system-design/building-blocks/">System Design Building Blocks</a></li>
+    <li><span aria-current="page">Unique ID generation</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Unique ID Generation in Distributed Systems</h1><p class="article__lede" itemprop="description">Generating unique identifiers at scale: requirements (unique, sortable, 64-bit, fast), database auto-increment and multi-master step, UUID v4 and v7, ticket servers and range allocation, and Twitter&#39;s Snowflake layout with timestamp, machine and sequence bits — clock rollback handling and a Java implementation.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--intermediate">Intermediate</span></li>
+  <li>12 min read</li>
+  <li>Java 21</li>
+  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/distributed-systems/">#Distributed-Systems</a><a class="tag" href="/system-design/tags/id-generation/">#Id-Generation</a><a class="tag" href="/system-design/tags/snowflake/">#Snowflake</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/system-design/introduction/">Introduction</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#options">Options</a></li>
+    <li><a href="#snowflake">Snowflake</a>
+      <ul>
+        <li><a href="#clock-problems">Clock problems</a></li>
+        <li><a href="#tuning-the-layout">Tuning the layout</a></li>
+      </ul>
+    </li>
+    <li><a href="#deep-dive-why-id-layout-decides-index-performance">Deep dive: why ID layout decides index performance</a></li>
+    <li><a href="#deep-dive-operating-a-snowflake-generator">Deep dive: operating a Snowflake generator</a>
+      <ul>
+        <li><a href="#assigning-machine-ids">Assigning machine ids</a></li>
+        <li><a href="#clocks">Clocks</a></li>
+        <li><a href="#sequence-exhaustion">Sequence exhaustion</a></li>
+        <li><a href="#epoch-choice">Epoch choice</a></li>
+      </ul>
+    </li>
+    <li><a href="#choosing">Choosing</a></li>
+    <li><a href="#what-an-exposed-id-leaks">What an exposed ID leaks</a></li>
+    <li><a href="#how-real-systems-chose">How real systems chose</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="simple-definition">Simple definition<a class="heading-anchor" href="#simple-definition" aria-label="Link to this section">#</a></h2>
+<p>Every order, message and post needs a unique ID. On one database, <code>AUTO_INCREMENT</code> does it. Across many servers and databases, generating IDs that are unique <strong>without coordinating on every request</strong> is a design problem in its own right — and a common interview question.</p>
+<p>Typical requirements for social-media-scale IDs:</p>
+<ul>
+<li><strong>Globally unique</strong></li>
+<li><strong>Roughly sorted by time</strong> (newer IDs are larger), so they index well and support &ldquo;latest first&rdquo;</li>
+<li><strong>Numerical, 64 bits</strong> (fits a <code>long</code>, compact in indexes)</li>
+<li><strong>Highly scalable and low latency</strong>: tens of thousands per second per node, no single point of failure.</li>
+</ul>
+<h2 id="options">Options<a class="heading-anchor" href="#options" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Approach</th>
+      <th>How</th>
+      <th>Pros</th>
+      <th>Cons</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Database auto-increment</strong></td>
+      <td>One database&rsquo;s sequence</td>
+      <td>Simple, compact, ordered</td>
+      <td>Single point of failure and bottleneck</td>
+    </tr>
+    <tr>
+      <td><strong>Multi-master with step</strong></td>
+      <td><em>k</em> databases; each increments by <em>k</em> (server 1: 1, 4, 7; server 2: 2, 5, 8&hellip;)</td>
+      <td>Scales writes a little</td>
+      <td>Not time-ordered across servers; hard to add servers</td>
+    </tr>
+    <tr>
+      <td><strong>UUID v4</strong></td>
+      <td>122 random bits</td>
+      <td>No coordination at all; generated anywhere</td>
+      <td>128 bits, not sortable, poor B-tree locality (random inserts)</td>
+    </tr>
+    <tr>
+      <td><strong>UUID v7</strong></td>
+      <td>48-bit Unix millisecond timestamp + random bits</td>
+      <td>Time-ordered, no coordination, standard (RFC 9562)</td>
+      <td>128 bits</td>
+    </tr>
+    <tr>
+      <td><strong>Ticket server</strong></td>
+      <td>A dedicated service hands out IDs (Flickr used MySQL <code>REPLACE INTO</code> on two servers, odd and even)</td>
+      <td>Numeric, simple</td>
+      <td>Extra hop; must be made highly available</td>
+    </tr>
+    <tr>
+      <td><strong>Range (segment) allocation</strong></td>
+      <td>Each node fetches a block of 1,000 IDs from a central store and hands them out locally</td>
+      <td>Few central calls, numeric</td>
+      <td>Gaps on restart; ordering only within a node</td>
+    </tr>
+    <tr>
+      <td><strong>Snowflake</strong></td>
+      <td>Timestamp + machine ID + per-millisecond sequence, generated locally</td>
+      <td>64-bit, time-sortable, no coordination per ID</td>
+      <td>Depends on clocks; machine IDs must be assigned</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h2 id="snowflake">Snowflake<a class="heading-anchor" href="#snowflake" aria-label="Link to this section">#</a></h2>
+<p>Twitter&rsquo;s Snowflake packs an ID into a signed 64-bit integer:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">| 1 bit | 41 bits                          | 5 bits      | 5 bits     | 12 bits        |
+</span></span><span class="line"><span class="cl">| sign  | timestamp (ms since custom epoch)| datacenter  | machine    | sequence       |
+</span></span><span class="line"><span class="cl">|   0   | ~69 years of milliseconds        | 32 DCs      | 32 / DC    | 4096 per ms    |
+</span></span></code></pre></div><ul>
+<li><strong>Timestamp:</strong> milliseconds since a custom epoch (e.g. the system&rsquo;s launch date). Because it is in the high bits, IDs sort by time.</li>
+<li><strong>Datacenter + machine ID:</strong> assigned at startup (configuration, or a coordination service such as ZooKeeper/etcd), so two machines never produce the same ID.</li>
+<li><strong>Sequence:</strong> incremented for each ID within the same millisecond on one machine; reset every millisecond. 4,096 IDs per millisecond per machine is ~4 million per second.</li>
+</ul>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="kd">public</span><span class="w"> </span><span class="kd">final</span><span class="w"> </span><span class="kd">class</span> <span class="nc">SnowflakeIdGenerator</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kd">private</span><span class="w"> </span><span class="kd">static</span><span class="w"> </span><span class="kd">final</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="n">EPOCH</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Instant</span><span class="p">.</span><span class="na">parse</span><span class="p">(</span><span class="s">&#34;2026-01-01T00:00:00Z&#34;</span><span class="p">).</span><span class="na">toEpochMilli</span><span class="p">();</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kd">private</span><span class="w"> </span><span class="kd">static</span><span class="w"> </span><span class="kd">final</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">MACHINE_BITS</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">10</span><span class="p">,</span><span class="w"> </span><span class="n">SEQUENCE_BITS</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">12</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kd">private</span><span class="w"> </span><span class="kd">static</span><span class="w"> </span><span class="kd">final</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="n">MAX_SEQUENCE</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">1L</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">SEQUENCE_BITS</span><span class="p">)</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">1</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kd">private</span><span class="w"> </span><span class="kd">final</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="n">machineId</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kd">private</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="n">lastMillis</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="n">1</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kd">private</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="n">sequence</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kd">public</span><span class="w"> </span><span class="nf">SnowflakeIdGenerator</span><span class="p">(</span><span class="kt">long</span><span class="w"> </span><span class="n">machineId</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">machineId</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">0</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="n">machineId</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="p">(</span><span class="n">1L</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">MACHINE_BITS</span><span class="p">))</span><span class="w"> </span><span class="k">throw</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">IllegalArgumentException</span><span class="p">();</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">this</span><span class="p">.</span><span class="na">machineId</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">machineId</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kd">public</span><span class="w"> </span><span class="kd">synchronized</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="nf">nextId</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="kt">long</span><span class="w"> </span><span class="n">now</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">System</span><span class="p">.</span><span class="na">currentTimeMillis</span><span class="p">();</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">now</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">lastMillis</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="k">throw</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">IllegalStateException</span><span class="p">(</span><span class="s">&#34;clock moved backwards by &#34;</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">(</span><span class="n">lastMillis</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">now</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s">&#34; ms&#34;</span><span class="p">);</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">now</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">lastMillis</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="n">sequence</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">sequence</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">1</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">MAX_SEQUENCE</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">sequence</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">                         </span><span class="c1">// 4096 used this ms: wait for the next one</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                </span><span class="k">while</span><span class="w"> </span><span class="p">((</span><span class="n">now</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">System</span><span class="p">.</span><span class="na">currentTimeMillis</span><span class="p">())</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="n">lastMillis</span><span class="p">)</span><span class="w"> </span><span class="n">Thread</span><span class="p">.</span><span class="na">onSpinWait</span><span class="p">();</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="n">sequence</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">0</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="n">lastMillis</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">now</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="p">((</span><span class="n">now</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">EPOCH</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="p">(</span><span class="n">MACHINE_BITS</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">SEQUENCE_BITS</span><span class="p">))</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                </span><span class="o">|</span><span class="w"> </span><span class="p">(</span><span class="n">machineId</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">SEQUENCE_BITS</span><span class="p">)</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                </span><span class="o">|</span><span class="w"> </span><span class="n">sequence</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="p">}</span><span class="w">
+</span></span></span></code></pre></div><h3 id="clock-problems">Clock problems<a class="heading-anchor" href="#clock-problems" aria-label="Link to this section">#</a></h3>
+<p>Snowflake relies on the wall clock, which can <strong>jump backwards</strong> after NTP corrections (see <a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/distributed-systems-faults/" rel="noopener">The Trouble with Distributed Systems</a>). If it does, the generator could repeat IDs. Options: refuse to generate (as above) until the clock catches up, wait out small rollbacks, or keep the last timestamp and keep incrementing it (&ldquo;logical&rdquo; time) for a while. Also run NTP with slewing (gradual adjustment) rather than stepping.</p>
+<h3 id="tuning-the-layout">Tuning the layout<a class="heading-anchor" href="#tuning-the-layout" aria-label="Link to this section">#</a></h3>
+<p>The bit allocation is a design choice: fewer timestamp bits shorten the lifetime; more machine bits allow more generators; more sequence bits allow more IDs per millisecond. Systems with low concurrency can give the sequence fewer bits. Variants include Sonyflake (10 ms units, longer lifetime) and Instagram&rsquo;s scheme (shard ID in place of the machine ID, generated inside PostgreSQL).</p>
+<h2 id="deep-dive-why-id-layout-decides-index-performance">Deep dive: why ID layout decides index performance<a class="heading-anchor" href="#deep-dive-why-id-layout-decides-index-performance" aria-label="Link to this section">#</a></h2>
+<p>The choice between a random ID and a time-sortable one looks cosmetic and is one of the largest performance decisions in a write-heavy system. The reason is the B-tree.</p>
+<p>A B-tree index keeps entries in sorted order across pages. Inserting a key writes into the page where it belongs.</p>
+<ul>
+<li><strong>Time-sortable IDs</strong> (Snowflake, UUID v7) always insert at the <strong>right edge</strong> of the index. The same one or two pages are touched repeatedly, so they stay in memory and the index grows by appending. Page splits are rare and clean.</li>
+<li><strong>Random IDs</strong> (UUID v4) insert at a uniformly random position. For an index larger than memory, each insert touches a page that is probably not cached — so every insert becomes a read of a random page, a modification, and eventually a write.</li>
+</ul>
+<p>The effect is not subtle:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Property</th>
+      <th>Time-sortable (64-bit)</th>
+      <th>Random UUID v4 (128-bit)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Insert locality</td>
+      <td>Right edge, 1–2 hot pages</td>
+      <td>Random page per insert</td>
+    </tr>
+    <tr>
+      <td>Page cache behaviour</td>
+      <td>Hot pages stay resident</td>
+      <td>Thrashes once the index exceeds memory</td>
+    </tr>
+    <tr>
+      <td>Page splits</td>
+      <td>Rare, append-like</td>
+      <td>Frequent, mid-page</td>
+    </tr>
+    <tr>
+      <td>Index size</td>
+      <td>Baseline</td>
+      <td>~2× (16 bytes vs 8) per entry, and worse fill factor from splits</td>
+    </tr>
+    <tr>
+      <td>Write throughput on a large table</td>
+      <td>Baseline</td>
+      <td>Commonly several times slower</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Newest first&rdquo; queries</td>
+      <td>Free — the primary key is the sort order</td>
+      <td>Need a separate indexed timestamp column</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Two consequences worth stating in an interview:</p>
+<p><strong>The ID is also a secondary index you did not have to build.</strong> If IDs sort by time, <code>ORDER BY id DESC LIMIT 20</code> is the newest-first query, and a cursor is just the last id seen. With random IDs you add a <code>created_at</code> column, index it, and now maintain two indexes on every insert.</p>
+<p><strong>Random IDs are still right sometimes.</strong> When IDs must be generated offline, by untrusted clients, or must reveal nothing at all, UUID v4 is correct and the index cost is the price. UUID v7 is usually the better answer in that situation: it keeps coordination-free generation and recovers insert locality, at 128 bits.</p>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">The two properties that conflict</span></p>
+  <div class="callout__body"><p><strong>Sortable by time</strong> and <strong>unguessable</strong> pull in opposite directions. A Snowflake id discloses roughly when it was created and lets an observer estimate your volume by watching the sequence advance. If ids are exposed publicly and that matters, keep the sortable id internally and expose a separate opaque identifier — do not try to make one id do both jobs.</p></div>
+</aside><h2 id="deep-dive-operating-a-snowflake-generator">Deep dive: operating a Snowflake generator<a class="heading-anchor" href="#deep-dive-operating-a-snowflake-generator" aria-label="Link to this section">#</a></h2>
+<p>The algorithm is simple. The operational details are where it goes wrong, and they are the follow-up questions.</p>
+<h3 id="assigning-machine-ids">Assigning machine ids<a class="heading-anchor" href="#assigning-machine-ids" aria-label="Link to this section">#</a></h3>
+<p>The sequence is only unique if no two live generators share a machine id. Four ways, in increasing robustness:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Approach</th>
+      <th>How</th>
+      <th>Risk</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Static configuration</td>
+      <td>Each deployment is given an id</td>
+      <td>Human error duplicates one; an id is reused after a rebuild</td>
+    </tr>
+    <tr>
+      <td>Derived from the host</td>
+      <td>Hash of hostname or IP into the id bits</td>
+      <td>Collisions; breaks when IPs are recycled</td>
+    </tr>
+    <tr>
+      <td>Leased from a coordination service</td>
+      <td>ZooKeeper, etcd or a database allocates and renews a lease</td>
+      <td>Needs that service at startup, which is acceptable — once per process, not per id</td>
+    </tr>
+    <tr>
+      <td>Leased with a fencing check</td>
+      <td>As above, plus the generator refuses to start if its lease is not confirmed</td>
+      <td>The right default</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The last is worth the effort: a duplicated machine id produces duplicate ids silently, and the damage is discovered much later as mysterious primary-key conflicts.</p>
+<h3 id="clocks">Clocks<a class="heading-anchor" href="#clocks" aria-label="Link to this section">#</a></h3>
+<p>Snowflake embeds the wall clock, so clock behaviour becomes a correctness concern.</p>
+<ul>
+<li><strong>Backward jumps.</strong> NTP can step the clock backwards, after which the generator may produce ids it has already issued. The standard response is to <strong>refuse to generate</strong> while the clock is behind the last observed timestamp, and to alert. Blocking for a few milliseconds is fine; blocking for a second is an outage, which is why large backward steps must be prevented at the host level (use slewing, not stepping).</li>
+<li><strong>Forward jumps</strong> are harmless for uniqueness and waste part of the id space.</li>
+<li><strong>Leap seconds</strong> are the historical cause of the worst incidents. Configure hosts to smear them rather than repeat a second.</li>
+</ul>
+<h3 id="sequence-exhaustion">Sequence exhaustion<a class="heading-anchor" href="#sequence-exhaustion" aria-label="Link to this section">#</a></h3>
+<p>The per-millisecond sequence has a fixed width. With 12 bits, one generator can issue <strong>4,096 ids per millisecond</strong> — about 4 million per second, which is ample. When the sequence is exhausted within a millisecond, the generator must <strong>wait for the next millisecond</strong> rather than wrapping, because wrapping produces duplicates. That wait is the throughput ceiling, and it should be measured: a generator that spends time waiting is a signal to add a machine id rather than to widen the sequence.</p>
+<h3 id="epoch-choice">Epoch choice<a class="heading-anchor" href="#epoch-choice" aria-label="Link to this section">#</a></h3>
+<p>The timestamp is usually milliseconds since a custom epoch rather than 1970, because a recent epoch buys years of lifetime from the same number of bits. With 41 bits of milliseconds the generator lasts about <strong>69 years</strong> from its epoch. Pick the epoch at design time and write it down somewhere permanent: changing it later makes new ids sort before old ones, which breaks every assumption built on the ordering.</p>
+<figure class="diagram" aria-label="Snowflake id: the bit budget is a design decision"><figcaption class="diagram__title">Snowflake id: the bit budget is a design decision</figcaption>
+  <pre class="mermaid">flowchart LR
+    S[&#34;1 bit&lt;br/&gt;unused / sign&lt;br/&gt;keeps the value positive&#34;] --- T[&#34;41 bits&lt;br/&gt;milliseconds since epoch&lt;br/&gt;= 69 years&#34;] --- M[&#34;10 bits&lt;br/&gt;machine id&lt;br/&gt;= 1 024 generators&#34;] --- Q[&#34;12 bits&lt;br/&gt;sequence&lt;br/&gt;= 4 096 per ms&#34;]</pre>
+</figure>
+<p>Reallocating those bits is how the scheme is tuned: fewer machine bits and more sequence bits for a few very high-throughput generators, more machine bits and fewer sequence bits for a large fleet of low-rate ones.</p>
+<h2 id="choosing">Choosing<a class="heading-anchor" href="#choosing" aria-label="Link to this section">#</a></h2>
+<figure class="diagram" aria-label="Choosing an ID strategy"><figcaption class="diagram__title">Choosing an ID strategy</figcaption>
+  <pre class="mermaid">flowchart TD
+    A[Need unique IDs] --&gt; B{Single database&lt;br/&gt;is enough?}
+    B -- yes --&gt; SEQ[Database sequence / identity]
+    B -- no --&gt; C{Must be 64-bit numeric?}
+    C -- no --&gt; U7[UUID v7: time-ordered,&lt;br/&gt;no coordination]
+    C -- yes --&gt; D{Can assign machine IDs&lt;br/&gt;and trust clocks?}
+    D -- yes --&gt; SF[Snowflake-style generator]
+    D -- no --&gt; SEG[Range allocation from&lt;br/&gt;a central store / ticket server]</pre>
+</figure>
+<h2 id="what-an-exposed-id-leaks">What an exposed ID leaks<a class="heading-anchor" href="#what-an-exposed-id-leaks" aria-label="Link to this section">#</a></h2>
+<p>Any ID visible to users is an information channel, and three leaks are common enough to be worth designing against.</p>
+<p><strong>Enumeration.</strong> A sequential ID means <code>/orders/1001</code> implies <code>/orders/1000</code> exists. Combined with a missing authorisation check, that is a full data extraction — and this pairing is one of the most frequently exploited web vulnerabilities there is. The ID scheme is a defence in depth, not the fix: <strong>always authorise the object, not just the route</strong>.</p>
+<p><strong>Volume disclosure.</strong> Two sequential IDs sampled a day apart reveal how many records were created in between. For a business, that is order volume or signup rate given away to anyone with two accounts and some patience. Snowflake IDs leak this too, more subtly: the per-millisecond sequence field advances with throughput, so sampling it estimates your write rate.</p>
+<p><strong>Timing disclosure.</strong> A time-embedded ID says when a record was created, even where the interface deliberately does not. Whether that matters is a product question — for a public post it is fine, for a private document or a medical record it may not be.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Scheme</th>
+      <th>Enumerable</th>
+      <th>Leaks volume</th>
+      <th>Leaks creation time</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Auto-increment</td>
+      <td>Yes</td>
+      <td>Yes</td>
+      <td>No</td>
+    </tr>
+    <tr>
+      <td>Multi-master with step</td>
+      <td>Yes</td>
+      <td>Yes</td>
+      <td>No</td>
+    </tr>
+    <tr>
+      <td>Snowflake</td>
+      <td>No</td>
+      <td>Partly (sequence field)</td>
+      <td>Yes, to the millisecond</td>
+    </tr>
+    <tr>
+      <td>UUID v7</td>
+      <td>No</td>
+      <td>No</td>
+      <td>Yes, to the millisecond</td>
+    </tr>
+    <tr>
+      <td>UUID v4</td>
+      <td>No</td>
+      <td>No</td>
+      <td>No</td>
+    </tr>
+    <tr>
+      <td>Opaque external id (random, mapped)</td>
+      <td>No</td>
+      <td>No</td>
+      <td>No</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The clean resolution is to stop making one identifier do two jobs:</p>
+<ul>
+<li><strong>Internally</strong>, use a time-sortable 64-bit ID. It indexes well, sorts by time for free, and is compact in foreign keys.</li>
+<li><strong>Externally</strong>, expose a separate opaque identifier — a random value, or the internal ID passed through a format-preserving permutation — stored alongside and indexed.</li>
+</ul>
+<p>The cost is one extra column and one extra index. The benefit is that index performance and information disclosure stop being the same decision, which is why most mature APIs do exactly this.</p>
+<aside class="callout callout--mistake" role="note">
+  <p class="callout__title"><span class="callout__label">Common mistake</span><span class="callout__heading">Treating an unguessable ID as an access control</span></p>
+  <div class="callout__body"><p>&ldquo;The ID is a random 128-bit value, so nobody can find it&rdquo; is security by obscurity. IDs leak through logs, referrer headers, browser history, shared screenshots and support tickets. An unguessable ID raises the cost of enumeration; it does not authorise anything.</p></div>
+</aside><h2 id="how-real-systems-chose">How real systems chose<a class="heading-anchor" href="#how-real-systems-chose" aria-label="Link to this section">#</a></h2>
+<p>Worth knowing, because interviewers often ask what you would use in practice rather than what you would build.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>System</th>
+      <th>Scheme</th>
+      <th>Why</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Twitter</td>
+      <td>Snowflake (the origin of the name)</td>
+      <td>64-bit, time-sortable, no coordination per id, generated near the caller</td>
+    </tr>
+    <tr>
+      <td>Instagram</td>
+      <td>Timestamp + shard id + per-shard sequence, generated <strong>inside PostgreSQL</strong> by a stored procedure</td>
+      <td>Keeps generation next to the data; the shard id makes the id self-routing</td>
+    </tr>
+    <tr>
+      <td>Flickr</td>
+      <td>Ticket servers — two MySQL instances, one odd and one even</td>
+      <td>Simple, numeric, and made highly available by having exactly two</td>
+    </tr>
+    <tr>
+      <td>Discord</td>
+      <td>Snowflake-compatible ids</td>
+      <td>Ids double as timestamps, so message ranges are id ranges</td>
+    </tr>
+    <tr>
+      <td>Most modern applications</td>
+      <td>UUID v7</td>
+      <td>Coordination-free, standardised, time-ordered; 128 bits is acceptable when you are not at Twitter&rsquo;s scale</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Two patterns stand out. <strong>Embedding routing information in the id</strong> — Instagram&rsquo;s shard id — means a lookup needs no directory: the id tells you which shard to ask. And <strong>using the id as the time range</strong> — Discord&rsquo;s &ldquo;give me messages between these two ids&rdquo; — removes a timestamp index entirely, which is the index-as-a-free-gift point made above, taken to its conclusion.</p>
+<h2 id="common-mistakes">Common mistakes<a class="heading-anchor" href="#common-mistakes" aria-label="Link to this section">#</a></h2>
+<aside class="callout callout--mistake" role="note">
+  <p class="callout__title"><span class="callout__label">Common mistake</span><span class="callout__heading">Random UUIDs as clustered primary keys</span></p>
+  <div class="callout__body"><p>UUID v4 values are random, so inserts land on random B-tree pages, causing page splits and poor cache use in InnoDB-style clustered indexes. Use UUID v7 or a time-ordered numeric ID.</p></div>
+</aside><ul>
+<li><strong>Exposing sequential IDs</strong> in public URLs, letting users enumerate resources or estimate business volume; use opaque public IDs.</li>
+<li><strong>Duplicate machine IDs</strong> after autoscaling or container restarts; lease them from a coordination service.</li>
+<li><strong>Assuming time-ordered IDs are strictly ordered across machines</strong>; clock skew makes them only roughly ordered.</li>
+</ul>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>Why not use UUID v4 everywhere?</strong>
+It is 128 bits and random, so it is not time-sortable and causes poor index locality.</p>
+<p><strong>What are the parts of a Snowflake ID?</strong>
+A sign bit, a millisecond timestamp, datacenter and machine IDs, and a per-millisecond sequence number.</p>
+<p><strong>How many IDs can one Snowflake generator produce per millisecond?</strong>
+4,096 with a 12-bit sequence.</p>
+<p><strong>What happens if the clock moves backwards?</strong>
+The generator could repeat IDs, so it must refuse or wait until the clock passes the last timestamp, or continue from the last timestamp logically.</p>
+<p><strong>When is UUID v7 a good choice?</strong>
+When IDs need to be time-ordered and coordination-free, and 128 bits is acceptable.</p>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/distributed-systems-faults/" rel="noopener">The Trouble with Distributed Systems: clocks</a></li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/partitioning/" rel="noopener">Partitioning (Sharding)</a></li>
+<li><a href="/system-design/case-studies/url-shortener/">Designing a URL Shortener</a></li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Alex Xu. <em>ByteByteGo System Design Handbook</em>: do you know how to generate globally unique IDs?</li>
+<li>Twitter Engineering. &ldquo;Announcing Snowflake.&rdquo; 2010.</li>
+<li><a href="https://www.rfc-editor.org/rfc/rfc9562" rel="noopener">RFC 9562: Universally Unique IDentifiers (UUIDs)</a>, including UUID version 7.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/url-shortener/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">URL Shortener</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/cap-theorem-and-pacelc/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">CAP and PACELC</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/consistent-hashing/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Consistent hashing</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/distributed-key-value-store/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Distributed Key-Value Store</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/web-crawler/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Web Crawler</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/system-design/building-blocks/choosing-a-database/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Choosing a database</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/system-design/building-blocks/message-queues-and-delivery-semantics/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Queues and delivery semantics</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#options">Options</a></li>
+    <li><a href="#snowflake">Snowflake</a>
+      <ul>
+        <li><a href="#clock-problems">Clock problems</a></li>
+        <li><a href="#tuning-the-layout">Tuning the layout</a></li>
+      </ul>
+    </li>
+    <li><a href="#deep-dive-why-id-layout-decides-index-performance">Deep dive: why ID layout decides index performance</a></li>
+    <li><a href="#deep-dive-operating-a-snowflake-generator">Deep dive: operating a Snowflake generator</a>
+      <ul>
+        <li><a href="#assigning-machine-ids">Assigning machine ids</a></li>
+        <li><a href="#clocks">Clocks</a></li>
+        <li><a href="#sequence-exhaustion">Sequence exhaustion</a></li>
+        <li><a href="#epoch-choice">Epoch choice</a></li>
+      </ul>
+    </li>
+    <li><a href="#choosing">Choosing</a></li>
+    <li><a href="#what-an-exposed-id-leaks">What an exposed ID leaks</a></li>
+    <li><a href="#how-real-systems-chose">How real systems chose</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">System Design Interview Knowledge Hub</p>
+      <p>Frame the problem. Size it. Defend the design.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/system-design/about/">About &amp; conventions</a></li><li><a href="/system-design/tags/">All tags</a></li>
+      <li><a href="/system-design/index.xml">RSS feed</a></li>
+      <li><a href="/system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/system-design/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+<script src="/system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

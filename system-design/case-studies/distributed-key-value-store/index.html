@@ -1,0 +1,638 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Designing a Distributed Key-Value Store (Dynamo-Style) · System Design Interview Knowledge Hub</title>
+<meta name="description" content="A highly available key-value store designed from first principles: consistent hashing with virtual nodes, replication to N nodes, tunable quorums (W &#43; R &gt; N), vector clocks and conflict resolution, sloppy quorums and hinted handoff, gossip membership, Merkle-tree anti-entropy, and an LSM-tree storage engine.">
+<link rel="canonical" href="https://samirsahoo.github.io/system-design/case-studies/distributed-key-value-store/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="System Design Interview Knowledge Hub">
+<meta property="og:title" content="Designing a Distributed Key-Value Store (Dynamo-Style)">
+<meta property="og:description" content="A highly available key-value store designed from first principles: consistent hashing with virtual nodes, replication to N nodes, tunable quorums (W &#43; R &gt; N), vector clocks and conflict resolution, sloppy quorums and hinted handoff, gossip membership, Merkle-tree anti-entropy, and an LSM-tree storage engine.">
+<meta property="og:url" content="https://samirsahoo.github.io/system-design/case-studies/distributed-key-value-store/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Designing a Distributed Key-Value Store (Dynamo-Style)">
+<meta name="twitter:description" content="A highly available key-value store designed from first principles: consistent hashing with virtual nodes, replication to N nodes, tunable quorums (W &#43; R &gt; N), vector clocks and conflict resolution, sloppy quorums and hinted handoff, gossip membership, Merkle-tree anti-entropy, and an LSM-tree storage engine.">
+<meta name="keywords" content="system-design, case-study, key-value-store, dynamo, distributed-systems">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"A highly available key-value store designed from first principles: consistent hashing with virtual nodes, replication to N nodes, tunable quorums (W + R \u003e N), vector clocks and conflict resolution, sloppy quorums and hinted handoff, gossip membership, Merkle-tree anti-entropy, and an LSM-tree storage engine.","headline":"Designing a Distributed Key-Value Store (Dynamo-Style)","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, case-study, key-value-store, dynamo, distributed-systems","proficiencyLevel":"Advanced","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/case-studies/distributed-key-value-store/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/","name":"System Design Case Studies","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/distributed-key-value-store/","name":"Distributed Key-Value Store","position":3}]}
+</script>
+
+<link rel="icon" href="/system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/system-design/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-case-studies">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/system-design/" aria-label="System Design Interview Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/system-design/search/" method="get" data-index="/system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/system-design/learning-paths/">Learning paths</a>
+      <a href="/system-design/glossary/">Glossary</a>
+      <a href="/system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/learning-paths/">Learning Paths</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/learning-paths/system-design-interview/">System design interview</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/building-blocks/">System Design Building Blocks</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/back-of-the-envelope-estimation/">Back-of-the-envelope estimation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/scaling-from-zero-to-millions/">Scaling to millions of users</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/load-balancing/">Load balancing and proxies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/caching-strategies/">Caching strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/consistent-hashing/">Consistent hashing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/cap-theorem-and-pacelc/">CAP and PACELC</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/choosing-a-database/">Choosing a database</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/unique-id-generation/">Unique ID generation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Queues and delivery semantics</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/real-time-communication/">Real-time communication</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/deployment-strategies/">Deployment strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/security-fundamentals/">Security fundamentals</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/dns-and-web-request-lifecycle/">DNS and the request lifecycle</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/probabilistic-data-structures/">Probabilistic data structures</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/system-design/case-studies/">System Design Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/order-management-system/">Order Management System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/url-shortener/">URL Shortener</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/rate-limiter/">Rate Limiter</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/payment-system/">Payment System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/proximity-service/">Proximity Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/chat-system/">Chat System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/news-feed/">News Feed</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/notification-service/">Notification Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/video-streaming/">Video Streaming</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/web-crawler/">Web Crawler</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/search-autocomplete/">Search Autocomplete</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-key-value-store/" aria-current="page">Distributed Key-Value Store</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/collaborative-editing/">Collaborative Editing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/stock-exchange/">Stock Exchange</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ride-sharing/">Ride Sharing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/metrics-monitoring/">Metrics and Alerting</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/flash-sale/">Flash Sale</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/file-storage-sync/">File Storage and Sync</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/gaming-leaderboard/">Gaming leaderboard</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/hotel-reservation/">Hotel reservation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/nearby-friends/">Nearby friends</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/maps-and-routing/">Maps and routing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-message-queue/">Distributed message queue</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ad-click-aggregation/">Ad click aggregation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-email/">Distributed email</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/object-storage/">Object storage</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/digital-wallet/">Digital wallet</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/system-design/">Home</a></li>
+    <li><a href="/system-design/case-studies/">System Design Case Studies</a></li>
+    <li><span aria-current="page">Distributed Key-Value Store</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Designing a Distributed Key-Value Store (Dynamo-Style)</h1><p class="article__lede" itemprop="description">A highly available key-value store designed from first principles: consistent hashing with virtual nodes, replication to N nodes, tunable quorums (W &#43; R &gt; N), vector clocks and conflict resolution, sloppy quorums and hinted handoff, gossip membership, Merkle-tree anti-entropy, and an LSM-tree storage engine.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--advanced">Advanced</span></li>
+  <li>12 min read</li>
+  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/case-study/">#Case-Study</a><a class="tag" href="/system-design/tags/key-value-store/">#Key-Value-Store</a><a class="tag" href="/system-design/tags/dynamo/">#Dynamo</a><a class="tag" href="/system-design/tags/distributed-systems/">#Distributed-Systems</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/system-design/building-blocks/consistent-hashing/">Consistent hashing</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#requirements">Requirements</a></li>
+    <li><a href="#capacity-and-cap-choice">Capacity and CAP choice</a></li>
+    <li><a href="#high-level-architecture">High-level architecture</a></li>
+    <li><a href="#partitioning">Partitioning</a></li>
+    <li><a href="#replication">Replication</a></li>
+    <li><a href="#tunable-consistency-quorums">Tunable consistency: quorums</a></li>
+    <li><a href="#versioning-and-conflicts">Versioning and conflicts</a></li>
+    <li><a href="#handling-failures">Handling failures</a></li>
+    <li><a href="#deep-dive-what-quorums-do-and-do-not-guarantee">Deep dive: what quorums do and do not guarantee</a>
+      <ul>
+        <li><a href="#why-the-overlap-works">Why the overlap works</a></li>
+        <li><a href="#the-four-things-a-quorum-does-not-give-you">The four things a quorum does not give you</a></li>
+      </ul>
+    </li>
+    <li><a href="#deep-dive-resolving-concurrent-writes">Deep dive: resolving concurrent writes</a>
+      <ul>
+        <li><a href="#anti-entropy-keeping-replicas-converging">Anti-entropy: keeping replicas converging</a></li>
+      </ul>
+    </li>
+    <li><a href="#storage-engine">Storage engine</a></li>
+    <li><a href="#read-and-write-paths">Read and write paths</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="overview">Overview<a class="heading-anchor" href="#overview" aria-label="Link to this section">#</a></h2>
+<p>Designing a key-value store is a favourite interview question because it combines nearly every idea in <a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/" rel="noopener">Data-Intensive Systems</a>: partitioning, replication, quorums, conflict resolution, failure detection and storage engines. The reference design is Amazon&rsquo;s <strong>Dynamo</strong> (2007), whose ideas live on in Cassandra, Riak, ScyllaDB and DynamoDB&rsquo;s internals.</p>
+<h2 id="requirements">Requirements<a class="heading-anchor" href="#requirements" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><code>put(key, value)</code> and <code>get(key)</code>; values up to ~1 MB.</li>
+<li><strong>Always writable</strong> (an AP system): a shopping cart must accept writes even during failures.</li>
+<li>Horizontally scalable to hundreds of nodes; automatic handling of node joins and failures.</li>
+<li>Tunable consistency per request; low latency (single-digit ms p99 within a data centre).</li>
+</ul>
+<h2 id="capacity-and-cap-choice">Capacity and CAP choice<a class="heading-anchor" href="#capacity-and-cap-choice" aria-label="Link to this section">#</a></h2>
+<p>Assume 100 TB of data, 1 million requests/s, replication factor 3. Each node holds ~2 TB; ~300 nodes. During a <a href="/system-design/building-blocks/cap-theorem-and-pacelc/">network partition</a> we prefer availability and accept conflicting versions, resolved later.</p>
+<h2 id="high-level-architecture">High-level architecture<a class="heading-anchor" href="#high-level-architecture" aria-label="Link to this section">#</a></h2>
+<p class="interactive-diagram">
+  <a class="button" href="/system-design/diagrams/distributed-kv-store.html">Open the interactive diagram: Dynamo-style key-value store</a>
+  <span class="interactive-diagram__note">Standalone page with zoom, light/dark themes and SVG/PNG export, generated with Archify.</span>
+</p>
+
+<figure class="diagram" aria-label="Write path in a Dynamo-style store"><figcaption class="diagram__title">Write path in a Dynamo-style store</figcaption>
+  <pre class="mermaid">sequenceDiagram
+    participant C as Client
+    participant K as Coordinator (any node)
+    participant A as Replica A
+    participant B as Replica B
+    participant D as Replica C (down)
+    participant H as Next healthy node
+    C-&gt;&gt;K: put(k, v)
+    K-&gt;&gt;K: hash(k) → preference list [A, B, C]
+    K-&gt;&gt;A: write
+    K-&gt;&gt;B: write
+    K-xD: write (timeout)
+    K-&gt;&gt;H: write + hint &#34;for C&#34;
+    A--&gt;&gt;K: ok
+    B--&gt;&gt;K: ok
+    K--&gt;&gt;C: ok (W = 2 reached)
+    H-&gt;&gt;D: hinted handoff when C recovers</pre>
+</figure>
+<h2 id="partitioning">Partitioning<a class="heading-anchor" href="#partitioning" aria-label="Link to this section">#</a></h2>
+<p>Keys are placed on a <strong><a href="/system-design/building-blocks/consistent-hashing/">consistent hash ring</a></strong> with virtual nodes. Adding a node moves only ~1/N of the keys; virtual nodes spread load evenly and let bigger machines take more ranges.</p>
+<h2 id="replication">Replication<a class="heading-anchor" href="#replication" aria-label="Link to this section">#</a></h2>
+<p>Each key is stored on the first <strong>N</strong> distinct physical nodes clockwise from its position — its <strong>preference list</strong> — placed in different racks or zones. Any node can act as <strong>coordinator</strong> for a request (clients may route directly to a replica to save a hop).</p>
+<h2 id="tunable-consistency-quorums">Tunable consistency: quorums<a class="heading-anchor" href="#tunable-consistency-quorums" aria-label="Link to this section">#</a></h2>
+<p>With N replicas, a write succeeds when <strong>W</strong> acknowledge and a read when <strong>R</strong> respond.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Setting</th>
+      <th>Behaviour</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>W + R &gt; N (e.g. N=3, W=2, R=2)</td>
+      <td>Read and write sets overlap: a read sees the latest acknowledged write (barring edge cases)</td>
+    </tr>
+    <tr>
+      <td>W = 1, R = N</td>
+      <td>Fast writes, slow reads</td>
+    </tr>
+    <tr>
+      <td>W = N, R = 1</td>
+      <td>Fast reads, writes fail if any replica is down</td>
+    </tr>
+    <tr>
+      <td>W + R ≤ N</td>
+      <td>Fastest, eventually consistent</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>See <a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/replication/#leaderless-replication" rel="noopener">Replication: leaderless quorums</a> for the edge cases where quorums still return stale data.</p>
+<h2 id="versioning-and-conflicts">Versioning and conflicts<a class="heading-anchor" href="#versioning-and-conflicts" aria-label="Link to this section">#</a></h2>
+<p>With concurrent writes and partitions, replicas can hold <strong>divergent versions</strong>. Dynamo attaches a <strong>vector clock</strong> — a list of <code>(node, counter)</code> pairs — to each version:</p>
+<ul>
+<li>If one clock dominates another, the newer version replaces the older.</li>
+<li>If neither dominates, the versions are <strong>concurrent siblings</strong>: both are returned to the client, which merges them (Amazon&rsquo;s cart merges by union) and writes back the result.</li>
+</ul>
+<p>Simpler systems (Cassandra) use <strong>last-write-wins</strong> with timestamps, which is easy but silently drops concurrent writes and depends on <a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/distributed-systems-faults/" rel="noopener">clock accuracy</a>. CRDTs (counters, sets) merge automatically.</p>
+<h2 id="handling-failures">Handling failures<a class="heading-anchor" href="#handling-failures" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Failure</th>
+      <th>Mechanism</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Temporary node failure</td>
+      <td><strong>Sloppy quorum</strong>: write to the next healthy node with a <strong>hint</strong>; <strong>hinted handoff</strong> returns data when the owner recovers</td>
+    </tr>
+    <tr>
+      <td>Stale replicas after recovery</td>
+      <td><strong>Read repair</strong> on reads; <strong>anti-entropy</strong> with <strong>Merkle trees</strong>: replicas compare hash trees of key ranges and sync only differing branches</td>
+    </tr>
+    <tr>
+      <td>Node membership and failure detection</td>
+      <td><strong>Gossip protocol</strong>: every second, each node exchanges membership and heartbeat state with a random peer; failures are suspected locally (phi accrual detector)</td>
+    </tr>
+    <tr>
+      <td>Data-centre failure</td>
+      <td>Replicas across data centres; per-request consistency levels such as <code>LOCAL_QUORUM</code></td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h2 id="deep-dive-what-quorums-do-and-do-not-guarantee">Deep dive: what quorums do and do not guarantee<a class="heading-anchor" href="#deep-dive-what-quorums-do-and-do-not-guarantee" aria-label="Link to this section">#</a></h2>
+<p><code>W + R &gt; N</code> is quoted constantly and over-claimed almost as often. Being precise about it is one of the clearest ways to show you understand replication.</p>
+<p>With N = 3, the configurable combinations:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>W</th>
+      <th>R</th>
+      <th><code>W+R&gt;N</code>?</th>
+      <th>Read behaviour</th>
+      <th>Write availability</th>
+      <th>Read availability</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>1</td>
+      <td>1</td>
+      <td>No</td>
+      <td>May return stale data</td>
+      <td>Survives 2 failures</td>
+      <td>Survives 2 failures</td>
+    </tr>
+    <tr>
+      <td>1</td>
+      <td>3</td>
+      <td>1+3&gt;3 ✓</td>
+      <td>Sees latest acknowledged write</td>
+      <td>Survives 2 failures</td>
+      <td><strong>Needs all 3 nodes</strong></td>
+    </tr>
+    <tr>
+      <td>3</td>
+      <td>1</td>
+      <td>3+1&gt;3 ✓</td>
+      <td>Sees latest acknowledged write</td>
+      <td><strong>Needs all 3 nodes</strong></td>
+      <td>Survives 2 failures</td>
+    </tr>
+    <tr>
+      <td>2</td>
+      <td>2</td>
+      <td>2+2&gt;3 ✓</td>
+      <td>Sees latest acknowledged write</td>
+      <td>Survives 1 failure</td>
+      <td>Survives 1 failure</td>
+    </tr>
+    <tr>
+      <td>3</td>
+      <td>3</td>
+      <td>✓</td>
+      <td>Sees latest</td>
+      <td>Needs all 3</td>
+      <td>Needs all 3</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><code>W=R=2</code> is the usual choice because it is the only overlapping configuration that tolerates one node failing on both paths. The others trade one side&rsquo;s availability for the other&rsquo;s — occasionally what you want (<code>W=1, R=3</code> for a write-heavy log read rarely), usually not.</p>
+<h3 id="why-the-overlap-works">Why the overlap works<a class="heading-anchor" href="#why-the-overlap-works" aria-label="Link to this section">#</a></h3>
+<p>The write set and the read set both have size greater than N/2 in sum, so they must share at least one node. That node saw the latest acknowledged write, so the read includes its value, and the client picks the newest version among the responses.</p>
+<figure class="diagram" aria-label="W=2, R=2, N=3: the sets must overlap"><figcaption class="diagram__title">W=2, R=2, N=3: the sets must overlap</figcaption>
+  <pre class="mermaid">flowchart LR
+    subgraph W[&#34;Write set (W=2)&#34;]
+        A1[&#34;node A ✓ v5&#34;]
+        B1[&#34;node B ✓ v5&#34;]
+    end
+    subgraph R[&#34;Read set (R=2)&#34;]
+        B2[&#34;node B — returns v5&#34;]
+        C2[&#34;node C — returns v4 (stale)&#34;]
+    end
+    B1 === B2
+    R --&gt; PICK[&#34;Client takes the newest version: v5&#34;]</pre>
+</figure>
+<h3 id="the-four-things-a-quorum-does-not-give-you">The four things a quorum does not give you<a class="heading-anchor" href="#the-four-things-a-quorum-does-not-give-you" aria-label="Link to this section">#</a></h3>
+<p><strong>1. Linearizability.</strong> This is the big one. Quorums give you &ldquo;a read sees the latest <em>acknowledged</em> write&rdquo;, which is weaker. Specifically:</p>
+<ul>
+<li>A write that <strong>failed</strong> (fewer than W acknowledgements) may still have reached one replica. A later read with R responses can see it, so a client can read a value that was never successfully written.</li>
+<li><strong>Concurrent</strong> operations have no defined order. Two clients writing at once both succeed, and which value survives depends on the conflict-resolution rule, not on an agreed sequence.</li>
+<li>There is <strong>no rollback</strong>. A partial write stays partially applied and spreads by repair.</li>
+</ul>
+<p>Real linearizability needs consensus — a leader and an ordered log — which is a different and more expensive design.</p>
+<p><strong>2. Atomicity across keys.</strong> Each key is quorum-replicated independently. There is no transaction spanning two keys, so an operation that must update two values atomically cannot be expressed. This is often the reason a key-value store is the wrong choice.</p>
+<p><strong>3. Freedom from conflicts.</strong> <code>W+R&gt;N</code> detects staleness; it does not prevent two concurrent writes. Resolution is still needed, which is what version vectors and last-write-wins are for.</p>
+<p><strong>4. Protection from a partitioned minority.</strong> With <code>W=2, N=3</code>, a partition that leaves one node isolated means that node rejects writes (it cannot reach W) — good. But <strong>sloppy quorum</strong> with hinted handoff, used to keep writes available, accepts the write on <em>any</em> W reachable nodes, including nodes that do not normally own the key. That restores availability and genuinely weakens the overlap guarantee until the hints are delivered. If a design mentions hinted handoff, it should also say that the quorum guarantee is suspended while hints are outstanding.</p>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">State it precisely</span></p>
+  <div class="callout__body"><p><code>W + R &gt; N</code> guarantees that a read set overlaps the write set, so a successful read observes the latest <strong>successfully acknowledged</strong> write. It does not provide linearizability, cross-key atomicity, conflict prevention, or any guarantee at all while a sloppy quorum&rsquo;s hints are undelivered.</p></div>
+</aside><h2 id="deep-dive-resolving-concurrent-writes">Deep dive: resolving concurrent writes<a class="heading-anchor" href="#deep-dive-resolving-concurrent-writes" aria-label="Link to this section">#</a></h2>
+<p>Two clients write the same key at once and both quorums succeed. Now there are two values and the system must decide.</p>
+<p><strong>Last-write-wins by timestamp.</strong> Attach a wall-clock timestamp; the highest wins. Simple, and it silently discards data, because the two writes were concurrent and neither &ldquo;happened after&rdquo; the other. Worse, clock skew means the discarded one may be the genuinely later write. Acceptable for a cache or for values where loss is tolerable; never acceptable for anything a user would notice losing, such as a shopping cart.</p>
+<p><strong>Version vectors.</strong> Each replica keeps a counter per node, so a version is a vector like <code>{A:2, B:1}</code>. Comparing two vectors gives a definite answer:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Comparison</th>
+      <th>Meaning</th>
+      <th>Action</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Every element of X ≥ Y, at least one greater</td>
+      <td>X descends from Y</td>
+      <td>X wins; discard Y</td>
+    </tr>
+    <tr>
+      <td>Every element of Y ≥ X</td>
+      <td>Y descends from X</td>
+      <td>Y wins</td>
+    </tr>
+    <tr>
+      <td>Neither dominates</td>
+      <td><strong>Genuinely concurrent</strong></td>
+      <td>Conflict — cannot be resolved automatically</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The honest part of this design is that the third case is returned to the client as <strong>siblings</strong>: both values, with the versions. The store refuses to guess. The application resolves it, because only the application knows the semantics — and for a shopping cart the correct resolution is usually to <strong>union</strong> the two carts, which loses nothing. That is the canonical example because it shows why a store cannot resolve conflicts generically: &ldquo;merge&rdquo; means something different for a cart, a counter and a document.</p>
+<p>The cost is that vectors grow with the number of nodes that have written a key, so they are pruned with a size limit and a timestamp — which can, rarely, discard causality information and manufacture a false conflict. That is the accepted trade.</p>
+<p><strong>CRDTs</strong> sidestep the problem for specific data types by making concurrent updates mathematically convergent — a grow-only set, a counter, a last-write-wins register with a defined tiebreak. Where the data fits a CRDT, there are no siblings to resolve.</p>
+<h3 id="anti-entropy-keeping-replicas-converging">Anti-entropy: keeping replicas converging<a class="heading-anchor" href="#anti-entropy-keeping-replicas-converging" aria-label="Link to this section">#</a></h3>
+<p>Quorum reads and writes leave replicas divergent — a node that missed a write stays stale until something fixes it. Three mechanisms, which complement rather than replace each other:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Mechanism</th>
+      <th>When it runs</th>
+      <th>What it fixes</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Read repair</strong></td>
+      <td>On a read that finds disagreement</td>
+      <td>The specific keys being read. Free for hot data, useless for cold data</td>
+    </tr>
+    <tr>
+      <td><strong>Hinted handoff</strong></td>
+      <td>After a node that was down returns</td>
+      <td>Writes it missed while unreachable, replayed from the nodes that held hints</td>
+    </tr>
+    <tr>
+      <td><strong>Merkle tree sync</strong></td>
+      <td>Periodically, in the background</td>
+      <td>Everything, including keys nobody reads</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The Merkle tree is what makes the third affordable. Each node builds a hash tree over its key ranges; two replicas compare root hashes, and if they differ they descend only into the differing branches. Comparing two replicas holding a billion keys costs a handful of hash exchanges when they agree, and transfers only the differing keys when they do not — rather than streaming the whole range.</p>
+<p>Without background anti-entropy, a key written once and never read can stay stale on a replica indefinitely, and if the two up-to-date replicas are later lost, the stale value becomes the surviving truth. This is the failure mode that read repair alone cannot prevent.</p>
+<h2 id="storage-engine">Storage engine<a class="heading-anchor" href="#storage-engine" aria-label="Link to this section">#</a></h2>
+<p>Each node uses a <strong>log-structured</strong> engine: commit log for durability → in-memory memtable → sorted SSTables on disk, merged by compaction, with Bloom filters to skip files on reads. This gives the high write throughput the workload needs. See <a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/storage-engines/" rel="noopener">Storage Engines</a>.</p>
+<h2 id="read-and-write-paths">Read and write paths<a class="heading-anchor" href="#read-and-write-paths" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Write:</strong> coordinator → N replicas in parallel; each appends to its commit log and memtable; respond after W acks.</li>
+<li><strong>Read:</strong> coordinator → R replicas (or all, using the first R responses); compare versions; return the newest or siblings; trigger read repair for stale replicas.</li>
+</ul>
+<h2 id="trade-offs">Trade-offs<a class="heading-anchor" href="#trade-offs" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Availability over strict consistency; conflicts are the price.</li>
+<li>Leaderless replication avoids failover but makes linearizable operations (uniqueness, compare-and-set) unavailable without an extra consensus layer (Cassandra&rsquo;s lightweight transactions use Paxos).</li>
+<li>Gossip scales, but membership converges gradually.</li>
+</ul>
+<h2 id="interview-follow-up-questions">Interview follow-up questions<a class="heading-anchor" href="#interview-follow-up-questions" aria-label="Link to this section">#</a></h2>
+<p><strong>How do you add a node?</strong> It takes virtual-node positions on the ring and streams the affected ranges from current owners; gossip spreads the new membership.</p>
+<p><strong>How do you handle a hot key?</strong> Consistent hashing cannot split one key; cache it, replicate reads, or split the key at the application level.</p>
+<p><strong>When would you use a CP design instead?</strong> For data needing linearizable updates, such as locks or balances; use a Raft-replicated store (etcd, TiKV, CockroachDB).</p>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>State precisely what <code>W + R &gt; N</code> guarantees.</strong> That the read set and the write set must share at least one node, so a successful read observes the latest <strong>successfully acknowledged</strong> write. It does not provide linearizability, atomicity across keys, or prevention of concurrent conflicting writes.</p>
+<p><strong>Why is <code>W = R = 2</code> with <code>N = 3</code> the usual choice?</strong> It is the only overlapping configuration that tolerates one node failing on <em>both</em> the read and the write path. <code>W=1, R=3</code> keeps writes available but needs all three nodes to read; <code>W=3, R=1</code> is the mirror image.</p>
+<p><strong>A write fails with only one acknowledgement out of a required two. Can a later read see it?</strong> Yes. There is no rollback, so the value sits on that one replica and a read of two replicas may include it. This is precisely why quorums are weaker than linearizability: a client can read a value that was never successfully written.</p>
+<p><strong>Two version vectors neither of which dominates the other — what does the store do?</strong> Returns both values as siblings, with their versions, and refuses to guess. Only the application knows what merging means: for a shopping cart the correct resolution is usually the union of the two carts, which loses nothing, and for other data types it is something else entirely.</p>
+<p><strong>Why is a timestamp-based last-write-wins dangerous?</strong> Because the writes were concurrent, so neither genuinely happened after the other, and clock skew means the value discarded may be the later one. It silently loses data, which is fine for a cache and not for anything a user would notice.</p>
+<p><strong>Read repair fixes divergence on read. Why is background anti-entropy still needed?</strong> Because a key written once and never read is never repaired. If the stale replica outlives the two up-to-date ones, the stale value becomes the surviving truth. Merkle-tree comparison makes the background sweep affordable: replicas that agree exchange a few hashes, and only differing branches are descended into.</p>
+<p><strong>What does hinted handoff cost you?</strong> The quorum guarantee, while hints are outstanding. A sloppy quorum accepts the write on any W reachable nodes, including ones that do not own the key, so the read set is no longer guaranteed to overlap the write set until the hints are delivered.</p>
+<h2 id="summary">Summary<a class="heading-anchor" href="#summary" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Consistent hashing partitions; preference lists replicate to N nodes.</li>
+<li>Quorums (W, R) tune consistency versus latency per request.</li>
+<li>Vector clocks or LWW handle concurrent versions; read repair and Merkle trees heal replicas.</li>
+<li>Sloppy quorums, hinted handoff and gossip keep the store writable through failures.</li>
+</ul>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/replication/" rel="noopener">Replication</a></li>
+<li><a href="/system-design/building-blocks/consistent-hashing/">Consistent Hashing</a></li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/storage-engines/" rel="noopener">Storage Engines</a></li>
+<li><a href="/system-design/building-blocks/cap-theorem-and-pacelc/">CAP Theorem and PACELC</a></li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Giuseppe DeCandia et al. &ldquo;Dynamo: Amazon&rsquo;s Highly Available Key-Value Store.&rdquo; SOSP 2007.</li>
+<li>Avinash Lakshman, Prashant Malik. &ldquo;Cassandra: A Decentralized Structured Storage System.&rdquo; 2010.</li>
+<li>Alex Xu. <em>System Design Interview – An Insider&rsquo;s Guide</em>. Chapter 6: Design a key-value store.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/cap-theorem-and-pacelc/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">CAP and PACELC</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/web-crawler/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Web Crawler</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/consistent-hashing/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Consistent hashing</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/ad-click-aggregation/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Ad click aggregation</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/collaborative-editing/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Collaborative Editing</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/system-design/case-studies/search-autocomplete/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Search Autocomplete</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/system-design/case-studies/collaborative-editing/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Collaborative Editing</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#requirements">Requirements</a></li>
+    <li><a href="#capacity-and-cap-choice">Capacity and CAP choice</a></li>
+    <li><a href="#high-level-architecture">High-level architecture</a></li>
+    <li><a href="#partitioning">Partitioning</a></li>
+    <li><a href="#replication">Replication</a></li>
+    <li><a href="#tunable-consistency-quorums">Tunable consistency: quorums</a></li>
+    <li><a href="#versioning-and-conflicts">Versioning and conflicts</a></li>
+    <li><a href="#handling-failures">Handling failures</a></li>
+    <li><a href="#deep-dive-what-quorums-do-and-do-not-guarantee">Deep dive: what quorums do and do not guarantee</a>
+      <ul>
+        <li><a href="#why-the-overlap-works">Why the overlap works</a></li>
+        <li><a href="#the-four-things-a-quorum-does-not-give-you">The four things a quorum does not give you</a></li>
+      </ul>
+    </li>
+    <li><a href="#deep-dive-resolving-concurrent-writes">Deep dive: resolving concurrent writes</a>
+      <ul>
+        <li><a href="#anti-entropy-keeping-replicas-converging">Anti-entropy: keeping replicas converging</a></li>
+      </ul>
+    </li>
+    <li><a href="#storage-engine">Storage engine</a></li>
+    <li><a href="#read-and-write-paths">Read and write paths</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">System Design Interview Knowledge Hub</p>
+      <p>Frame the problem. Size it. Defend the design.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/system-design/about/">About &amp; conventions</a></li><li><a href="/system-design/tags/">All tags</a></li>
+      <li><a href="/system-design/index.xml">RSS feed</a></li>
+      <li><a href="/system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/system-design/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+<script src="/system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

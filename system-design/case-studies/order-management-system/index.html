@@ -1,0 +1,960 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Designing an Order Management System · System Design Interview Knowledge Hub</title>
+<meta name="description" content="A complete system design for an e-commerce order management system using the 18-step framework: requirements, labelled assumptions and capacity calculations, API, data model, architecture, saga with transactional outbox, idempotent payments, failure handling, scaling and trade-offs — including when a modular monolith is the better choice.">
+<link rel="canonical" href="https://samirsahoo.github.io/system-design/case-studies/order-management-system/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="System Design Interview Knowledge Hub">
+<meta property="og:title" content="Designing an Order Management System">
+<meta property="og:description" content="A complete system design for an e-commerce order management system using the 18-step framework: requirements, labelled assumptions and capacity calculations, API, data model, architecture, saga with transactional outbox, idempotent payments, failure handling, scaling and trade-offs — including when a modular monolith is the better choice.">
+<meta property="og:url" content="https://samirsahoo.github.io/system-design/case-studies/order-management-system/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Designing an Order Management System">
+<meta name="twitter:description" content="A complete system design for an e-commerce order management system using the 18-step framework: requirements, labelled assumptions and capacity calculations, API, data model, architecture, saga with transactional outbox, idempotent payments, failure handling, scaling and trade-offs — including when a modular monolith is the better choice.">
+<meta name="keywords" content="system-design, case-study, microservices, saga, outbox, idempotency, ddd">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"A complete system design for an e-commerce order management system using the 18-step framework: requirements, labelled assumptions and capacity calculations, API, data model, architecture, saga with transactional outbox, idempotent payments, failure handling, scaling and trade-offs — including when a modular monolith is the better choice.","headline":"Designing an Order Management System","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, case-study, microservices, saga, outbox, idempotency, ddd","proficiencyLevel":"Advanced","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/case-studies/order-management-system/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/","name":"System Design Case Studies","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/order-management-system/","name":"Order Management System","position":3}]}
+</script>
+
+<link rel="icon" href="/system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/system-design/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-case-studies">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/system-design/" aria-label="System Design Interview Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/system-design/search/" method="get" data-index="/system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/system-design/learning-paths/">Learning paths</a>
+      <a href="/system-design/glossary/">Glossary</a>
+      <a href="/system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/learning-paths/">Learning Paths</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/learning-paths/system-design-interview/">System design interview</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/building-blocks/">System Design Building Blocks</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/back-of-the-envelope-estimation/">Back-of-the-envelope estimation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/scaling-from-zero-to-millions/">Scaling to millions of users</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/load-balancing/">Load balancing and proxies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/caching-strategies/">Caching strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/consistent-hashing/">Consistent hashing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/cap-theorem-and-pacelc/">CAP and PACELC</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/choosing-a-database/">Choosing a database</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/unique-id-generation/">Unique ID generation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Queues and delivery semantics</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/real-time-communication/">Real-time communication</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/deployment-strategies/">Deployment strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/security-fundamentals/">Security fundamentals</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/dns-and-web-request-lifecycle/">DNS and the request lifecycle</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/probabilistic-data-structures/">Probabilistic data structures</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/system-design/case-studies/">System Design Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/order-management-system/" aria-current="page">Order Management System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/url-shortener/">URL Shortener</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/rate-limiter/">Rate Limiter</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/payment-system/">Payment System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/proximity-service/">Proximity Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/chat-system/">Chat System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/news-feed/">News Feed</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/notification-service/">Notification Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/video-streaming/">Video Streaming</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/web-crawler/">Web Crawler</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/search-autocomplete/">Search Autocomplete</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-key-value-store/">Distributed Key-Value Store</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/collaborative-editing/">Collaborative Editing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/stock-exchange/">Stock Exchange</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ride-sharing/">Ride Sharing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/metrics-monitoring/">Metrics and Alerting</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/flash-sale/">Flash Sale</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/file-storage-sync/">File Storage and Sync</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/gaming-leaderboard/">Gaming leaderboard</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/hotel-reservation/">Hotel reservation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/nearby-friends/">Nearby friends</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/maps-and-routing/">Maps and routing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-message-queue/">Distributed message queue</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ad-click-aggregation/">Ad click aggregation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-email/">Distributed email</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/object-storage/">Object storage</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/digital-wallet/">Digital wallet</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/system-design/">Home</a></li>
+    <li><a href="/system-design/case-studies/">System Design Case Studies</a></li>
+    <li><span aria-current="page">Order Management System</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Designing an Order Management System</h1><p class="article__lede" itemprop="description">A complete system design for an e-commerce order management system using the 18-step framework: requirements, labelled assumptions and capacity calculations, API, data model, architecture, saga with transactional outbox, idempotent payments, failure handling, scaling and trade-offs — including when a modular monolith is the better choice.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--advanced">Advanced</span></li>
+  <li>16 min read</li>
+  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/case-study/">#Case-Study</a><a class="tag" href="/system-design/tags/microservices/">#Microservices</a><a class="tag" href="/system-design/tags/saga/">#Saga</a><a class="tag" href="/system-design/tags/outbox/">#Outbox</a><a class="tag" href="/system-design/tags/idempotency/">#Idempotency</a><a class="tag" href="/system-design/tags/ddd/">#Ddd</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/system-design/introduction/">Introduction</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#functional-requirements">Functional requirements</a></li>
+    <li><a href="#nonfunctional-requirements">Nonfunctional requirements</a></li>
+    <li><a href="#traffic-and-capacity-estimates">Traffic and capacity estimates</a></li>
+    <li><a href="#architecture-choice-services-or-modular-monolith">Architecture choice: services or modular monolith?</a></li>
+    <li><a href="#api-design">API design</a></li>
+    <li><a href="#data-model">Data model</a></li>
+    <li><a href="#high-level-architecture">High-level architecture</a></li>
+    <li><a href="#component-responsibilities">Component responsibilities</a></li>
+    <li><a href="#data-flow">Data flow</a>
+      <ul>
+        <li><a href="#the-transactional-outbox">The transactional outbox</a></li>
+        <li><a href="#order-state-machine">Order state machine</a></li>
+      </ul>
+    </li>
+    <li><a href="#caching">Caching</a></li>
+    <li><a href="#database-selection">Database selection</a></li>
+    <li><a href="#scaling">Scaling</a></li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#security">Security</a></li>
+    <li><a href="#observability">Observability</a></li>
+    <li><a href="#bottlenecks">Bottlenecks</a></li>
+    <li><a href="#design-alternatives">Design alternatives</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="overview">Overview<a class="heading-anchor" href="#overview" aria-label="Link to this section">#</a></h2>
+<p>This case study designs the system that takes a customer&rsquo;s order in an online shop, reserves stock, takes payment and hands the order to fulfilment. It follows the <a href="/system-design/introduction/">18-step framework</a> and reuses the retail domain from the <a href="https://samirsahoo.github.io/design-patterns-hub/domain-driven-design/fundamentals/" rel="noopener">DDD articles</a>.</p>
+<p>The ordering core is implemented as a runnable Spring Boot service in <a href="https://samirsahoo.github.io/design-patterns-hub/hexagonal-architecture/spring-boot-implementation/" rel="noopener">Hexagonal Architecture with Spring Boot</a>. This page designs the system around it.</p>
+<h2 id="functional-requirements">Functional requirements<a class="heading-anchor" href="#functional-requirements" aria-label="Link to this section">#</a></h2>
+<p>In scope:</p>
+<ol>
+<li>A customer places an order containing one or more products from their cart.</li>
+<li>Stock is reserved so that the same item is not sold twice.</li>
+<li>The customer is charged once, through an external payment provider.</li>
+<li>The customer can view the order&rsquo;s status and history.</li>
+<li>The customer can cancel an order before it is shipped; the payment is refunded.</li>
+<li>Paid orders are passed to the shipping system.</li>
+<li>Customers are notified of status changes (e-mail).</li>
+</ol>
+<p>Out of scope: catalogue management, pricing and promotions engine, search, returns and exchanges, warehouse operations.</p>
+<h2 id="nonfunctional-requirements">Nonfunctional requirements<a class="heading-anchor" href="#nonfunctional-requirements" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Attribute</th>
+      <th>Requirement</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Correctness</td>
+      <td>A customer is <strong>never charged twice</strong> for one order. A confirmed order is never lost.</td>
+    </tr>
+    <tr>
+      <td>Availability</td>
+      <td>Order placement: 99.95% monthly. Order history may degrade (stale) during incidents.</td>
+    </tr>
+    <tr>
+      <td>Latency</td>
+      <td>p99 under 500 ms for placing an order, <strong>excluding</strong> the payment provider&rsquo;s time; order status reads p99 under 200 ms.</td>
+    </tr>
+    <tr>
+      <td>Consistency</td>
+      <td>Stock overselling is avoided through reservations; brief inconsistencies between services are acceptable if they are reconciled within minutes.</td>
+    </tr>
+    <tr>
+      <td>Durability</td>
+      <td>Orders retained for 7 years for legal and accounting reasons.</td>
+    </tr>
+    <tr>
+      <td>Security</td>
+      <td>Card data never touches our systems (the provider&rsquo;s hosted fields or tokens handle it), keeping our PCI DSS scope small. Customers see only their own orders.</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h2 id="traffic-and-capacity-estimates">Traffic and capacity estimates<a class="heading-anchor" href="#traffic-and-capacity-estimates" aria-label="Link to this section">#</a></h2>
+<p><strong>Assumptions</strong> — no figures were given, so these are stated explicitly and should be confirmed:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>#</th>
+      <th>Assumption</th>
+      <th>Value</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>A1</td>
+      <td>Daily active users</td>
+      <td>10 million</td>
+    </tr>
+    <tr>
+      <td>A2</td>
+      <td>Orders per DAU per day</td>
+      <td>0.05 (one order every 20 days)</td>
+    </tr>
+    <tr>
+      <td>A3</td>
+      <td>Order-status and history reads per order</td>
+      <td>10 over the order&rsquo;s life</td>
+    </tr>
+    <tr>
+      <td>A4</td>
+      <td>Peak-to-average ratio</td>
+      <td>5× normally; <strong>20×</strong> during a flash sale</td>
+    </tr>
+    <tr>
+      <td>A5</td>
+      <td>Average order size</td>
+      <td>3 lines; about 2 KB stored per order including lines</td>
+    </tr>
+    <tr>
+      <td>A6</td>
+      <td>Order events (status changes) per order</td>
+      <td>About 6</td>
+    </tr>
+    <tr>
+      <td>A7</td>
+      <td>Retention</td>
+      <td>7 years</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Calculations:</strong></p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">Orders/day          = 10,000,000 × 0.05                  = 500,000
+</span></span><span class="line"><span class="cl">Average orders/s    = 500,000 / 86,400                   ≈ 6
+</span></span><span class="line"><span class="cl">Peak orders/s       = 6 × 5                              ≈ 30
+</span></span><span class="line"><span class="cl">Flash-sale orders/s = 6 × 20                             ≈ 120
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">Status reads/day    = 500,000 × 10                       = 5,000,000
+</span></span><span class="line"><span class="cl">Average reads/s     = 5,000,000 / 86,400                 ≈ 58
+</span></span><span class="line"><span class="cl">Peak reads/s        = 58 × 5                             ≈ 290
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">Events/day          = 500,000 × 6                        = 3,000,000
+</span></span><span class="line"><span class="cl">Peak events/s       = 3,000,000 / 86,400 × 20            ≈ 700  (flash sale)
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">Order storage/year  = 500,000 × 365 × 2 KB               ≈ 365 GB
+</span></span><span class="line"><span class="cl">Order storage/7 y   ≈ 2.6 TB  (before replicas and indexes)
+</span></span></code></pre></div><p><strong>Conclusions:</strong></p>
+<ul>
+<li>Write rates — even 120 orders per second during a flash sale — are well within a single relational primary&rsquo;s capacity. <strong>Orders do not need sharding.</strong></li>
+<li>The hot spot during flash sales is <strong>stock reservation for a few popular products</strong>, not order volume. Many concurrent writes to the same stock row cause lock contention.</li>
+<li>Event volume (hundreds per second at peak) is comfortable for any mainstream message broker.</li>
+<li>Storage grows steadily; plan to <strong>archive</strong> orders older than about 2 years from the transactional database to cheaper storage while keeping them queryable for the 7-year retention.</li>
+</ul>
+<h2 id="architecture-choice-services-or-modular-monolith">Architecture choice: services or modular monolith?<a class="heading-anchor" href="#architecture-choice-services-or-modular-monolith" aria-label="Link to this section">#</a></h2>
+<p>Before drawing services, apply the <a href="https://samirsahoo.github.io/design-patterns-hub/microservices/fundamentals/microservices-vs-modular-monolith/#how-to-decide" rel="noopener">decision criteria</a>.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Factor</th>
+      <th>Situation (assumed)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Teams</td>
+      <td>Four teams: Ordering, Inventory, Payments integration, Fulfilment &amp; notifications</td>
+    </tr>
+    <tr>
+      <td>Load profile</td>
+      <td>Inventory has flash-sale spikes; ordering and notifications have very different scaling and release needs</td>
+    </tr>
+    <tr>
+      <td>Compliance</td>
+      <td>Payment integration benefits from isolation for audit</td>
+    </tr>
+    <tr>
+      <td>Platform</td>
+      <td>Container platform, CI/CD and observability already exist</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>With four teams, differing scaling needs and an existing platform, <strong>separate services per bounded context</strong> are justified.</p>
+<aside class="callout callout--tradeoff" role="note">
+  <p class="callout__title"><span class="callout__label">Trade-off</span><span class="callout__heading">With one team, choose the modular monolith</span></p>
+  <div class="callout__body"><p>If a single team of five owned all of this, the same bounded contexts as <strong>modules in one Spring Boot application</strong>, communicating through in-process events with a transactional outbox, would meet every requirement above with far less operational cost. The design below keeps the same boundaries, so either deployment is possible.</p></div>
+</aside><h2 id="api-design">API design<a class="heading-anchor" href="#api-design" aria-label="Link to this section">#</a></h2>
+<p>Public API (through the API gateway):</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-http" data-lang="http"><span class="line"><span class="cl"><span class="err">POST /orders
+</span></span></span><span class="line"><span class="cl"><span class="err">Idempotency-Key: 8f14e45f-ceea-467f-a8c5-4b1d6d5e3c2a
+</span></span></span><span class="line"><span class="cl"><span class="err">Content-Type: application/json
+</span></span></span><span class="line"><span class="cl"><span class="err">
+</span></span></span><span class="line"><span class="cl"><span class="err">{ &#34;cartId&#34;: &#34;c-7781&#34;, &#34;shippingAddressId&#34;: &#34;a-12&#34;, &#34;paymentToken&#34;: &#34;tok_…&#34; }
+</span></span></span><span class="line"><span class="cl"><span class="err">
+</span></span></span><span class="line"><span class="cl"><span class="err">→ 202 Accepted
+</span></span></span><span class="line"><span class="cl"><span class="err">Location: /orders/3f2b…
+</span></span></span><span class="line"><span class="cl"><span class="err">{ &#34;orderId&#34;: &#34;3f2b…&#34;, &#34;status&#34;: &#34;PENDING&#34; }
+</span></span></span></code></pre></div><div class="highlight"><pre tabindex="0" class="chroma"><code class="language-http" data-lang="http"><span class="line"><span class="cl"><span class="err">GET  /orders/{orderId}                       → 200 { status, lines, total, history[] }
+</span></span></span><span class="line"><span class="cl"><span class="err">GET  /customers/me/orders?cursor=…&amp;limit=20  → 200 { items[], nextCursor }
+</span></span></span><span class="line"><span class="cl"><span class="err">POST /orders/{orderId}/cancel                → 202 Accepted | 409 Conflict (already shipped)
+</span></span></span></code></pre></div><p>Design decisions:</p>
+<ul>
+<li><strong><code>202 Accepted</code>, not <code>201 Created</code> with a final status</strong>, because reserving stock and charging happen asynchronously. The client polls <code>GET /orders/{id}</code>, or receives a push notification.</li>
+<li><strong><code>Idempotency-Key</code> header</strong>: if the client retries after a network failure, the server returns the original result instead of creating a second order.</li>
+<li><strong>Cursor-based pagination</strong> for order history: it remains stable while new orders are being added, unlike offset pagination.</li>
+<li>Prices are <strong>not</strong> accepted from the client; the server reads them from the cart and pricing services.</li>
+</ul>
+<h2 id="data-model">Data model<a class="heading-anchor" href="#data-model" aria-label="Link to this section">#</a></h2>
+<p>Each service owns its data. No service reads another&rsquo;s tables.</p>
+<figure class="diagram" aria-label="Data owned by each service"><figcaption class="diagram__title">Data owned by each service</figcaption>
+  <pre class="mermaid">erDiagram
+    ORDERS ||--|{ ORDER_LINES : contains
+    ORDERS ||--o{ ORDER_STATUS_HISTORY : records
+    ORDERS {
+        uuid order_id PK
+        string customer_id
+        string status
+        decimal total_amount
+        string currency
+        string idempotency_key UK
+        bigint version
+        timestamp placed_at
+    }
+    ORDER_LINES {
+        uuid order_id FK
+        int line_no
+        string product_id
+        int quantity
+        decimal unit_price
+    }
+    ORDER_STATUS_HISTORY {
+        uuid order_id FK
+        string status
+        timestamp at
+    }
+    OUTBOX {
+        uuid event_id PK
+        string aggregate_id
+        string event_type
+        json payload
+        timestamp created_at
+        timestamp published_at
+    }
+    STOCK {
+        string product_id PK
+        string warehouse_id PK
+        int on_hand
+        int reserved
+        bigint version
+    }
+    RESERVATIONS {
+        uuid reservation_id PK
+        uuid order_id UK
+        string status
+        timestamp expires_at
+    }
+    PAYMENTS {
+        uuid payment_id PK
+        uuid order_id UK
+        string provider_reference
+        string status
+        decimal amount
+    }</pre>
+</figure>
+<p>Ordering owns <code>ORDERS</code>, <code>ORDER_LINES</code>, <code>ORDER_STATUS_HISTORY</code> and its own <code>OUTBOX</code>. Inventory owns <code>STOCK</code> and <code>RESERVATIONS</code>. Payments owns <code>PAYMENTS</code>. Each service has its own outbox table.</p>
+<p>Key access patterns and the indexes they need:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Access pattern</th>
+      <th>Index</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Get order by ID</td>
+      <td>Primary key</td>
+    </tr>
+    <tr>
+      <td>A customer&rsquo;s orders, newest first</td>
+      <td><code>(customer_id, placed_at DESC)</code></td>
+    </tr>
+    <tr>
+      <td>Detect a duplicate submission</td>
+      <td>Unique <code>idempotency_key</code></td>
+    </tr>
+    <tr>
+      <td>Find stuck orders (pending longer than 15 minutes)</td>
+      <td><code>(status, placed_at)</code></td>
+    </tr>
+    <tr>
+      <td>Unpublished outbox events</td>
+      <td><code>(published_at)</code> where null, or a partial index</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h2 id="high-level-architecture">High-level architecture<a class="heading-anchor" href="#high-level-architecture" aria-label="Link to this section">#</a></h2>
+<figure class="diagram" aria-label="Order management — high-level architecture"><figcaption class="diagram__title">Order management — high-level architecture</figcaption>
+  <pre class="mermaid">flowchart LR
+    C[&#34;Web / mobile clients&#34;] --&gt; GW[&#34;API gateway&lt;br/&gt;authN, rate limiting&#34;]
+    GW --&gt; ORD[&#34;Ordering service&#34;]
+    ORD --- ODB[(&#34;Orders DB&lt;br/&gt;+ outbox&#34;)]
+    ORD -- &#34;price &amp; cart lookup&#34; --&gt; CART[&#34;Cart / Pricing&lt;br/&gt;(existing)&#34;]
+    ORD -- &#34;events via outbox&#34; --&gt; BUS{{&#34;Message broker&#34;}}
+    BUS --&gt; INV[&#34;Inventory service&#34;]
+    INV --- IDB[(&#34;Inventory DB&lt;br/&gt;+ outbox&#34;)]
+    BUS --&gt; PAY[&#34;Payment service&#34;]
+    PAY --- PDB[(&#34;Payments DB&lt;br/&gt;+ outbox&#34;)]
+    PAY -- &#34;HTTPS, idempotency key&#34; --&gt; PSP[&#34;Payment provider&lt;br/&gt;(external)&#34;]
+    BUS --&gt; FUL[&#34;Fulfilment adapter&#34;]
+    FUL --&gt; SHIP[&#34;Shipping system&lt;br/&gt;(existing)&#34;]
+    BUS --&gt; NOTI[&#34;Notification service&#34;]
+    NOTI --&gt; MAIL[&#34;E-mail provider&lt;br/&gt;(external)&#34;]
+    INV -- &#34;events&#34; --&gt; BUS
+    PAY -- &#34;events&#34; --&gt; BUS</pre>
+</figure>
+<p class="interactive-diagram">
+  <a class="button" href="/system-design/diagrams/order-management.html">Open the interactive diagram: Order management architecture</a>
+  <span class="interactive-diagram__note">Standalone page with zoom, light/dark themes and SVG/PNG export, generated with Archify.</span>
+</p>
+
+<h2 id="component-responsibilities">Component responsibilities<a class="heading-anchor" href="#component-responsibilities" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Component</th>
+      <th>Responsible for</th>
+      <th>Not responsible for</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>API gateway</td>
+      <td>TLS termination, authentication (token validation), rate limiting, routing</td>
+      <td>Business rules</td>
+    </tr>
+    <tr>
+      <td>Ordering service</td>
+      <td>Order aggregate and lifecycle; idempotent order creation; <strong>orchestrating the order saga</strong>; order queries</td>
+      <td>Stock levels, payment details</td>
+    </tr>
+    <tr>
+      <td>Inventory service</td>
+      <td>Stock levels; reservations with expiry; confirming or releasing reservations</td>
+      <td>Prices, orders</td>
+    </tr>
+    <tr>
+      <td>Payment service</td>
+      <td>Charging and refunding through the provider; idempotency towards the provider; reconciliation</td>
+      <td>Deciding whether an order should be charged</td>
+    </tr>
+    <tr>
+      <td>Message broker</td>
+      <td>Durable, at-least-once delivery of events and commands</td>
+      <td>Business logic, exactly-once guarantees</td>
+    </tr>
+    <tr>
+      <td>Fulfilment adapter</td>
+      <td>Translating paid orders into the shipping system&rsquo;s format (an anti-corruption layer)</td>
+      <td>Warehouse operations</td>
+    </tr>
+    <tr>
+      <td>Notification service</td>
+      <td>Sending e-mails from events; deduplication; templates</td>
+      <td>Deciding <em>when</em> an order changes state</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h2 id="data-flow">Data flow<a class="heading-anchor" href="#data-flow" aria-label="Link to this section">#</a></h2>
+<p>The core workflow spans three services, so it cannot be one ACID transaction. It is a <strong>saga</strong>: a sequence of local transactions, each publishing an event that triggers the next step, with <strong>compensating actions</strong> if a later step fails.</p>
+<p>This design uses an <strong>orchestrated saga</strong>: the Ordering service holds the saga state (inside the <code>Order</code> aggregate) and sends commands. Orchestration keeps the workflow visible in one place, which matters for a core business process. Choreography — each service reacting to the others&rsquo; events with no central coordinator — is a valid alternative for simpler flows.</p>
+<figure class="diagram" aria-label="Place order saga — happy path"><figcaption class="diagram__title">Place order saga — happy path</figcaption>
+  <pre class="mermaid">sequenceDiagram
+    autonumber
+    participant Client
+    participant ORD as Ordering
+    participant BUS as Broker
+    participant INV as Inventory
+    participant PAY as Payment
+    participant PSP as Provider
+    Client-&gt;&gt;ORD: POST /orders (Idempotency-Key)
+    ORD-&gt;&gt;ORD: TX: insert order PENDING + outbox ReserveStock
+    ORD--&gt;&gt;Client: 202 Accepted {orderId}
+    ORD-)BUS: ReserveStock (outbox relay)
+    BUS-)INV: ReserveStock
+    INV-&gt;&gt;INV: TX: reserve items + outbox StockReserved
+    INV-)BUS: StockReserved
+    BUS-)ORD: StockReserved
+    ORD-&gt;&gt;ORD: TX: status STOCK_RESERVED + outbox ChargePayment
+    ORD-)BUS: ChargePayment
+    BUS-)PAY: ChargePayment
+    PAY-&gt;&gt;PSP: charge(amount, idempotencyKey = orderId)
+    PSP--&gt;&gt;PAY: succeeded (ref)
+    PAY-&gt;&gt;PAY: TX: record payment + outbox PaymentCaptured
+    PAY-)BUS: PaymentCaptured
+    BUS-)ORD: PaymentCaptured
+    ORD-&gt;&gt;ORD: TX: status PAID + outbox OrderPaid, ConfirmReservation
+    ORD-)BUS: OrderPaid → Fulfilment, Notifications
+    ORD-)BUS: ConfirmReservation → Inventory</pre>
+</figure>
+<h3 id="the-transactional-outbox">The transactional outbox<a class="heading-anchor" href="#the-transactional-outbox" aria-label="Link to this section">#</a></h3>
+<p>Every step must <strong>change its own database and publish a message atomically</strong>. Writing to the database and then publishing to the broker is unsafe: if the process crashes between the two, the state changes but no message is ever sent (or the reverse).</p>
+<p>The <strong>transactional outbox</strong> solves this. The service writes the event to an <code>OUTBOX</code> table <strong>in the same local transaction</strong> as the state change. A separate relay — a polling publisher, or change data capture such as Debezium reading the database log — publishes outbox rows to the broker and marks them as published.</p>
+<figure class="diagram" aria-label="Transactional outbox"><figcaption class="diagram__title">Transactional outbox</figcaption>
+  <pre class="mermaid">flowchart LR
+    subgraph Service[&#34;Ordering service&#34;]
+        H[&#34;Command handler&#34;] -- &#34;one local transaction&#34; --&gt; T[(&#34;orders + outbox&#34;)]
+    end
+    T -- &#34;poll or CDC&#34; --&gt; R[&#34;Outbox relay&#34;]
+    R -- &#34;publish, then mark sent&#34; --&gt; B{{&#34;Broker&#34;}}
+    B --&gt; Consumers[&#34;Consumers&lt;br/&gt;(must be idempotent)&#34;]</pre>
+</figure>
+<p>The relay can publish a message and then crash before marking it as sent, so the message will be published again. The outbox therefore gives <strong>at-least-once</strong> delivery, and <strong>every consumer must be idempotent</strong>. Consumers record processed event IDs in an inbox table, or make their updates naturally idempotent — for example, &ldquo;set status to PAID if it is STOCK_RESERVED&rdquo;.</p>
+<h3 id="order-state-machine">Order state machine<a class="heading-anchor" href="#order-state-machine" aria-label="Link to this section">#</a></h3>
+<figure class="diagram" aria-label="Order states, including compensation"><figcaption class="diagram__title">Order states, including compensation</figcaption>
+  <pre class="mermaid">stateDiagram-v2
+    [*] --&gt; PENDING
+    PENDING --&gt; STOCK_RESERVED : StockReserved
+    PENDING --&gt; REJECTED : StockUnavailable
+    STOCK_RESERVED --&gt; PAID : PaymentCaptured
+    STOCK_RESERVED --&gt; PAYMENT_FAILED : PaymentDeclined
+    PAYMENT_FAILED --&gt; [*] : ReleaseReservation sent
+    PAID --&gt; SHIPPED : Shipped
+    PAID --&gt; CANCELLED : customer cancels → RefundPayment + ReleaseReservation
+    REJECTED --&gt; [*]
+    SHIPPED --&gt; [*]
+    CANCELLED --&gt; [*]</pre>
+</figure>
+<h2 id="caching">Caching<a class="heading-anchor" href="#caching" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Order status reads</strong>: about 290 per second at peak — modest. Serve from the Ordering database&rsquo;s <strong>read replica</strong> first; add a cache only if measurements require it. If a cache is added, invalidate on the <code>Order*</code> events and use a short TTL (for example, 30 seconds) as a safety net.</li>
+<li><strong>Prices and product details</strong> at order time: always read from the authoritative pricing service, never from a cache, so that the customer is charged the confirmed price. Cache only for display.</li>
+<li><strong>Idempotency results</strong>: store the response for each <code>Idempotency-Key</code> for 24 hours (in the orders database, or in a cache with persistence) so that retries get the same answer.</li>
+</ul>
+<h2 id="database-selection">Database selection<a class="heading-anchor" href="#database-selection" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Service</th>
+      <th>Choice</th>
+      <th>Reason</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Ordering</td>
+      <td>Relational (for example, PostgreSQL)</td>
+      <td>Transactions for order + outbox; relational queries for history; modest write rate</td>
+    </tr>
+    <tr>
+      <td>Inventory</td>
+      <td>Relational</td>
+      <td>Atomic conditional updates (<code>UPDATE … SET reserved = reserved + :q WHERE on_hand - reserved &gt;= :q</code>); strong consistency for stock</td>
+    </tr>
+    <tr>
+      <td>Payments</td>
+      <td>Relational</td>
+      <td>Auditability, unique constraints for idempotency</td>
+    </tr>
+    <tr>
+      <td>Order history archive</td>
+      <td>Object storage in a columnar format, queryable by a SQL engine</td>
+      <td>Cheap long-term retention</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>A document or wide-column store would also work for orders, but nothing in the access patterns requires one, and relational transactions make the outbox simple.</p>
+<h2 id="scaling">Scaling<a class="heading-anchor" href="#scaling" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Stateless services</strong> scale horizontally behind the gateway. Ordering needs few instances; notifications scale with queue depth.</li>
+<li><strong>Read replicas</strong> handle order-history reads.</li>
+<li><strong>Flash-sale stock contention</strong> is the real bottleneck. Options, from simplest:
+<ol>
+<li>Atomic conditional <code>UPDATE</code> statements (no read-then-write), so each reservation is a single short row lock.</li>
+<li><strong>Split hot stock</strong> into several buckets (for example, 10 rows of 100 units each) and reserve from a random bucket, which spreads lock contention.</li>
+<li>Put a <strong>queue</strong> in front of reservations for the hot product and process them sequentially, giving customers a &ldquo;you&rsquo;re in the queue&rdquo; experience.</li>
+<li>Pre-allocate a fixed quantity of stock to the sale in an in-memory store with atomic decrements, reconciling with the database afterwards.</li>
+</ol>
+</li>
+<li><strong>Broker partitions</strong> keyed by <code>orderId</code> preserve per-order event ordering while allowing parallel consumers.</li>
+</ul>
+<h2 id="failure-handling">Failure handling<a class="heading-anchor" href="#failure-handling" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Failure</th>
+      <th>Effect</th>
+      <th>Handling</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Client retries <code>POST /orders</code> after a timeout</td>
+      <td>Possible duplicate order</td>
+      <td><code>Idempotency-Key</code> with a unique constraint; the retry returns the original order</td>
+    </tr>
+    <tr>
+      <td>Ordering crashes after its DB commit, before publishing</td>
+      <td>Event never sent</td>
+      <td>Transactional outbox: the relay publishes it on recovery</td>
+    </tr>
+    <tr>
+      <td>Duplicate event delivery</td>
+      <td>Double processing</td>
+      <td>Idempotent consumers (inbox table or conditional updates)</td>
+    </tr>
+    <tr>
+      <td>Stock unavailable</td>
+      <td>Order cannot proceed</td>
+      <td><code>StockUnavailable</code> → order <code>REJECTED</code>; customer notified</td>
+    </tr>
+    <tr>
+      <td>Payment declined</td>
+      <td>No payment</td>
+      <td><code>PAYMENT_FAILED</code> → compensating <code>ReleaseReservation</code></td>
+    </tr>
+    <tr>
+      <td>Payment provider times out</td>
+      <td><strong>Unknown</strong> outcome — the charge may or may not have happened</td>
+      <td>Never blindly re-charge with a new key. Retry with the <strong>same idempotency key</strong> (the order ID), or query the provider by that key. If still unknown, mark the payment <code>UNKNOWN</code> and let a reconciliation job resolve it.</td>
+    </tr>
+    <tr>
+      <td>Payment succeeded but <code>PaymentCaptured</code> was not processed</td>
+      <td>Customer charged, order stuck in <code>STOCK_RESERVED</code></td>
+      <td>Outbox guarantees eventual publication; a stuck-order monitor alerts on orders in a non-final state for more than 15 minutes</td>
+    </tr>
+    <tr>
+      <td>Reservation never confirmed (saga stalled)</td>
+      <td>Stock locked indefinitely</td>
+      <td>Reservations have an <strong>expiry</strong> (for example, 15 minutes); a sweeper releases expired ones</td>
+    </tr>
+    <tr>
+      <td>Inventory service down</td>
+      <td>Orders stay <code>PENDING</code></td>
+      <td>Commands wait durably in the broker; order placement still returns <code>202</code>; the backlog drains on recovery. Alert on queue age.</td>
+    </tr>
+    <tr>
+      <td>Broker down</td>
+      <td>No events flow</td>
+      <td>Outbox rows accumulate safely in each database; the relay resumes later</td>
+    </tr>
+    <tr>
+      <td>E-mail provider down</td>
+      <td>Notifications delayed</td>
+      <td>Retry with exponential backoff and jitter; dead-letter queue after N attempts; notifications never block the order flow</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">Timeouts mean &ldquo;unknown&rdquo;, not &ldquo;failed&rdquo;</span></p>
+  <div class="callout__body"><p>When a call to a payment provider times out, you do not know whether the charge happened. Treat the outcome as <em>unknown</em>, and resolve it with idempotency keys and reconciliation — never by charging again with a new key.</p></div>
+</aside><p>Synchronous calls — from the gateway to Ordering, and from Ordering to Cart/Pricing — use <strong>timeouts</strong>, <strong>limited retries with backoff</strong> for idempotent reads, and a <strong>circuit breaker</strong>, so that a slow pricing service fails fast instead of exhausting Ordering&rsquo;s threads.</p>
+<h2 id="security">Security<a class="heading-anchor" href="#security" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Authentication</strong> at the gateway (OAuth 2.0 / OpenID Connect tokens); services validate the token&rsquo;s signature and claims again (&ldquo;zero trust&rdquo; inside the network) or rely on mutual TLS between services.</li>
+<li><strong>Authorisation</strong>: a customer can read and cancel only their own orders. Check <code>order.customerId == token.subject</code> in the Ordering service, not only at the gateway.</li>
+<li><strong>Payment data</strong>: card details go directly from the browser to the provider (hosted fields or a token); our systems store only tokens and references.</li>
+<li><strong>Idempotency keys</strong> are scoped per customer, so one customer cannot replay another&rsquo;s key.</li>
+<li><strong>Rate limiting</strong> per customer and per IP address on <code>POST /orders</code> protects against abuse and bots during flash sales.</li>
+<li><strong>Encryption</strong> in transit (TLS everywhere) and at rest; personal data such as addresses is minimised and access-controlled for GDPR-style obligations.</li>
+<li><strong>Secrets</strong> (provider API keys) are kept in a secrets manager, never in configuration files.</li>
+</ul>
+<h2 id="observability">Observability<a class="heading-anchor" href="#observability" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Metrics</strong> (RED per service: rate, errors, duration), plus business metrics: orders placed per minute, payment success rate, saga completion time, and orders stuck per state.</li>
+<li><strong>Distributed tracing</strong> with OpenTelemetry. Trace context is propagated through HTTP headers <strong>and message headers</strong>, so one trace follows an order across all services.</li>
+<li><strong>Structured logs</strong> carrying <code>orderId</code> and <code>traceId</code>.</li>
+<li><strong>Alerts</strong> on symptoms customers feel: payment success rate dropping, saga completion p99 rising, outbox backlog age, consumer lag, and orders stuck in a non-final state.</li>
+</ul>
+<h2 id="bottlenecks">Bottlenecks<a class="heading-anchor" href="#bottlenecks" aria-label="Link to this section">#</a></h2>
+<ol>
+<li><strong>Hot stock rows during flash sales</strong> — addressed by the strategies under Scaling.</li>
+<li><strong>Payment provider latency and rate limits</strong> — outside our control. Bound concurrency towards the provider (a bulkhead) and queue the excess.</li>
+<li><strong>Outbox relay throughput</strong> — polling at hundreds of events per second is fine; switch to change data capture if volume grows by an order of magnitude.</li>
+<li><strong>Order-history queries for heavy users</strong> — served from replicas, with archiving to keep tables lean.</li>
+</ol>
+<h2 id="design-alternatives">Design alternatives<a class="heading-anchor" href="#design-alternatives" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Alternative</th>
+      <th>Why not chosen (for these requirements)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Modular monolith</strong></td>
+      <td>Preferable for a single team; rejected here only because of the four-team structure and different scaling profiles. See the trade-off above.</td>
+    </tr>
+    <tr>
+      <td><strong>Synchronous orchestration over HTTP</strong> (Ordering calls Inventory, then Payment, in one request)</td>
+      <td>Simpler to read, but availability multiplies across services, and a crash mid-request leaves inconsistent state without an outbox.</td>
+    </tr>
+    <tr>
+      <td><strong>Choreographed saga</strong></td>
+      <td>No central coordinator; fine for short flows, but the order workflow is core business logic that benefits from one visible owner.</td>
+    </tr>
+    <tr>
+      <td><strong>Distributed transaction (two-phase commit)</strong></td>
+      <td>Not supported by brokers or most payment providers; it couples availability and holds locks across services.</td>
+    </tr>
+    <tr>
+      <td><strong>Event sourcing for orders</strong></td>
+      <td>Provides a full history and temporal queries, but adds event-schema evolution and projection complexity that the requirements do not justify; a status-history table covers the audit need.</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h2 id="trade-offs">Trade-offs<a class="heading-anchor" href="#trade-offs" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Eventual consistency for a responsive API.</strong> The customer sees <code>PENDING</code> for a moment instead of a final answer. In exchange, order placement stays available when Inventory or Payments are degraded.</li>
+<li><strong>Operational complexity for team autonomy.</strong> Four services, a broker and outbox relays cost more to run than one application. This is justified by four independent teams, not by load.</li>
+<li><strong>At-least-once delivery plus idempotency</strong> instead of exactly-once delivery. This is simpler and more robust, but every consumer must be written carefully.</li>
+<li><strong>Reservations with expiry</strong> prevent overselling, at the cost of temporarily locking stock that may never be bought.</li>
+</ul>
+<h2 id="interview-follow-up-questions">Interview follow-up questions<a class="heading-anchor" href="#interview-follow-up-questions" aria-label="Link to this section">#</a></h2>
+<p><strong>How do you guarantee a customer is never charged twice?</strong>
+Use an idempotency key end to end: the client&rsquo;s key for order creation, and the order ID as the idempotency key towards the provider. Add a unique constraint on <code>order_id</code> in <code>PAYMENTS</code>, make the <code>ChargePayment</code> handler idempotent, and treat timeouts as unknown, resolving them by querying the provider rather than re-charging.</p>
+<p><strong>What if the payment succeeds but the order service never hears about it?</strong>
+The payment service records the payment and its outbox event in one transaction, so the event is eventually published. A monitor alerts on orders stuck in <code>STOCK_RESERVED</code>, and nightly reconciliation compares provider settlements with order states.</p>
+<p><strong>How would you handle 100× traffic during a flash sale?</strong>
+Shed or queue load at the edge with rate limiting and a waiting room; split hot stock rows or pre-allocate sale stock; scale stateless services; and protect the payment provider with a bulkhead and queue.</p>
+<p><strong>Why not use two-phase commit?</strong>
+The broker and the payment provider do not participate in XA transactions. 2PC also blocks resources while waiting for the coordinator and reduces availability to that of the least available participant.</p>
+<p><strong>How would this change for a single team?</strong>
+Keep the same bounded contexts as modules in one Spring Boot application, with in-process events and an outbox (for example, Spring Modulith&rsquo;s event publication registry). Saga steps that touch only local modules could even use a single database transaction.</p>
+<aside class="callout callout--interview" role="note">
+  <p class="callout__title"><span class="callout__label">Interview tip</span><span class="callout__heading">Spend your time on the hard parts</span></p>
+  <div class="callout__body"><p>In an interview, the boxes are the easy part. Most of the signal comes from idempotency, the outbox, unknown payment outcomes and the flash-sale hot spot. Get to them early.</p></div>
+</aside><h2 id="summary">Summary<a class="heading-anchor" href="#summary" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Requirements and labelled assumptions show that order volume is modest; the hard problems are <strong>correctness</strong> (double charges, lost events) and <strong>contention</strong> (hot stock).</li>
+<li>A saga with a transactional outbox and idempotent consumers keeps services consistent without distributed transactions.</li>
+<li>Payment timeouts are treated as unknown and resolved with idempotency keys and reconciliation.</li>
+<li>Services are justified by team structure; a modular monolith with the same boundaries is the right choice for a single team.</li>
+</ul>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/system-design/introduction/">Introduction to System Design</a></li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/microservices/fundamentals/microservices-vs-modular-monolith/" rel="noopener">Microservices versus Modular Monolith</a></li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/hexagonal-architecture/spring-boot-implementation/" rel="noopener">Hexagonal Architecture with Spring Boot</a> — the Ordering core as code</li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/domain-driven-design/strategic/bounded-context/" rel="noopener">What Is a Bounded Context?</a></li>
+<li><a href="/system-design/diagram-patterns/">Diagram Building Blocks</a></li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Chris Richardson. <em>Microservices Patterns</em>. Manning, 2018. Sagas and the transactional outbox; also <a href="https://microservices.io/patterns/data/transactional-outbox.html" rel="noopener">microservices.io</a>.</li>
+<li>Hector Garcia-Molina and Kenneth Salem. &ldquo;Sagas&rdquo;. <em>ACM SIGMOD</em>, 1987.</li>
+<li>Martin Kleppmann. <em>Designing Data-Intensive Applications</em>. O&rsquo;Reilly, 2017. Chapters 9 and 11.</li>
+<li>Brandur Leach. &ldquo;<a href="https://brandur.org/idempotency-keys" rel="noopener">Implementing Stripe-like Idempotency Keys in Postgres</a>&rdquo;, 2017.</li>
+<li><a href="https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/" rel="noopener">IETF draft: The Idempotency-Key HTTP Header Field</a>.</li>
+<li><a href="https://debezium.io/documentation/reference/transformations/outbox-event-router.html" rel="noopener">Debezium documentation: Outbox Event Router</a>.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/system-design/diagram-patterns/">
+        <span class="card__eyebrow">System Design Interview Knowledge Hub</span>
+        <span class="card__title">Diagram Building Blocks</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/hotel-reservation/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Hotel reservation</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/payment-system/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Payment System</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/ad-click-aggregation/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Ad click aggregation</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/collaborative-editing/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Collaborative Editing</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles"><span></span>
+  <a class="prev-next__link prev-next__link--next" href="/system-design/case-studies/url-shortener/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">URL Shortener</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#functional-requirements">Functional requirements</a></li>
+    <li><a href="#nonfunctional-requirements">Nonfunctional requirements</a></li>
+    <li><a href="#traffic-and-capacity-estimates">Traffic and capacity estimates</a></li>
+    <li><a href="#architecture-choice-services-or-modular-monolith">Architecture choice: services or modular monolith?</a></li>
+    <li><a href="#api-design">API design</a></li>
+    <li><a href="#data-model">Data model</a></li>
+    <li><a href="#high-level-architecture">High-level architecture</a></li>
+    <li><a href="#component-responsibilities">Component responsibilities</a></li>
+    <li><a href="#data-flow">Data flow</a>
+      <ul>
+        <li><a href="#the-transactional-outbox">The transactional outbox</a></li>
+        <li><a href="#order-state-machine">Order state machine</a></li>
+      </ul>
+    </li>
+    <li><a href="#caching">Caching</a></li>
+    <li><a href="#database-selection">Database selection</a></li>
+    <li><a href="#scaling">Scaling</a></li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#security">Security</a></li>
+    <li><a href="#observability">Observability</a></li>
+    <li><a href="#bottlenecks">Bottlenecks</a></li>
+    <li><a href="#design-alternatives">Design alternatives</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">System Design Interview Knowledge Hub</p>
+      <p>Frame the problem. Size it. Defend the design.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/system-design/about/">About &amp; conventions</a></li><li><a href="/system-design/tags/">All tags</a></li>
+      <li><a href="/system-design/index.xml">RSS feed</a></li>
+      <li><a href="/system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/system-design/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+<script src="/system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

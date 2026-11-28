@@ -1,0 +1,656 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Designing a Chat System (WhatsApp, Discord) · System Design Interview Knowledge Hub</title>
+<meta name="description" content="A one-to-one and group chat system designed with the 18-step framework: WebSocket gateways and a session registry, message IDs and per-chat ordering, store-then-fan-out delivery, offline sync and push notifications, delivery receipts, presence, media, end-to-end encryption, and storing trillions of messages in a wide-column store.">
+<link rel="canonical" href="https://samirsahoo.github.io/system-design/case-studies/chat-system/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="System Design Interview Knowledge Hub">
+<meta property="og:title" content="Designing a Chat System (WhatsApp, Discord)">
+<meta property="og:description" content="A one-to-one and group chat system designed with the 18-step framework: WebSocket gateways and a session registry, message IDs and per-chat ordering, store-then-fan-out delivery, offline sync and push notifications, delivery receipts, presence, media, end-to-end encryption, and storing trillions of messages in a wide-column store.">
+<meta property="og:url" content="https://samirsahoo.github.io/system-design/case-studies/chat-system/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Designing a Chat System (WhatsApp, Discord)">
+<meta name="twitter:description" content="A one-to-one and group chat system designed with the 18-step framework: WebSocket gateways and a session registry, message IDs and per-chat ordering, store-then-fan-out delivery, offline sync and push notifications, delivery receipts, presence, media, end-to-end encryption, and storing trillions of messages in a wide-column store.">
+<meta name="keywords" content="system-design, case-study, chat, websockets, cassandra">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"A one-to-one and group chat system designed with the 18-step framework: WebSocket gateways and a session registry, message IDs and per-chat ordering, store-then-fan-out delivery, offline sync and push notifications, delivery receipts, presence, media, end-to-end encryption, and storing trillions of messages in a wide-column store.","headline":"Designing a Chat System (WhatsApp, Discord)","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, case-study, chat, websockets, cassandra","proficiencyLevel":"Advanced","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/case-studies/chat-system/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/","name":"System Design Case Studies","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/chat-system/","name":"Chat System","position":3}]}
+</script>
+
+<link rel="icon" href="/system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/system-design/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-case-studies">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/system-design/" aria-label="System Design Interview Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/system-design/search/" method="get" data-index="/system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/system-design/learning-paths/">Learning paths</a>
+      <a href="/system-design/glossary/">Glossary</a>
+      <a href="/system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/learning-paths/">Learning Paths</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/learning-paths/system-design-interview/">System design interview</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/building-blocks/">System Design Building Blocks</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/back-of-the-envelope-estimation/">Back-of-the-envelope estimation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/scaling-from-zero-to-millions/">Scaling to millions of users</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/load-balancing/">Load balancing and proxies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/caching-strategies/">Caching strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/consistent-hashing/">Consistent hashing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/cap-theorem-and-pacelc/">CAP and PACELC</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/choosing-a-database/">Choosing a database</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/unique-id-generation/">Unique ID generation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Queues and delivery semantics</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/real-time-communication/">Real-time communication</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/deployment-strategies/">Deployment strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/security-fundamentals/">Security fundamentals</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/dns-and-web-request-lifecycle/">DNS and the request lifecycle</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/probabilistic-data-structures/">Probabilistic data structures</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/system-design/case-studies/">System Design Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/order-management-system/">Order Management System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/url-shortener/">URL Shortener</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/rate-limiter/">Rate Limiter</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/payment-system/">Payment System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/proximity-service/">Proximity Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/chat-system/" aria-current="page">Chat System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/news-feed/">News Feed</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/notification-service/">Notification Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/video-streaming/">Video Streaming</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/web-crawler/">Web Crawler</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/search-autocomplete/">Search Autocomplete</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-key-value-store/">Distributed Key-Value Store</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/collaborative-editing/">Collaborative Editing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/stock-exchange/">Stock Exchange</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ride-sharing/">Ride Sharing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/metrics-monitoring/">Metrics and Alerting</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/flash-sale/">Flash Sale</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/file-storage-sync/">File Storage and Sync</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/gaming-leaderboard/">Gaming leaderboard</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/hotel-reservation/">Hotel reservation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/nearby-friends/">Nearby friends</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/maps-and-routing/">Maps and routing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-message-queue/">Distributed message queue</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ad-click-aggregation/">Ad click aggregation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-email/">Distributed email</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/object-storage/">Object storage</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/digital-wallet/">Digital wallet</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/system-design/">Home</a></li>
+    <li><a href="/system-design/case-studies/">System Design Case Studies</a></li>
+    <li><span aria-current="page">Chat System</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Designing a Chat System (WhatsApp, Discord)</h1><p class="article__lede" itemprop="description">A one-to-one and group chat system designed with the 18-step framework: WebSocket gateways and a session registry, message IDs and per-chat ordering, store-then-fan-out delivery, offline sync and push notifications, delivery receipts, presence, media, end-to-end encryption, and storing trillions of messages in a wide-column store.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--advanced">Advanced</span></li>
+  <li>12 min read</li>
+  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/case-study/">#Case-Study</a><a class="tag" href="/system-design/tags/chat/">#Chat</a><a class="tag" href="/system-design/tags/websockets/">#Websockets</a><a class="tag" href="/system-design/tags/cassandra/">#Cassandra</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/system-design/introduction/">Introduction</a>, <a href="/system-design/building-blocks/real-time-communication/">Real-time communication</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#functional-requirements">Functional requirements</a></li>
+    <li><a href="#nonfunctional-requirements">Nonfunctional requirements</a></li>
+    <li><a href="#capacity-estimates">Capacity estimates</a></li>
+    <li><a href="#api-design">API design</a></li>
+    <li><a href="#data-model">Data model</a></li>
+    <li><a href="#high-level-architecture">High-level architecture</a></li>
+    <li><a href="#component-responsibilities">Component responsibilities</a></li>
+    <li><a href="#data-flow-sending-a-message">Data flow: sending a message</a></li>
+    <li><a href="#ordering">Ordering</a></li>
+    <li><a href="#offline-devices-and-multi-device-sync">Offline devices and multi-device sync</a></li>
+    <li><a href="#group-chats">Group chats</a></li>
+    <li><a href="#presence">Presence</a></li>
+    <li><a href="#media">Media</a></li>
+    <li><a href="#security-end-to-end-encryption">Security: end-to-end encryption</a></li>
+    <li><a href="#deep-dive-the-connection-tier-is-the-hard-part">Deep dive: the connection tier is the hard part</a>
+      <ul>
+        <li><a href="#why-the-connection-tier-must-be-thin">Why the connection tier must be thin</a></li>
+        <li><a href="#routing-a-message-to-a-connection">Routing a message to a connection</a></li>
+      </ul>
+    </li>
+    <li><a href="#deep-dive-delivery-acknowledgement-and-the-three-ticks">Deep dive: delivery, acknowledgement and the three ticks</a>
+      <ul>
+        <li><a href="#why-the-message-store-not-the-connection-is-the-source-of-truth">Why the message store, not the connection, is the source of truth</a></li>
+        <li><a href="#idempotent-send">Idempotent send</a></li>
+      </ul>
+    </li>
+    <li><a href="#database-selection">Database selection</a></li>
+    <li><a href="#scaling-and-failure-handling">Scaling and failure handling</a></li>
+    <li><a href="#observability">Observability</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="overview">Overview<a class="heading-anchor" href="#overview" aria-label="Link to this section">#</a></h2>
+<p>A chat system delivers messages between users in near real time, keeps history, and works when phones go offline and come back. WhatsApp and Discord are the reference points: both keep a <strong>persistent connection</strong> per device and store messages in a <strong>horizontally partitioned, write-optimised store</strong>. This design follows the <a href="/system-design/introduction/">18-step framework</a>.</p>
+<h2 id="functional-requirements">Functional requirements<a class="heading-anchor" href="#functional-requirements" aria-label="Link to this section">#</a></h2>
+<ol>
+<li>One-to-one chats and group chats (up to 500 members).</li>
+<li>Send text and media; receive in real time when online.</li>
+<li>Message history on every device; offline devices catch up on reconnect.</li>
+<li>Delivery and read receipts; online/last-seen presence.</li>
+<li>Push notification when the recipient&rsquo;s app is not connected.</li>
+</ol>
+<h2 id="nonfunctional-requirements">Nonfunctional requirements<a class="heading-anchor" href="#nonfunctional-requirements" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Low latency: p99 delivery under 300 ms between online users in the same region.</li>
+<li><strong>Per-chat ordering</strong>: everyone sees a chat&rsquo;s messages in the same order.</li>
+<li><strong>Durability</strong>: an acknowledged message is never lost.</li>
+<li>High availability; millions of concurrent connections.</li>
+<li>Privacy: end-to-end encryption for one-to-one chats.</li>
+</ul>
+<h2 id="capacity-estimates">Capacity estimates<a class="heading-anchor" href="#capacity-estimates" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Assumption</th>
+      <th>Value</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Daily active users</td>
+      <td>500 million</td>
+    </tr>
+    <tr>
+      <td>Messages per user per day</td>
+      <td>40</td>
+    </tr>
+    <tr>
+      <td>Average message (with metadata)</td>
+      <td>200 bytes</td>
+    </tr>
+    <tr>
+      <td>Peak concurrent connections</td>
+      <td>100 million</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<ul>
+<li>Messages: 500 M × 40 = <strong>20 billion/day</strong> ≈ 230,000/s average, ~700,000/s peak.</li>
+<li>Storage: 20 B × 200 B = <strong>4 TB/day</strong> ≈ 1.5 PB/year (before replication) — a wide-column store, partitioned.</li>
+<li>Connections: at ~100,000–500,000 idle WebSockets per gateway node (non-blocking I/O), 100 M connections need <strong>200–1,000 gateway servers</strong>.</li>
+</ul>
+<h2 id="api-design">API design<a class="heading-anchor" href="#api-design" aria-label="Link to this section">#</a></h2>
+<p>Real-time traffic uses frames over one WebSocket; REST is used for history and media.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">→ {&#34;type&#34;:&#34;send&#34;,&#34;clientMsgId&#34;:&#34;c-91f…&#34;,&#34;chatId&#34;:&#34;g-42&#34;,&#34;body&#34;:&#34;&lt;ciphertext&gt;&#34;}
+</span></span><span class="line"><span class="cl">← {&#34;type&#34;:&#34;ack&#34;,&#34;clientMsgId&#34;:&#34;c-91f…&#34;,&#34;msgId&#34;:7363419844562943,&#34;ts&#34;:1730457600123}
+</span></span><span class="line"><span class="cl">← {&#34;type&#34;:&#34;message&#34;,&#34;chatId&#34;:&#34;g-42&#34;,&#34;msgId&#34;:7363419844562945,&#34;from&#34;:&#34;u-7&#34;,&#34;body&#34;:&#34;…&#34;}
+</span></span><span class="line"><span class="cl">→ {&#34;type&#34;:&#34;receipt&#34;,&#34;chatId&#34;:&#34;g-42&#34;,&#34;upTo&#34;:7363419844562945,&#34;kind&#34;:&#34;read&#34;}
+</span></span></code></pre></div><div class="highlight"><pre tabindex="0" class="chroma"><code class="language-http" data-lang="http"><span class="line"><span class="cl"><span class="err">GET /v1/chats/g-42/messages?before=7363419844562945&amp;limit=50
+</span></span></span><span class="line"><span class="cl"><span class="err">POST /v1/media           → presigned upload URL
+</span></span></span></code></pre></div><p><code>clientMsgId</code> makes sends <strong>idempotent</strong>: a resend after a dropped connection returns the same <code>msgId</code>.</p>
+<h2 id="data-model">Data model<a class="heading-anchor" href="#data-model" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Table (wide-column)</th>
+      <th>Partition key</th>
+      <th>Clustering key</th>
+      <th>Columns</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>messages</code></td>
+      <td><code>(chat_id, bucket)</code></td>
+      <td><code>msg_id DESC</code></td>
+      <td>sender, body, type</td>
+    </tr>
+    <tr>
+      <td><code>chat_members</code></td>
+      <td><code>chat_id</code></td>
+      <td><code>user_id</code></td>
+      <td>role, last_read_msg_id</td>
+    </tr>
+    <tr>
+      <td><code>user_chats</code> (inbox)</td>
+      <td><code>user_id</code></td>
+      <td><code>last_activity DESC</code></td>
+      <td>chat_id, unread count</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><code>msg_id</code> is a <a href="/system-design/building-blocks/unique-id-generation/">Snowflake-style ID</a>: time-sortable, so the clustering key orders a chat. <code>bucket</code> (for example a 10-day window) keeps partitions bounded for very active channels. Discord&rsquo;s message store uses the same idea — partition by channel and time bucket — which is why reads of &ldquo;the latest 50 messages&rdquo; touch one partition.</p>
+<h2 id="high-level-architecture">High-level architecture<a class="heading-anchor" href="#high-level-architecture" aria-label="Link to this section">#</a></h2>
+<p class="interactive-diagram">
+  <a class="button" href="/system-design/diagrams/chat-system.html">Open the interactive diagram: Chat system architecture</a>
+  <span class="interactive-diagram__note">Standalone page with zoom, light/dark themes and SVG/PNG export, generated with Archify.</span>
+</p>
+
+<figure class="diagram" aria-label="Chat system — components"><figcaption class="diagram__title">Chat system — components</figcaption>
+  <pre class="mermaid">flowchart LR
+    C[Clients] -- WSS --&gt; LB[L4 load balancer]
+    LB --&gt; G[Chat gateways&lt;br/&gt;WebSocket sessions]
+    G -- register --&gt; R[(Session registry&lt;br/&gt;Redis)]
+    G -- send --&gt; M[Message service]
+    M -- append --&gt; DB[(Message store&lt;br/&gt;Cassandra / ScyllaDB)]
+    M -- event --&gt; K[(Kafka&lt;br/&gt;key = chat ID)]
+    K -- deliver online --&gt; G
+    K -- offline --&gt; P[APNs / FCM]
+    C -- media --&gt; S3[(Object store + CDN)]</pre>
+</figure>
+<h2 id="component-responsibilities">Component responsibilities<a class="heading-anchor" href="#component-responsibilities" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Gateways</strong> terminate WebSockets, authenticate the device, keep heartbeats, and forward frames. They hold no durable state; a crashed gateway only drops connections, which clients re-establish.</li>
+<li><strong>Session registry</strong> maps <code>user/device → gateway</code> (with TTL refreshed by heartbeats). It also backs <strong>presence</strong>.</li>
+<li><strong>Message service</strong> validates membership, assigns <code>msg_id</code>, persists, then publishes.</li>
+<li><strong>Delivery consumers</strong> (in the gateway tier or a fan-out tier) read the event stream, look up recipients&rsquo; gateways and push frames; recipients without a session get a push notification.</li>
+</ul>
+<h2 id="data-flow-sending-a-message">Data flow: sending a message<a class="heading-anchor" href="#data-flow-sending-a-message" aria-label="Link to this section">#</a></h2>
+<figure class="diagram" aria-label="Send and deliver"><figcaption class="diagram__title">Send and deliver</figcaption>
+  <pre class="mermaid">sequenceDiagram
+    participant A as Alice&#39;s app
+    participant GA as Gateway (Alice)
+    participant MS as Message service
+    participant DB as Message store
+    participant K as Kafka
+    participant GB as Gateway (Bob)
+    participant B as Bob&#39;s app
+    A-&gt;&gt;GA: send (clientMsgId)
+    GA-&gt;&gt;MS: send
+    MS-&gt;&gt;DB: append (msg_id)
+    MS-&gt;&gt;K: MessageCreated (key = chat_id)
+    MS--&gt;&gt;GA: ack msg_id
+    GA--&gt;&gt;A: ✓ sent
+    K-&gt;&gt;GB: deliver (Bob online)
+    GB-&gt;&gt;B: message
+    B--&gt;&gt;GB: receipt delivered
+    GB-&gt;&gt;MS: receipt → ✓✓ for Alice</pre>
+</figure>
+<p><strong>Store first, then fan out.</strong> The ack to the sender is sent only after the message is durable, so a crash can never &ldquo;unsend&rdquo; an acknowledged message. Fan-out is asynchronous and at-least-once; clients deduplicate by <code>msg_id</code>.</p>
+<h2 id="ordering">Ordering<a class="heading-anchor" href="#ordering" aria-label="Link to this section">#</a></h2>
+<p>Global ordering is unnecessary; <strong>per-chat ordering</strong> is what users see. Two mechanisms give it:</p>
+<ul>
+<li>Kafka partitions keyed by <code>chat_id</code>, so a chat&rsquo;s events are consumed in order.</li>
+<li>Time-sortable <code>msg_id</code>s, assigned by the message service, with clients sorting by <code>msg_id</code>. For strict monotonicity within a chat, route each chat to one sequencer (by hash) or keep a per-chat counter.</li>
+</ul>
+<h2 id="offline-devices-and-multi-device-sync">Offline devices and multi-device sync<a class="heading-anchor" href="#offline-devices-and-multi-device-sync" aria-label="Link to this section">#</a></h2>
+<p>Each device stores the highest <code>msg_id</code> it has seen per chat (a cursor). On reconnect it asks for everything after its cursors (<code>user_chats</code> tells it which chats changed). The server never needs per-device queues for history; the message table <em>is</em> the queue. While offline, the device gets a push notification through APNs/FCM to wake it.</p>
+<h2 id="group-chats">Group chats<a class="heading-anchor" href="#group-chats" aria-label="Link to this section">#</a></h2>
+<p>For small groups (≤ 500), fan out on write: one event, delivered to each member&rsquo;s gateway. For very large channels (Discord servers with 100k+ members), do not push every message to every member: deliver only to members currently viewing the channel and let others fetch on open. This mirrors the <a href="/system-design/case-studies/news-feed/">news feed</a> celebrity problem.</p>
+<h2 id="presence">Presence<a class="heading-anchor" href="#presence" aria-label="Link to this section">#</a></h2>
+<p>Gateways publish heartbeat-driven presence to the registry; &ldquo;last seen&rdquo; is written on disconnect. Presence changes are fanned out only to contacts who are online and subscribed, and are <strong>rate-limited and coalesced</strong>, because presence traffic can exceed message traffic.</p>
+<h2 id="media">Media<a class="heading-anchor" href="#media" aria-label="Link to this section">#</a></h2>
+<p>Clients upload media directly to object storage with a presigned URL; the message carries only the object key (encrypted with the message key for E2EE). Thumbnails are generated asynchronously; downloads come from the CDN.</p>
+<h2 id="security-end-to-end-encryption">Security: end-to-end encryption<a class="heading-anchor" href="#security-end-to-end-encryption" aria-label="Link to this section">#</a></h2>
+<p>WhatsApp uses the <strong>Signal Protocol</strong>: each device has identity and pre-keys published to the server; senders establish a session (X3DH key agreement) and encrypt each message with a ratcheting key (Double Ratchet), giving forward secrecy. The server stores and forwards <strong>ciphertext only</strong> and cannot read messages. Consequences for the design: server-side search and moderation of content are impossible; group messages are encrypted per member device (or with sender keys); backups need their own encryption.</p>
+<h2 id="deep-dive-the-connection-tier-is-the-hard-part">Deep dive: the connection tier is the hard part<a class="heading-anchor" href="#deep-dive-the-connection-tier-is-the-hard-part" aria-label="Link to this section">#</a></h2>
+<p>A chat system looks like a messaging problem and sizes like a connection problem. With 10 million concurrent users, the message rate is ordinary and the socket count is not.</p>
+<p>At 50,000 connections per server, 10 million concurrent users need <strong>200 connection servers</strong> — before any business logic runs. Three costs scale with the socket count rather than the message rate:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Resource</th>
+      <th>Per connection</th>
+      <th>At 10 M connections</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Send and receive buffers</td>
+      <td>~8–10 KB</td>
+      <td><strong>80–100 GB</strong> across the fleet</td>
+    </tr>
+    <tr>
+      <td>File descriptor and kernel socket state</td>
+      <td>~2–4 KB</td>
+      <td>20–40 GB</td>
+    </tr>
+    <tr>
+      <td>TLS session state</td>
+      <td>~5–10 KB</td>
+      <td>50–100 GB</td>
+    </tr>
+    <tr>
+      <td>Heartbeat traffic (one ping per 30 s, ~50 B)</td>
+      <td>—</td>
+      <td>~330,000 packets/s</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Reaching 50,000 connections per machine is not automatic. It requires raising file-descriptor limits, an event-driven I/O model rather than a thread per connection, tuned socket buffers (the defaults are sized for a few thousand connections, not 50,000), and enough ephemeral ports on the server side.</p>
+<h3 id="why-the-connection-tier-must-be-thin">Why the connection tier must be thin<a class="heading-anchor" href="#why-the-connection-tier-must-be-thin" aria-label="Link to this section">#</a></h3>
+<p>Every deployment of the connection tier disconnects everyone attached to it. Ten million users reconnecting produces a stampede: each reconnect costs a TLS handshake, an authentication check, a registry write and a sync request for missed messages.</p>
+<p>So the connection tier should hold sockets and almost nothing else. Business logic — permissions, group membership, notification decisions — belongs in stateless services behind it that can be deployed freely. The practical rule: <strong>the component that holds long-lived connections should be the least frequently deployed component in the system.</strong></p>
+<h3 id="routing-a-message-to-a-connection">Routing a message to a connection<a class="heading-anchor" href="#routing-a-message-to-a-connection" aria-label="Link to this section">#</a></h3>
+<p>A message for user B must reach whichever of the 200 servers holds B&rsquo;s socket. That needs a <strong>connection registry</strong>: user id to connection server, written on connect and removed on disconnect.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Approach</th>
+      <th>How</th>
+      <th>Trade-off</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Central registry (Redis)</td>
+      <td><code>SET conn:{userId} server-47</code> with a TTL refreshed by heartbeat</td>
+      <td>One read per delivery; a dependency on the hot path</td>
+    </tr>
+    <tr>
+      <td>Pub/sub per user</td>
+      <td>Each connection server subscribes to its users&rsquo; channels</td>
+      <td>No registry read; subscription churn becomes the cost</td>
+    </tr>
+    <tr>
+      <td>Consistent hashing on user id</td>
+      <td>The server holding a user is computed, not looked up</td>
+      <td>No registry at all, and reconnects cannot land anywhere convenient, and rebalancing moves live connections</td>
+    </tr>
+    <tr>
+      <td>Broadcast to all servers</td>
+      <td>Send to all 200, each delivers if it holds the user</td>
+      <td>No registry, and 200× the internal traffic</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>A central registry with a heartbeat-refreshed TTL is the usual answer, because the TTL cleans up after a server dies without anyone having to notice. Its weakness is stale entries during the TTL window, which is why delivery must tolerate &ldquo;the user is not here&rdquo; and fall back to the stored message plus a push notification.</p>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">The number that reframes the design</span></p>
+  <div class="callout__body"><p>Ten million concurrent connections, not 60,000 messages a second. The message rate fits comfortably on a modest cluster; the socket count dictates 200 servers, 100 GB of buffers, a connection registry, and a deployment strategy built around not disconnecting everyone.</p></div>
+</aside><h2 id="deep-dive-delivery-acknowledgement-and-the-three-ticks">Deep dive: delivery, acknowledgement and the three ticks<a class="heading-anchor" href="#deep-dive-delivery-acknowledgement-and-the-three-ticks" aria-label="Link to this section">#</a></h2>
+<p>&ldquo;Message delivered&rdquo; is four different states, and conflating them is why chat applications show wrong indicators.</p>
+<figure class="diagram" aria-label="The four states of a message"><figcaption class="diagram__title">The four states of a message</figcaption>
+  <pre class="mermaid">flowchart LR
+    S[&#34;Sent&lt;br/&gt;client handed it to the server&#34;] --&gt; P[&#34;Persisted&lt;br/&gt;durable in the message store&#34;]
+    P --&gt; D[&#34;Delivered&lt;br/&gt;reached the recipient&#39;s device&#34;]
+    D --&gt; R[&#34;Read&lt;br/&gt;recipient opened it&#34;]
+    S -.-&gt;|&#34;one tick&#34;| UI1[&#34;single tick&#34;]
+    P -.-&gt; UI1
+    D -.-&gt;|&#34;two ticks&#34;| UI2[&#34;double tick&#34;]
+    R -.-&gt;|&#34;blue ticks&#34;| UI3[&#34;read&#34;]</pre>
+</figure>
+<p>The important rule: <strong>the server acknowledges persistence, not delivery.</strong> A client that treats the server&rsquo;s <code>ack</code> as &ldquo;the recipient has it&rdquo; will show a delivered indicator for a message sitting in a store because the recipient&rsquo;s phone is off. Persistence and delivery are separate events, and the second one arrives later and out of band.</p>
+<h3 id="why-the-message-store-not-the-connection-is-the-source-of-truth">Why the message store, not the connection, is the source of truth<a class="heading-anchor" href="#why-the-message-store-not-the-connection-is-the-source-of-truth" aria-label="Link to this section">#</a></h3>
+<p>Every message is persisted before any delivery attempt. That single decision makes the rest tractable:</p>
+<ul>
+<li><strong>Offline recipients</strong> need no special path. The message is already stored; the client asks for everything after its last acknowledged id on reconnect.</li>
+<li><strong>Multi-device</strong> needs no special path either. Each device tracks its own cursor into the same per-user stream, so a message read on a phone is still unread on a laptop until that device advances.</li>
+<li><strong>A connection server dying</strong> loses nothing. The messages it was about to deliver are in the store.</li>
+<li><strong>Ordering</strong> is the store&rsquo;s sequence, not the network&rsquo;s arrival order — which is the only way to get a consistent order across devices that reconnect at different times.</li>
+</ul>
+<p>The cost is a durable write on the critical path of every message: 60,000 writes a second at peak, replicated. That is the single largest cost in the system, and it is what buys every property above.</p>
+<h3 id="idempotent-send">Idempotent send<a class="heading-anchor" href="#idempotent-send" aria-label="Link to this section">#</a></h3>
+<p>A client that times out does not know whether the message was persisted, and it will retry. Without a client-generated message id, the retry produces a duplicate that every recipient sees.</p>
+<p>So the client generates a <code>clientMessageId</code> once per composed message and reuses it across retries. The server&rsquo;s insert is conditional on that id, and a retry returns the original server-assigned id and timestamp. This is the same mechanism as an idempotency key on a payment, and chat needs it for the same reason: an unreliable mobile network guarantees retries.</p>
+<h2 id="database-selection">Database selection<a class="heading-anchor" href="#database-selection" aria-label="Link to this section">#</a></h2>
+<p>A wide-column store (Cassandra, ScyllaDB, HBase) fits: huge write volume, append-mostly, access by <code>(chat, time range)</code>, and linear horizontal scaling. Discord moved trillions of messages from Cassandra to ScyllaDB, cutting from 177 to 72 nodes and stabilising p99 read latency, and added a data-service layer that <strong>coalesces identical concurrent reads</strong> of hot channels to protect the database. Metadata (users, chat membership) fits a relational store.</p>
+<h2 id="scaling-and-failure-handling">Scaling and failure handling<a class="heading-anchor" href="#scaling-and-failure-handling" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Gateways scale horizontally; connections are long-lived, so drain and reconnect gradually during deploys (clients reconnect with jittered backoff).</li>
+<li>Message store partitions by chat; hot channels are bounded by time buckets.</li>
+<li>If Kafka is slow, delivery is delayed but messages are safe in the store; clients also sync on reconnect.</li>
+<li>Region failure: clients reconnect to another region; messages replicate across regions asynchronously.</li>
+</ul>
+<h2 id="observability">Observability<a class="heading-anchor" href="#observability" aria-label="Link to this section">#</a></h2>
+<p>Connection count per gateway, send-to-deliver latency, ack latency, push notification rate, Kafka consumer lag, hot partitions in the message store.</p>
+<h2 id="trade-offs">Trade-offs<a class="heading-anchor" href="#trade-offs" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>At-least-once delivery + client dedup is simpler than exactly-once.</li>
+<li>Per-chat ordering instead of global ordering keeps the system partitionable.</li>
+<li>E2EE gives privacy at the cost of server-side features.</li>
+</ul>
+<h2 id="interview-follow-up-questions">Interview follow-up questions<a class="heading-anchor" href="#interview-follow-up-questions" aria-label="Link to this section">#</a></h2>
+<p><strong>How do you know which server Bob is connected to?</strong> The session registry maps users and devices to gateways, refreshed by heartbeats.</p>
+<p><strong>How do read receipts work in groups?</strong> Each member stores <code>last_read_msg_id</code>; the sender sees counts or per-member state, updated with coalesced receipt events.</p>
+<p><strong>What happens if a gateway crashes?</strong> Its clients reconnect elsewhere and sync from their cursors; nothing durable was on the gateway.</p>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>Why is 10 million concurrent connections a bigger problem than 60,000 messages a second?</strong> Because the message rate fits a modest cluster, while the socket count dictates about 200 servers, 80–100 GB of kernel send and receive buffers, a connection registry to route a message to the right server, and a deployment strategy designed around not disconnecting everyone at once.</p>
+<p><strong>What does the server&rsquo;s acknowledgement actually mean?</strong> That the message is durably persisted — not that it was delivered. Delivery is a separate, later event that arrives out of band, which is why a single tick and a double tick are different indicators and why conflating them shows &ldquo;delivered&rdquo; for a message sitting in the store.</p>
+<p><strong>How does a message reach a user whose phone was off for a day?</strong> It was persisted before any delivery attempt, so nothing special happens: on reconnect the client requests everything after its last acknowledged message id and the store replays it. Making the store rather than the connection the source of truth is what removes the need for a separate offline path.</p>
+<p><strong>Why does the connection tier hold almost no business logic?</strong> Because every deployment of it disconnects every attached user, producing a reconnect stampede of TLS handshakes, authentication checks and sync requests. Keeping logic in stateless services behind it means the socket-holding tier can be the least frequently deployed component in the system.</p>
+<p><strong>What stops a retried send from producing a duplicate message?</strong> A <code>clientMessageId</code> generated once per composed message and reused across retries, with the server&rsquo;s insert conditional on it. A mobile client that times out cannot know whether the write landed, so it must retry — and without the id, every such retry is a duplicate every recipient sees.</p>
+<h2 id="summary">Summary<a class="heading-anchor" href="#summary" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Persistent WebSockets through stateless gateways plus a session registry.</li>
+<li>Store first, then fan out at least once; dedupe by message ID.</li>
+<li>Partition messages by chat and time bucket in a wide-column store; order by time-sortable IDs.</li>
+<li>Offline devices sync by cursor and are woken by push notifications.</li>
+</ul>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/system-design/building-blocks/real-time-communication/">Long Polling, WebSockets and Server-Sent Events</a></li>
+<li><a href="/system-design/building-blocks/unique-id-generation/">Unique ID Generation</a></li>
+<li><a href="/system-design/case-studies/notification-service/">Designing a Notification Service</a></li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/partitioning/" rel="noopener">Partitioning (Sharding)</a></li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Discord Engineering. &ldquo;<a href="https://discord.com/blog/how-discord-stores-trillions-of-messages" rel="noopener">How Discord Stores Trillions of Messages</a>.&rdquo; 2023.</li>
+<li>ScyllaDB. &ldquo;<a href="https://resources.scylladb.com/blog/how-discord-stores-trillions-of-messages" rel="noopener">How Discord Stores Trillions of Messages</a>.&rdquo;</li>
+<li>Signal. <a href="https://signal.org/docs/specifications/doubleratchet/" rel="noopener">The Double Ratchet Algorithm</a> and <a href="https://signal.org/docs/specifications/x3dh/" rel="noopener">X3DH</a>.</li>
+<li>Alex Xu. <em>System Design Interview – An Insider&rsquo;s Guide</em>. Chapter 12: Design a chat system.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/unique-id-generation/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Unique ID generation</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/notification-service/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Notification Service</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/ad-click-aggregation/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Ad click aggregation</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/collaborative-editing/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Collaborative Editing</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/file-storage-sync/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">File Storage and Sync</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/system-design/case-studies/proximity-service/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Proximity Service</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/system-design/case-studies/news-feed/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">News Feed</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#functional-requirements">Functional requirements</a></li>
+    <li><a href="#nonfunctional-requirements">Nonfunctional requirements</a></li>
+    <li><a href="#capacity-estimates">Capacity estimates</a></li>
+    <li><a href="#api-design">API design</a></li>
+    <li><a href="#data-model">Data model</a></li>
+    <li><a href="#high-level-architecture">High-level architecture</a></li>
+    <li><a href="#component-responsibilities">Component responsibilities</a></li>
+    <li><a href="#data-flow-sending-a-message">Data flow: sending a message</a></li>
+    <li><a href="#ordering">Ordering</a></li>
+    <li><a href="#offline-devices-and-multi-device-sync">Offline devices and multi-device sync</a></li>
+    <li><a href="#group-chats">Group chats</a></li>
+    <li><a href="#presence">Presence</a></li>
+    <li><a href="#media">Media</a></li>
+    <li><a href="#security-end-to-end-encryption">Security: end-to-end encryption</a></li>
+    <li><a href="#deep-dive-the-connection-tier-is-the-hard-part">Deep dive: the connection tier is the hard part</a>
+      <ul>
+        <li><a href="#why-the-connection-tier-must-be-thin">Why the connection tier must be thin</a></li>
+        <li><a href="#routing-a-message-to-a-connection">Routing a message to a connection</a></li>
+      </ul>
+    </li>
+    <li><a href="#deep-dive-delivery-acknowledgement-and-the-three-ticks">Deep dive: delivery, acknowledgement and the three ticks</a>
+      <ul>
+        <li><a href="#why-the-message-store-not-the-connection-is-the-source-of-truth">Why the message store, not the connection, is the source of truth</a></li>
+        <li><a href="#idempotent-send">Idempotent send</a></li>
+      </ul>
+    </li>
+    <li><a href="#database-selection">Database selection</a></li>
+    <li><a href="#scaling-and-failure-handling">Scaling and failure handling</a></li>
+    <li><a href="#observability">Observability</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">System Design Interview Knowledge Hub</p>
+      <p>Frame the problem. Size it. Defend the design.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/system-design/about/">About &amp; conventions</a></li><li><a href="/system-design/tags/">All tags</a></li>
+      <li><a href="/system-design/index.xml">RSS feed</a></li>
+      <li><a href="/system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/system-design/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+<script src="/system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

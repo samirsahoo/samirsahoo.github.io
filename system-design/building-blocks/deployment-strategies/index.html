@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Deployment Strategies: Rolling, Blue-Green, Canary and Feature Flags · System Design Interview Knowledge Hub</title>
+<meta name="description" content="Reducing the risk of releasing software: big-bang multi-service deployment, rolling updates, blue-green switches, canary releases with automated analysis, A/B testing, shadow traffic and feature flags — cost, rollback speed and risk compared, plus database changes and backward compatibility during deployments.">
+<link rel="canonical" href="https://samirsahoo.github.io/system-design/building-blocks/deployment-strategies/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="System Design Interview Knowledge Hub">
+<meta property="og:title" content="Deployment Strategies: Rolling, Blue-Green, Canary and Feature Flags">
+<meta property="og:description" content="Reducing the risk of releasing software: big-bang multi-service deployment, rolling updates, blue-green switches, canary releases with automated analysis, A/B testing, shadow traffic and feature flags — cost, rollback speed and risk compared, plus database changes and backward compatibility during deployments.">
+<meta property="og:url" content="https://samirsahoo.github.io/system-design/building-blocks/deployment-strategies/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Deployment Strategies: Rolling, Blue-Green, Canary and Feature Flags">
+<meta name="twitter:description" content="Reducing the risk of releasing software: big-bang multi-service deployment, rolling updates, blue-green switches, canary releases with automated analysis, A/B testing, shadow traffic and feature flags — cost, rollback speed and risk compared, plus database changes and backward compatibility during deployments.">
+<meta name="keywords" content="system-design, deployment, devops, reliability, ci-cd">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"Reducing the risk of releasing software: big-bang multi-service deployment, rolling updates, blue-green switches, canary releases with automated analysis, A/B testing, shadow traffic and feature flags — cost, rollback speed and risk compared, plus database changes and backward compatibility during deployments.","headline":"Deployment Strategies: Rolling, Blue-Green, Canary and Feature Flags","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, deployment, devops, reliability, ci-cd","proficiencyLevel":"Intermediate","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/building-blocks/deployment-strategies/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/","name":"System Design Building Blocks","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/deployment-strategies/","name":"Deployment strategies","position":3}]}
+</script>
+
+<link rel="icon" href="/system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/system-design/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-building-blocks">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/system-design/" aria-label="System Design Interview Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/system-design/search/" method="get" data-index="/system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/system-design/learning-paths/">Learning paths</a>
+      <a href="/system-design/glossary/">Glossary</a>
+      <a href="/system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/learning-paths/">Learning Paths</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/learning-paths/system-design-interview/">System design interview</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/system-design/building-blocks/">System Design Building Blocks</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/back-of-the-envelope-estimation/">Back-of-the-envelope estimation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/scaling-from-zero-to-millions/">Scaling to millions of users</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/load-balancing/">Load balancing and proxies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/caching-strategies/">Caching strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/consistent-hashing/">Consistent hashing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/cap-theorem-and-pacelc/">CAP and PACELC</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/choosing-a-database/">Choosing a database</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/unique-id-generation/">Unique ID generation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Queues and delivery semantics</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/real-time-communication/">Real-time communication</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/deployment-strategies/" aria-current="page">Deployment strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/security-fundamentals/">Security fundamentals</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/dns-and-web-request-lifecycle/">DNS and the request lifecycle</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/probabilistic-data-structures/">Probabilistic data structures</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/case-studies/">System Design Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/order-management-system/">Order Management System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/url-shortener/">URL Shortener</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/rate-limiter/">Rate Limiter</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/payment-system/">Payment System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/proximity-service/">Proximity Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/chat-system/">Chat System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/news-feed/">News Feed</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/notification-service/">Notification Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/video-streaming/">Video Streaming</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/web-crawler/">Web Crawler</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/search-autocomplete/">Search Autocomplete</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-key-value-store/">Distributed Key-Value Store</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/collaborative-editing/">Collaborative Editing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/stock-exchange/">Stock Exchange</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ride-sharing/">Ride Sharing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/metrics-monitoring/">Metrics and Alerting</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/flash-sale/">Flash Sale</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/file-storage-sync/">File Storage and Sync</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/gaming-leaderboard/">Gaming leaderboard</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/hotel-reservation/">Hotel reservation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/nearby-friends/">Nearby friends</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/maps-and-routing/">Maps and routing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-message-queue/">Distributed message queue</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ad-click-aggregation/">Ad click aggregation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-email/">Distributed email</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/object-storage/">Object storage</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/digital-wallet/">Digital wallet</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/system-design/">Home</a></li>
+    <li><a href="/system-design/building-blocks/">System Design Building Blocks</a></li>
+    <li><span aria-current="page">Deployment strategies</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Deployment Strategies: Rolling, Blue-Green, Canary and Feature Flags</h1><p class="article__lede" itemprop="description">Reducing the risk of releasing software: big-bang multi-service deployment, rolling updates, blue-green switches, canary releases with automated analysis, A/B testing, shadow traffic and feature flags — cost, rollback speed and risk compared, plus database changes and backward compatibility during deployments.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--intermediate">Intermediate</span></li>
+  <li>5 min read</li>
+  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/deployment/">#Deployment</a><a class="tag" href="/system-design/tags/devops/">#Devops</a><a class="tag" href="/system-design/tags/reliability/">#Reliability</a><a class="tag" href="/system-design/tags/ci-cd/">#Ci-Cd</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/system-design/building-blocks/scaling-from-zero-to-millions/">Scaling to millions of users</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#the-strategies">The strategies</a></li>
+    <li><a href="#rolling-updates">Rolling updates</a></li>
+    <li><a href="#blue-green">Blue-green</a></li>
+    <li><a href="#canary-releases">Canary releases</a></li>
+    <li><a href="#feature-flags">Feature flags</a></li>
+    <li><a href="#database-changes-during-deployment">Database changes during deployment</a></li>
+    <li><a href="#choosing">Choosing</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="simple-definition">Simple definition<a class="heading-anchor" href="#simple-definition" aria-label="Link to this section">#</a></h2>
+<p>Deploying or upgrading services is risky: most outages are caused by changes. A <strong>deployment strategy</strong> decides how a new version replaces the old one, aiming for <strong>no downtime</strong>, <strong>limited blast radius</strong> if the new version is bad, and <strong>fast rollback</strong>.</p>
+<h2 id="the-strategies">The strategies<a class="heading-anchor" href="#the-strategies" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Strategy</th>
+      <th>How</th>
+      <th>Rollback</th>
+      <th>Extra cost</th>
+      <th>Risk</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Multi-service (big bang)</strong></td>
+      <td>Upgrade all services at the same time</td>
+      <td>Hard</td>
+      <td>None</td>
+      <td>High: dependencies hard to test; all users hit at once</td>
+    </tr>
+    <tr>
+      <td><strong>Recreate</strong></td>
+      <td>Stop old, start new</td>
+      <td>Redeploy old</td>
+      <td>None</td>
+      <td>Downtime</td>
+    </tr>
+    <tr>
+      <td><strong>Rolling</strong></td>
+      <td>Replace instances a few at a time</td>
+      <td>Roll back gradually</td>
+      <td>Little</td>
+      <td>Medium: two versions run together</td>
+    </tr>
+    <tr>
+      <td><strong>Blue-green</strong></td>
+      <td>Two identical environments; switch all traffic at once</td>
+      <td><strong>Instant</strong>: switch back</td>
+      <td><strong>Double</strong> infrastructure</td>
+      <td>Low for rollback; all users switch together</td>
+    </tr>
+    <tr>
+      <td><strong>Canary</strong></td>
+      <td>Send a small share of traffic to the new version, increase gradually</td>
+      <td>Fast: shift traffic back</td>
+      <td>Small</td>
+      <td><strong>Lowest</strong>: problems affect few users</td>
+    </tr>
+    <tr>
+      <td><strong>A/B test</strong></td>
+      <td>Different versions for user segments to compare business metrics</td>
+      <td>Turn off experiment</td>
+      <td>Small</td>
+      <td>Low; is an experiment, not a release method</td>
+    </tr>
+    <tr>
+      <td><strong>Shadow (dark launch)</strong></td>
+      <td>Copy live traffic to the new version; discard its responses</td>
+      <td>Nothing to roll back</td>
+      <td>Extra capacity</td>
+      <td>Zero user impact; careful with side effects</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h2 id="rolling-updates">Rolling updates<a class="heading-anchor" href="#rolling-updates" aria-label="Link to this section">#</a></h2>
+<p>Instances are replaced in batches: take some out of the load balancer, deploy, wait for readiness checks, put them back, continue. This is Kubernetes&rsquo; default (<code>maxSurge</code>, <code>maxUnavailable</code>).</p>
+<p>Requirements: <strong>readiness probes</strong> so traffic only reaches warmed-up instances (see <a href="https://samirsahoo.github.io/design-patterns-hub/spring/boot/actuator-and-custom-endpoints/" rel="noopener">Actuator</a>), <strong>graceful shutdown</strong> so in-flight requests finish, and <strong>compatibility</strong> between versions running side by side.</p>
+<h2 id="blue-green">Blue-green<a class="heading-anchor" href="#blue-green" aria-label="Link to this section">#</a></h2>
+<figure class="diagram" aria-label="Blue-green: switch the router, keep the old environment for rollback"><figcaption class="diagram__title">Blue-green: switch the router, keep the old environment for rollback</figcaption>
+  <pre class="mermaid">flowchart LR
+    U((Users)) --&gt; R[Router / load balancer]
+    R -- &#34;100% (live)&#34; --&gt; G[&#34;Green: v1&#34;]
+    R -. &#34;0% → 100% after tests&#34; .-&gt; B[&#34;Blue: v2&#34;]
+    G --&gt; DB[(Shared database)]
+    B --&gt; DB</pre>
+</figure>
+<p>The new version is deployed to the idle environment and tested there with production configuration. Switching the router moves all traffic at once; switching back is the rollback. Costs: two production-grade environments, and the <strong>shared database</strong> must work with both versions.</p>
+<h2 id="canary-releases">Canary releases<a class="heading-anchor" href="#canary-releases" aria-label="Link to this section">#</a></h2>
+<p>A canary deployment upgrades gradually: 1% of traffic, then 5%, 25%, 100%, watching error rates, latency and business metrics at each step. Users are selected randomly or by segment (internal staff first, one region). It is cheaper than blue-green and limits the blast radius, but requires good <strong>monitoring</strong> and, ideally, <strong>automated analysis</strong> that stops and rolls back when metrics degrade (Argo Rollouts, Flagger, Spinnaker&rsquo;s Kayenta).</p>
+<figure class="diagram" aria-label="A canary rollout with automated checks"><figcaption class="diagram__title">A canary rollout with automated checks</figcaption>
+  <pre class="mermaid">flowchart LR
+    A[Deploy v2 to canary] --&gt; B[1% traffic]
+    B --&gt; C{Error rate and p99&lt;br/&gt;within limits?}
+    C -- yes --&gt; D[10% → 50% → 100%]
+    C -- no --&gt; E[Shift traffic back to v1&lt;br/&gt;and alert]</pre>
+</figure>
+<p>Amazon&rsquo;s published account of how it builds and operates software follows this mindset: small changes deployed through automated pipelines, gradually, with automatic rollback triggered by alarms.</p>
+<h2 id="feature-flags">Feature flags<a class="heading-anchor" href="#feature-flags" aria-label="Link to this section">#</a></h2>
+<p><strong>Feature flags</strong> separate <em>deploying</em> code from <em>releasing</em> a feature: code ships turned off, and a flag turns it on for chosen users, percentages or tenants without a deployment. Benefits: trunk-based development, instant kill switches, gradual exposure and experiments. Costs: conditional code paths to test, and <strong>flag debt</strong> if old flags are never removed. Tools: Unleash, LaunchDarkly, OpenFeature, or a simple configuration service.</p>
+<h2 id="database-changes-during-deployment">Database changes during deployment<a class="heading-anchor" href="#database-changes-during-deployment" aria-label="Link to this section">#</a></h2>
+<p>During rolling, blue-green and canary deployments, <strong>old and new code run at the same time against the same database</strong>. Schema changes must therefore be backward and forward compatible. Use the <strong>expand–contract</strong> (parallel change) pattern:</p>
+<ol>
+<li><strong>Expand:</strong> add the new column or table (nullable, no constraints that old code would violate).</li>
+<li>Deploy code that <strong>writes both</strong> old and new structures, and reads the old.</li>
+<li><strong>Backfill</strong> existing rows.</li>
+<li>Deploy code that <strong>reads the new</strong> structure.</li>
+<li><strong>Contract:</strong> stop writing the old structure, then drop it in a later release.</li>
+</ol>
+<p>The same compatibility rules apply to API payloads and messages; see <a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/encoding-and-schema-evolution/" rel="noopener">Encoding and Schema Evolution</a> and <a href="https://samirsahoo.github.io/design-patterns-hub/spring/data/auditing-and-migrations/" rel="noopener">Auditing and Migrations</a>.</p>
+<h2 id="choosing">Choosing<a class="heading-anchor" href="#choosing" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Most services:</strong> rolling updates with readiness checks, plus feature flags for risky features.</li>
+<li><strong>High-risk changes or critical services:</strong> canary with automated analysis.</li>
+<li><strong>Need instant, whole-system rollback</strong> and can afford it: blue-green.</li>
+<li><strong>Validating performance of a rewrite:</strong> shadow traffic first.</li>
+</ul>
+<h2 id="common-mistakes">Common mistakes<a class="heading-anchor" href="#common-mistakes" aria-label="Link to this section">#</a></h2>
+<aside class="callout callout--mistake" role="note">
+  <p class="callout__title"><span class="callout__label">Common mistake</span><span class="callout__heading">A destructive migration in the same release as the code change</span></p>
+  <div class="callout__body"><p>Renaming or dropping a column while old instances are still running breaks them mid-rollout, and makes rollback impossible. Expand first, contract later.</p></div>
+</aside><ul>
+<li><strong>Canaries without metrics or alerts</strong>: the bad version reaches 100% before anyone notices.</li>
+<li><strong>No graceful shutdown</strong>, dropping requests on every deployment.</li>
+<li><strong>Testing blue against a different configuration</strong> than green.</li>
+<li><strong>Deploying many services at once</strong>, making failures hard to attribute.</li>
+</ul>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>What is the main advantage of blue-green deployment?</strong>
+Instant rollback by switching traffic back to the previous environment.</p>
+<p><strong>Why is canary deployment considered lowest risk?</strong>
+Only a small share of users sees the new version at first, and traffic is increased only while metrics stay healthy.</p>
+<p><strong>What is the difference between a canary and an A/B test?</strong>
+A canary validates a release&rsquo;s health before full rollout; an A/B test compares versions on business metrics over time.</p>
+<p><strong>Why must database migrations be backward compatible during rolling deployments?</strong>
+Old and new versions of the code run simultaneously against the same schema.</p>
+<p><strong>What do feature flags decouple?</strong>
+Deploying code from releasing features to users.</p>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/encoding-and-schema-evolution/" rel="noopener">Encoding and Schema Evolution</a></li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/spring/boot/actuator-and-custom-endpoints/" rel="noopener">Actuator and Custom Endpoints</a></li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/microservices/operations/observability-micrometer-opentelemetry/" rel="noopener">Observability with Micrometer and OpenTelemetry</a></li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Alex Xu. <em>ByteByteGo System Design Handbook</em>: deployment strategies; how does Amazon build and operate the software; handling a large-scale outage.</li>
+<li>Danilo Sato. &ldquo;<a href="https://martinfowler.com/bliki/CanaryRelease.html" rel="noopener">Canary Release</a>&rdquo; and Martin Fowler, &ldquo;<a href="https://martinfowler.com/bliki/BlueGreenDeployment.html" rel="noopener">BlueGreenDeployment</a>.&rdquo;</li>
+<li>Pete Hodgson. &ldquo;<a href="https://martinfowler.com/articles/feature-toggles.html" rel="noopener">Feature Toggles</a>.&rdquo;</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/back-of-the-envelope-estimation/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Back-of-the-envelope estimation</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/cap-theorem-and-pacelc/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">CAP and PACELC</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/caching-strategies/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Caching strategies</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/choosing-a-database/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Choosing a database</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/consistent-hashing/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Consistent hashing</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/system-design/building-blocks/real-time-communication/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Real-time communication</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/system-design/building-blocks/security-fundamentals/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Security fundamentals</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#the-strategies">The strategies</a></li>
+    <li><a href="#rolling-updates">Rolling updates</a></li>
+    <li><a href="#blue-green">Blue-green</a></li>
+    <li><a href="#canary-releases">Canary releases</a></li>
+    <li><a href="#feature-flags">Feature flags</a></li>
+    <li><a href="#database-changes-during-deployment">Database changes during deployment</a></li>
+    <li><a href="#choosing">Choosing</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">System Design Interview Knowledge Hub</p>
+      <p>Frame the problem. Size it. Defend the design.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/system-design/about/">About &amp; conventions</a></li><li><a href="/system-design/tags/">All tags</a></li>
+      <li><a href="/system-design/index.xml">RSS feed</a></li>
+      <li><a href="/system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/system-design/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+<script src="/system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

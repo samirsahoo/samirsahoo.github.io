@@ -1,0 +1,642 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Scaling from Zero to Millions of Users · System Design Interview Knowledge Hub</title>
+<meta name="description" content="The step-by-step evolution of a web system from one server to millions of users: separating the database, vertical versus horizontal scaling, load balancers, database replication, caching, CDNs, stateless web tiers, multiple data centres, message queues, observability and sharding — with what each step fixes and costs.">
+<link rel="canonical" href="https://samirsahoo.github.io/system-design/building-blocks/scaling-from-zero-to-millions/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="System Design Interview Knowledge Hub">
+<meta property="og:title" content="Scaling from Zero to Millions of Users">
+<meta property="og:description" content="The step-by-step evolution of a web system from one server to millions of users: separating the database, vertical versus horizontal scaling, load balancers, database replication, caching, CDNs, stateless web tiers, multiple data centres, message queues, observability and sharding — with what each step fixes and costs.">
+<meta property="og:url" content="https://samirsahoo.github.io/system-design/building-blocks/scaling-from-zero-to-millions/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Scaling from Zero to Millions of Users">
+<meta name="twitter:description" content="The step-by-step evolution of a web system from one server to millions of users: separating the database, vertical versus horizontal scaling, load balancers, database replication, caching, CDNs, stateless web tiers, multiple data centres, message queues, observability and sharding — with what each step fixes and costs.">
+<meta name="keywords" content="system-design, scalability, architecture, interview-preparation">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"The step-by-step evolution of a web system from one server to millions of users: separating the database, vertical versus horizontal scaling, load balancers, database replication, caching, CDNs, stateless web tiers, multiple data centres, message queues, observability and sharding — with what each step fixes and costs.","headline":"Scaling from Zero to Millions of Users","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, scalability, architecture, interview-preparation","proficiencyLevel":"Beginner","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/building-blocks/scaling-from-zero-to-millions/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/","name":"System Design Building Blocks","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/scaling-from-zero-to-millions/","name":"Scaling to millions of users","position":3}]}
+</script>
+
+<link rel="icon" href="/system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/system-design/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-building-blocks">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/system-design/" aria-label="System Design Interview Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/system-design/search/" method="get" data-index="/system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/system-design/learning-paths/">Learning paths</a>
+      <a href="/system-design/glossary/">Glossary</a>
+      <a href="/system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/learning-paths/">Learning Paths</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/learning-paths/system-design-interview/">System design interview</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/system-design/building-blocks/">System Design Building Blocks</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/back-of-the-envelope-estimation/">Back-of-the-envelope estimation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/scaling-from-zero-to-millions/" aria-current="page">Scaling to millions of users</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/load-balancing/">Load balancing and proxies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/caching-strategies/">Caching strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/consistent-hashing/">Consistent hashing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/cap-theorem-and-pacelc/">CAP and PACELC</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/choosing-a-database/">Choosing a database</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/unique-id-generation/">Unique ID generation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Queues and delivery semantics</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/real-time-communication/">Real-time communication</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/deployment-strategies/">Deployment strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/security-fundamentals/">Security fundamentals</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/dns-and-web-request-lifecycle/">DNS and the request lifecycle</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/probabilistic-data-structures/">Probabilistic data structures</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/case-studies/">System Design Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/order-management-system/">Order Management System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/url-shortener/">URL Shortener</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/rate-limiter/">Rate Limiter</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/payment-system/">Payment System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/proximity-service/">Proximity Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/chat-system/">Chat System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/news-feed/">News Feed</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/notification-service/">Notification Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/video-streaming/">Video Streaming</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/web-crawler/">Web Crawler</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/search-autocomplete/">Search Autocomplete</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-key-value-store/">Distributed Key-Value Store</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/collaborative-editing/">Collaborative Editing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/stock-exchange/">Stock Exchange</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ride-sharing/">Ride Sharing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/metrics-monitoring/">Metrics and Alerting</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/flash-sale/">Flash Sale</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/file-storage-sync/">File Storage and Sync</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/gaming-leaderboard/">Gaming leaderboard</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/hotel-reservation/">Hotel reservation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/nearby-friends/">Nearby friends</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/maps-and-routing/">Maps and routing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-message-queue/">Distributed message queue</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ad-click-aggregation/">Ad click aggregation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-email/">Distributed email</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/object-storage/">Object storage</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/digital-wallet/">Digital wallet</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/system-design/">Home</a></li>
+    <li><a href="/system-design/building-blocks/">System Design Building Blocks</a></li>
+    <li><span aria-current="page">Scaling to millions of users</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Scaling from Zero to Millions of Users</h1><p class="article__lede" itemprop="description">The step-by-step evolution of a web system from one server to millions of users: separating the database, vertical versus horizontal scaling, load balancers, database replication, caching, CDNs, stateless web tiers, multiple data centres, message queues, observability and sharding — with what each step fixes and costs.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--beginner">Beginner</span></li>
+  <li>12 min read</li>
+  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/scalability/">#Scalability</a><a class="tag" href="/system-design/tags/architecture/">#Architecture</a><a class="tag" href="/system-design/tags/interview-preparation/">#Interview-Preparation</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/system-design/introduction/">Introduction</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#the-steps-at-a-glance">The steps at a glance</a></li>
+    <li><a href="#1-a-single-server">1. A single server</a></li>
+    <li><a href="#2-separate-the-database">2. Separate the database</a></li>
+    <li><a href="#3-load-balancer-and-horizontal-scaling">3. Load balancer and horizontal scaling</a></li>
+    <li><a href="#4-database-replication">4. Database replication</a></li>
+    <li><a href="#5-cache">5. Cache</a></li>
+    <li><a href="#6-content-delivery-network-cdn">6. Content delivery network (CDN)</a></li>
+    <li><a href="#7-a-stateless-web-tier">7. A stateless web tier</a></li>
+    <li><a href="#8-multiple-data-centres">8. Multiple data centres</a></li>
+    <li><a href="#9-message-queue">9. Message queue</a></li>
+    <li><a href="#10-logging-metrics-and-automation">10. Logging, metrics and automation</a></li>
+    <li><a href="#11-database-sharding">11. Database sharding</a></li>
+    <li><a href="#what-triggers-each-step">What triggers each step</a></li>
+    <li><a href="#what-each-step-costs">What each step costs</a>
+      <ul>
+        <li><a href="#replication-lag-is-a-product-decision">Replication lag is a product decision</a></li>
+        <li><a href="#a-cold-cache-can-take-down-the-database">A cold cache can take down the database</a></li>
+      </ul>
+    </li>
+    <li><a href="#when-not-to-scale">When not to scale</a></li>
+    <li><a href="#summary-checklist">Summary checklist</a></li>
+    <li><a href="#autoscaling-is-not-a-scaling-step">Autoscaling is not a scaling step</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="simple-definition">Simple definition<a class="heading-anchor" href="#simple-definition" aria-label="Link to this section">#</a></h2>
+<p>Large systems are not designed large on day one. They <strong>evolve</strong>, one bottleneck at a time. This page walks through the standard sequence of steps that take a web application from a single server to millions of users. Each step removes one limit and adds some complexity — and knowing <em>why</em> each step exists is what system design interviews test.</p>
+<aside class="callout callout--tip" role="note">
+  <p class="callout__title"><span class="callout__label">Tip</span><span class="callout__heading">An approach for every design problem</span></p>
+  <div class="callout__body"><p>The handwritten notes in this handbook&rsquo;s sources summarise the attitude: break the problem into simpler modules (top-down), ask about constraints and functionality first, talk about trade-offs (no solution is perfect), and calculate the impact of each choice on the system.</p></div>
+</aside><h2 id="the-steps-at-a-glance">The steps at a glance<a class="heading-anchor" href="#the-steps-at-a-glance" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Step</th>
+      <th>Fixes</th>
+      <th>Costs</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>1. Single server</td>
+      <td>—</td>
+      <td>Single point of failure, no scaling</td>
+    </tr>
+    <tr>
+      <td>2. Separate database</td>
+      <td>Web and data tiers scale independently</td>
+      <td>One more component</td>
+    </tr>
+    <tr>
+      <td>3. Load balancer + several web servers</td>
+      <td>Web tier availability and capacity</td>
+      <td>Servers must be stateless</td>
+    </tr>
+    <tr>
+      <td>4. Database replication</td>
+      <td>Read scaling, database availability</td>
+      <td>Replication lag</td>
+    </tr>
+    <tr>
+      <td>5. Cache</td>
+      <td>Database load, latency</td>
+      <td>Invalidation, consistency</td>
+    </tr>
+    <tr>
+      <td>6. CDN</td>
+      <td>Static content latency worldwide</td>
+      <td>Cost, cache invalidation</td>
+    </tr>
+    <tr>
+      <td>7. Stateless web tier</td>
+      <td>Auto-scaling, any server serves any user</td>
+      <td>Shared session store</td>
+    </tr>
+    <tr>
+      <td>8. Multiple data centres</td>
+      <td>Regional outages, global latency</td>
+      <td>Data replication across regions, traffic routing</td>
+    </tr>
+    <tr>
+      <td>9. Message queue</td>
+      <td>Decoupling, absorbing bursts</td>
+      <td>Asynchrony, eventual consistency</td>
+    </tr>
+    <tr>
+      <td>10. Logging, metrics, automation</td>
+      <td>Operability at scale</td>
+      <td>Tooling effort</td>
+    </tr>
+    <tr>
+      <td>11. Database sharding</td>
+      <td>Write scaling, data volume</td>
+      <td>Cross-shard queries, resharding</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h2 id="1-a-single-server">1. A single server<a class="heading-anchor" href="#1-a-single-server" aria-label="Link to this section">#</a></h2>
+<p>Everything — web app, database, cache — runs on one machine. Users resolve the domain through <strong>DNS</strong> to its IP address and send HTTP requests. Fine for a prototype; any failure takes down everything, and the only scaling option is a bigger machine.</p>
+<h2 id="2-separate-the-database">2. Separate the database<a class="heading-anchor" href="#2-separate-the-database" aria-label="Link to this section">#</a></h2>
+<p>Move the database to its own server. Now the web tier (traffic) and data tier (storage) scale independently. Choose a relational or non-relational database by data shape and access pattern; see <a href="/system-design/building-blocks/choosing-a-database/">Choosing a Database</a>.</p>
+<h2 id="3-load-balancer-and-horizontal-scaling">3. Load balancer and horizontal scaling<a class="heading-anchor" href="#3-load-balancer-and-horizontal-scaling" aria-label="Link to this section">#</a></h2>
+<p><strong>Vertical scaling</strong> (bigger CPU, more RAM) is simple but has a ceiling and no redundancy. <strong>Horizontal scaling</strong> adds more servers. A <strong>load balancer</strong> distributes traffic across them, using a public IP while servers keep private IPs. If a server dies, the load balancer routes around it; under more load, add servers. See <a href="/system-design/building-blocks/load-balancing/">Load Balancing</a>.</p>
+<h2 id="4-database-replication">4. Database replication<a class="heading-anchor" href="#4-database-replication" aria-label="Link to this section">#</a></h2>
+<p>A single database is now the bottleneck and the single point of failure. With <strong>leader-follower replication</strong>, the leader handles writes and <strong>read replicas</strong> serve reads (most applications read far more than they write). If a replica fails, reads go elsewhere; if the leader fails, a replica is promoted. Watch for <strong>replication lag</strong>: users may not see their own writes. See <a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/replication/" rel="noopener">Replication</a>.</p>
+<figure class="diagram" aria-label="After steps 1–6: load balancer, stateless web tier, cache, CDN and replicated database"><figcaption class="diagram__title">After steps 1–6: load balancer, stateless web tier, cache, CDN and replicated database</figcaption>
+  <pre class="mermaid">flowchart LR
+    U((Users)) --&gt; DNS[DNS]
+    U --&gt; CDN[CDN&lt;br/&gt;static assets]
+    U --&gt; LB[Load balancer]
+    LB --&gt; W1[Web server 1]
+    LB --&gt; W2[Web server 2]
+    W1 --&gt; C[(Cache&lt;br/&gt;Redis)]
+    W2 --&gt; C
+    W1 --&gt; P[(Primary DB)]
+    W2 --&gt; P
+    W1 -.reads.-&gt; R1[(Replica)]
+    W2 -.reads.-&gt; R2[(Replica)]
+    P -- replication --&gt; R1
+    P -- replication --&gt; R2</pre>
+</figure>
+<h2 id="5-cache">5. Cache<a class="heading-anchor" href="#5-cache" aria-label="Link to this section">#</a></h2>
+<p>A cache keeps frequently read data in memory (Redis, Memcached), cutting response time and database load. Decide the read and write strategy (cache-aside, write-through&hellip;), expiry (TTL), eviction (LRU), consistency with the database, and how to avoid a single point of failure. See <a href="/system-design/building-blocks/caching-strategies/">Caching Strategies</a>.</p>
+<h2 id="6-content-delivery-network-cdn">6. Content delivery network (CDN)<a class="heading-anchor" href="#6-content-delivery-network-cdn" aria-label="Link to this section">#</a></h2>
+<p>A CDN is a network of geographically distributed servers caching <strong>static content</strong>: images, JavaScript, CSS, videos. Users fetch assets from the nearest edge. Consider cost (pay per transfer — do not cache rarely used assets), TTLs, fallback if the CDN fails, and invalidation (versioned file names such as <code>app.3f9a1c.js</code>).</p>
+<h2 id="7-a-stateless-web-tier">7. A stateless web tier<a class="heading-anchor" href="#7-a-stateless-web-tier" aria-label="Link to this section">#</a></h2>
+<p>To scale web servers freely, take <strong>state out of them</strong>. Session data in server memory forces sticky sessions (each user tied to one server), which complicates scaling and failover. Store sessions in a shared store (Redis, a database) or use self-contained tokens (JWT). Now any server can serve any request, and <strong>auto-scaling</strong> can add and remove servers by load. See <a href="https://samirsahoo.github.io/design-patterns-hub/spring/security/oauth2-oidc-and-jwt/" rel="noopener">OAuth 2.0, OIDC and JWT</a>.</p>
+<h2 id="8-multiple-data-centres">8. Multiple data centres<a class="heading-anchor" href="#8-multiple-data-centres" aria-label="Link to this section">#</a></h2>
+<p>Serve users from several regions. <strong>GeoDNS</strong> routes each user to the nearest data centre; if one fails, traffic is redirected to another. Challenges: traffic redirection, <strong>data synchronisation</strong> across regions (asynchronous multi-region replication, conflicts), and testing and deployment across all locations.</p>
+<h2 id="9-message-queue">9. Message queue<a class="heading-anchor" href="#9-message-queue" aria-label="Link to this section">#</a></h2>
+<p>A durable <strong>message queue</strong> decouples producers from consumers: the web tier publishes &ldquo;resize this photo&rdquo; jobs, and a pool of workers processes them at its own pace. Producers stay fast during bursts, workers scale independently, and failures in one side do not stop the other. See <a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Message Queues and Delivery Semantics</a>.</p>
+<h2 id="10-logging-metrics-and-automation">10. Logging, metrics and automation<a class="heading-anchor" href="#10-logging-metrics-and-automation" aria-label="Link to this section">#</a></h2>
+<p>At scale, you need <strong>logs</strong> (centralised and searchable), <strong>metrics</strong> (host: CPU, memory, disk; aggregate: tier performance; business: daily active users, revenue), <strong>tracing</strong>, and <strong>automation</strong> (CI/CD, infrastructure as code). See <a href="https://samirsahoo.github.io/design-patterns-hub/microservices/operations/observability-micrometer-opentelemetry/" rel="noopener">Observability</a> and <a href="/system-design/building-blocks/deployment-strategies/">Deployment Strategies</a>.</p>
+<h2 id="11-database-sharding">11. Database sharding<a class="heading-anchor" href="#11-database-sharding" aria-label="Link to this section">#</a></h2>
+<p>Eventually the write volume or data size exceeds one database leader. <strong>Sharding</strong> splits the data across several databases by a <strong>shard key</strong> (user ID). Choose a key that spreads data evenly; handle <strong>resharding</strong> (consistent hashing helps), <strong>hot keys</strong> (the celebrity problem) and <strong>joins across shards</strong> (often by denormalising). Sharding is the most complex step, so do it last. See <a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/partitioning/" rel="noopener">Partitioning</a>.</p>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">Estimate before you scale</span></p>
+  <div class="callout__body"><p>Each step should be justified by numbers. A worked example: a geospatial index of 200 million businesses needs only a few gigabytes, which fits in memory on one server, so read replicas solve the read load and sharding would add complexity for nothing. See <a href="/system-design/building-blocks/back-of-the-envelope-estimation/">Back-of-the-Envelope Estimation</a>.</p></div>
+</aside><h2 id="what-triggers-each-step">What triggers each step<a class="heading-anchor" href="#what-triggers-each-step" aria-label="Link to this section">#</a></h2>
+<p>The eleven steps are not a plan to execute in order. Each one is a response to a specific signal, and applying a step before its signal appears is over-engineering that costs real money and real operational surface. The useful skill is knowing the trigger.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Step</th>
+      <th>Trigger — the signal that makes it necessary</th>
+      <th>Typical scale</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Separate the database</td>
+      <td>The web process and the database compete for memory and I/O on one box</td>
+      <td>First real traffic</td>
+    </tr>
+    <tr>
+      <td>Load balancer and horizontal scaling</td>
+      <td>CPU saturated on the single web server, or any deploy means downtime</td>
+      <td>~1,000 QPS</td>
+    </tr>
+    <tr>
+      <td>Read replicas</td>
+      <td>Database CPU or I/O saturated by <strong>reads</strong>; replication lag still acceptable</td>
+      <td>Read:write above ~5:1</td>
+    </tr>
+    <tr>
+      <td>Cache</td>
+      <td>A small set of keys serves a large share of reads; p99 is dominated by database time</td>
+      <td>Read:write above ~10:1</td>
+    </tr>
+    <tr>
+      <td>CDN</td>
+      <td>Static assets or media dominate bandwidth; users are geographically spread</td>
+      <td>Any global product</td>
+    </tr>
+    <tr>
+      <td>Stateless web tier</td>
+      <td>Sticky sessions prevent even load distribution, or a server restart logs users out</td>
+      <td>Before autoscaling</td>
+    </tr>
+    <tr>
+      <td>Multiple data centres</td>
+      <td>A single-region outage is unacceptable, or cross-ocean latency hurts</td>
+      <td>99.99%+, or global users</td>
+    </tr>
+    <tr>
+      <td>Message queue</td>
+      <td>Work takes longer than a user will wait, or load is spiky</td>
+      <td>First slow background job</td>
+    </tr>
+    <tr>
+      <td>Logging, metrics, automation</td>
+      <td>More than a handful of servers; nobody can SSH to find a problem</td>
+      <td>~10 servers</td>
+    </tr>
+    <tr>
+      <td>Database sharding</td>
+      <td><strong>Writes</strong> saturate one primary, or the dataset exceeds one node&rsquo;s disk</td>
+      <td>Thousands of writes/s, or multi-TB</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">Replicas scale reads, sharding scales writes</span></p>
+  <div class="callout__body"><p>This is the single most useful distinction in the whole progression, and it is the one most often confused. Adding replicas to a write-saturated primary makes things <em>worse</em>, because every replica adds replication work to the primary it is trying to relieve. Diagnose which one is saturated before choosing.</p></div>
+</aside><h2 id="what-each-step-costs">What each step costs<a class="heading-anchor" href="#what-each-step-costs" aria-label="Link to this section">#</a></h2>
+<p>Every step buys headroom and introduces a new failure mode. Naming the cost is what separates a scaling plan from a shopping list.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Step</th>
+      <th>New failure mode it introduces</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Separate database</td>
+      <td>A network hop that can be slow or partitioned</td>
+    </tr>
+    <tr>
+      <td>Load balancer</td>
+      <td>A new component that can fail; health checks that can be wrong in both directions</td>
+    </tr>
+    <tr>
+      <td>Read replicas</td>
+      <td><strong>Replication lag</strong>, so a user can write and then not see their own write</td>
+    </tr>
+    <tr>
+      <td>Cache</td>
+      <td>Stale data; cache stampedes after eviction or deploy; a cold cache after restart that can overwhelm the database</td>
+    </tr>
+    <tr>
+      <td>CDN</td>
+      <td>Stale content at the edge; invalidation that is slow or incomplete</td>
+    </tr>
+    <tr>
+      <td>Stateless tier</td>
+      <td>Session state must live somewhere else, which is now a dependency</td>
+    </tr>
+    <tr>
+      <td>Multiple data centres</td>
+      <td>Cross-region replication lag; conflicting writes; split-brain</td>
+    </tr>
+    <tr>
+      <td>Message queue</td>
+      <td>Eventual consistency; a backlog that grows invisibly; duplicate delivery</td>
+    </tr>
+    <tr>
+      <td>Sharding</td>
+      <td>Cross-shard queries; rebalancing; hot shards; no cross-shard transactions</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Two of these deserve more than a row.</p>
+<h3 id="replication-lag-is-a-product-decision">Replication lag is a product decision<a class="heading-anchor" href="#replication-lag-is-a-product-decision" aria-label="Link to this section">#</a></h3>
+<p>The moment a read replica is added, some reads are stale. The design must say <em>which</em> reads can tolerate it, because the answer differs per operation.</p>
+<ul>
+<li>A user who edits their profile and immediately reloads it must see the change — <strong>read-your-writes</strong>. Route that read to the primary, or to a replica known to have caught up, or serve it from the write that just succeeded.</li>
+<li>A user browsing a catalogue can see a price a few seconds late.</li>
+<li>A user refreshing a list must not see an item appear and then disappear — <strong>monotonic reads</strong>. Pin that user&rsquo;s reads to one replica for the session.</li>
+</ul>
+<p>A common and effective pattern: route reads to the primary for a short window after a user&rsquo;s own write (a few seconds, tracked per session), and to replicas otherwise. It gives read-your-writes without routing everything to the primary.</p>
+<h3 id="a-cold-cache-can-take-down-the-database">A cold cache can take down the database<a class="heading-anchor" href="#a-cold-cache-can-take-down-the-database" aria-label="Link to this section">#</a></h3>
+<p>The cache is sized on the assumption that it absorbs most reads. After a restart, a deploy, or a flush, it absorbs none — and the database receives the full read load it has not been provisioned for. This is how a cache improvement becomes an outage.</p>
+<p>Three defences, in increasing order of effort:</p>
+<ol>
+<li><strong>Request coalescing.</strong> Concurrent misses for the same key wait on one in-flight fetch rather than all hitting the store. Cheap and highly effective.</li>
+<li><strong>Staggered TTLs.</strong> Add jitter so a batch of keys written together does not expire together.</li>
+<li><strong>Warming.</strong> Populate the cache before sending traffic to a new instance, and roll deploys slowly enough that the fleet is never cold at once.</li>
+</ol>
+<h2 id="when-not-to-scale">When not to scale<a class="heading-anchor" href="#when-not-to-scale" aria-label="Link to this section">#</a></h2>
+<p>The progression above is usually presented as a ladder to climb. It is more useful as a list of things to avoid doing early.</p>
+<ul>
+<li><strong>One server is fine for a long time.</strong> A single modern machine handles thousands of simple requests a second and holds hundreds of gigabytes. Many products never need step 3.</li>
+<li><strong>Vertical scaling is underrated.</strong> Doubling a machine is an afternoon; sharding is a quarter. Exhaust vertical scaling first, and say so in an interview — it signals judgement rather than ignorance.</li>
+<li><strong>Sharding is the last step for a reason.</strong> It removes cross-shard transactions and joins, and it is very hard to undo. Replicas, caching, batching, and moving the heaviest access pattern to a store that fits it all come first.</li>
+<li><strong>Microservices are not a scaling step.</strong> They are an organisational boundary. Splitting a service that fits on three machines adds network hops, partial failure and deployment coordination for no capacity gain.</li>
+</ul>
+<aside class="callout callout--mistake" role="note">
+  <p class="callout__title"><span class="callout__label">Common mistake</span><span class="callout__heading">Reaching for step 11 at step 3</span></p>
+  <div class="callout__body"><p>&ldquo;I&rsquo;d shard the database by user id&rdquo; as an answer to 30 writes a second is the most common over-design in system design interviews. Work out the write rate first. If one primary handles it with three orders of magnitude of headroom, say so — and spend the time on the part of the design that is actually hard.</p></div>
+</aside><h2 id="summary-checklist">Summary checklist<a class="heading-anchor" href="#summary-checklist" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Keep the web tier stateless.</li>
+<li>Build redundancy at every tier.</li>
+<li>Cache data as much as you can.</li>
+<li>Support multiple data centres.</li>
+<li>Host static assets in a CDN.</li>
+<li>Scale the data tier by sharding when replication is not enough.</li>
+<li>Split tiers into individual services when teams and load require it.</li>
+<li>Monitor everything and automate deployment.</li>
+</ul>
+<h2 id="autoscaling-is-not-a-scaling-step">Autoscaling is not a scaling step<a class="heading-anchor" href="#autoscaling-is-not-a-scaling-step" aria-label="Link to this section">#</a></h2>
+<p>Autoscaling is often treated as the thing that makes a system scalable. It is better understood as a <strong>cost optimisation for a system that is already horizontally scalable</strong>, and it introduces problems of its own.</p>
+<ul>
+<li><strong>It cannot fix a stateful tier.</strong> A database primary does not autoscale. Neither does anything holding in-memory session state or long-lived connections.</li>
+<li><strong>It is slower than traffic.</strong> Provisioning and warming an instance takes tens of seconds to minutes; a traffic spike takes seconds. For a predictable spike, scale ahead of it on a schedule. For an unpredictable one, run with headroom — autoscaling reduces the cost of headroom, it does not remove the need for it.</li>
+<li><strong>It can amplify an incident.</strong> A dependency slows down, so requests take longer, so concurrency rises, so autoscaling adds instances, so the slow dependency receives more load. Scaling on a saturation signal the system controls (CPU, queue depth) is safer than scaling on latency, which a dependency controls.</li>
+<li><strong>Scaling in is the risky direction.</strong> Removing an instance must drain connections first, or in-flight requests fail. Long-lived connections make this worse: a WebSocket tier cannot be drained quickly without disconnecting users.</li>
+</ul>
+<p>The useful pairing is <strong>autoscaling plus load shedding</strong>. When capacity cannot arrive in time, the system must reject some work quickly and predictably rather than degrading for everyone. Rejecting 5% of requests at the edge with a clear error keeps 95% working; queueing all of them makes everything slow and then times out anyway.</p>
+<h2 id="common-mistakes">Common mistakes<a class="heading-anchor" href="#common-mistakes" aria-label="Link to this section">#</a></h2>
+<aside class="callout callout--mistake" role="note">
+  <p class="callout__title"><span class="callout__label">Common mistake</span><span class="callout__heading">Jumping to the final architecture</span></p>
+  <div class="callout__body"><p>Starting an interview answer with sharded databases and Kafka, without numbers, signals that you are reciting rather than designing. Start simple, identify the bottleneck, and add the step that removes it.</p></div>
+</aside><ul>
+<li><strong>Sticky sessions</strong> used as a substitute for a stateless tier.</li>
+<li><strong>Caching without an invalidation plan.</strong></li>
+<li><strong>Sharding before replication and caching are exhausted.</strong></li>
+</ul>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>Why must the web tier be stateless to scale horizontally?</strong>
+So that any server can handle any request; otherwise users are tied to specific servers, which breaks load balancing, auto-scaling and failover.</p>
+<p><strong>What problem do read replicas solve, and what do they introduce?</strong>
+They scale reads and add availability; they introduce replication lag.</p>
+<p><strong>What does a CDN cache?</strong>
+Static content (images, scripts, stylesheets, video) at edge locations near users.</p>
+<p><strong>Why add a message queue?</strong>
+To decouple producers from consumers so each can scale and fail independently, and to absorb traffic bursts.</p>
+<p><strong>Why is sharding usually the last step?</strong>
+It adds the most complexity: shard key choice, resharding, hot keys and cross-shard queries.</p>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/reliability-scalability-maintainability/" rel="noopener">Reliability, Scalability and Maintainability</a></li>
+<li><a href="/system-design/building-blocks/load-balancing/">Load Balancing and Proxies</a></li>
+<li><a href="/system-design/building-blocks/caching-strategies/">Caching Strategies</a></li>
+<li><a href="/system-design/introduction/">Introduction to System Design</a></li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Alex Xu. <em>ByteByteGo System Design Handbook</em>: how to scale a website to support millions of users; back-of-the-envelope estimation.</li>
+<li>Alex Xu. <em>System Design Interview – An Insider&rsquo;s Guide</em>. Chapter 1: Scale from zero to millions of users.</li>
+<li>System Design Notes (handwritten, LinkedIn): system design basics.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/load-balancing/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Load balancing and proxies</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/caching-strategies/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Caching strategies</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/introduction/">
+        <span class="card__eyebrow">System Design Interview Knowledge Hub</span>
+        <span class="card__title">Introduction</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/diagram-patterns/">
+        <span class="card__eyebrow">System Design Interview Knowledge Hub</span>
+        <span class="card__title">Diagram Building Blocks</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/back-of-the-envelope-estimation/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Back-of-the-envelope estimation</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/system-design/building-blocks/back-of-the-envelope-estimation/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Back-of-the-envelope estimation</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/system-design/building-blocks/load-balancing/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Load balancing and proxies</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#the-steps-at-a-glance">The steps at a glance</a></li>
+    <li><a href="#1-a-single-server">1. A single server</a></li>
+    <li><a href="#2-separate-the-database">2. Separate the database</a></li>
+    <li><a href="#3-load-balancer-and-horizontal-scaling">3. Load balancer and horizontal scaling</a></li>
+    <li><a href="#4-database-replication">4. Database replication</a></li>
+    <li><a href="#5-cache">5. Cache</a></li>
+    <li><a href="#6-content-delivery-network-cdn">6. Content delivery network (CDN)</a></li>
+    <li><a href="#7-a-stateless-web-tier">7. A stateless web tier</a></li>
+    <li><a href="#8-multiple-data-centres">8. Multiple data centres</a></li>
+    <li><a href="#9-message-queue">9. Message queue</a></li>
+    <li><a href="#10-logging-metrics-and-automation">10. Logging, metrics and automation</a></li>
+    <li><a href="#11-database-sharding">11. Database sharding</a></li>
+    <li><a href="#what-triggers-each-step">What triggers each step</a></li>
+    <li><a href="#what-each-step-costs">What each step costs</a>
+      <ul>
+        <li><a href="#replication-lag-is-a-product-decision">Replication lag is a product decision</a></li>
+        <li><a href="#a-cold-cache-can-take-down-the-database">A cold cache can take down the database</a></li>
+      </ul>
+    </li>
+    <li><a href="#when-not-to-scale">When not to scale</a></li>
+    <li><a href="#summary-checklist">Summary checklist</a></li>
+    <li><a href="#autoscaling-is-not-a-scaling-step">Autoscaling is not a scaling step</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">System Design Interview Knowledge Hub</p>
+      <p>Frame the problem. Size it. Defend the design.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/system-design/about/">About &amp; conventions</a></li><li><a href="/system-design/tags/">All tags</a></li>
+      <li><a href="/system-design/index.xml">RSS feed</a></li>
+      <li><a href="/system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/system-design/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+<script src="/system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

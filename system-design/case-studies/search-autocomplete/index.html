@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Designing Search Autocomplete (Typeahead) · System Design Interview Knowledge Hub</title>
+<meta name="description" content="A typeahead suggestion system designed with the 18-step framework: tries with top-k results cached at every node, an offline data-collection and trie-building pipeline, serving from in-memory shards, browser caching and request debouncing, personalisation, filtering and trending queries.">
+<link rel="canonical" href="https://samirsahoo.github.io/system-design/case-studies/search-autocomplete/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="System Design Interview Knowledge Hub">
+<meta property="og:title" content="Designing Search Autocomplete (Typeahead)">
+<meta property="og:description" content="A typeahead suggestion system designed with the 18-step framework: tries with top-k results cached at every node, an offline data-collection and trie-building pipeline, serving from in-memory shards, browser caching and request debouncing, personalisation, filtering and trending queries.">
+<meta property="og:url" content="https://samirsahoo.github.io/system-design/case-studies/search-autocomplete/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Designing Search Autocomplete (Typeahead)">
+<meta name="twitter:description" content="A typeahead suggestion system designed with the 18-step framework: tries with top-k results cached at every node, an offline data-collection and trie-building pipeline, serving from in-memory shards, browser caching and request debouncing, personalisation, filtering and trending queries.">
+<meta name="keywords" content="system-design, case-study, autocomplete, trie, caching">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"A typeahead suggestion system designed with the 18-step framework: tries with top-k results cached at every node, an offline data-collection and trie-building pipeline, serving from in-memory shards, browser caching and request debouncing, personalisation, filtering and trending queries.","headline":"Designing Search Autocomplete (Typeahead)","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, case-study, autocomplete, trie, caching","proficiencyLevel":"Intermediate","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/case-studies/search-autocomplete/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/","name":"System Design Case Studies","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/search-autocomplete/","name":"Search Autocomplete","position":3}]}
+</script>
+
+<link rel="icon" href="/system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/system-design/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-case-studies">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/system-design/" aria-label="System Design Interview Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/system-design/search/" method="get" data-index="/system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/system-design/learning-paths/">Learning paths</a>
+      <a href="/system-design/glossary/">Glossary</a>
+      <a href="/system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/learning-paths/">Learning Paths</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/learning-paths/system-design-interview/">System design interview</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/building-blocks/">System Design Building Blocks</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/back-of-the-envelope-estimation/">Back-of-the-envelope estimation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/scaling-from-zero-to-millions/">Scaling to millions of users</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/load-balancing/">Load balancing and proxies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/caching-strategies/">Caching strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/consistent-hashing/">Consistent hashing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/cap-theorem-and-pacelc/">CAP and PACELC</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/choosing-a-database/">Choosing a database</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/unique-id-generation/">Unique ID generation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Queues and delivery semantics</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/real-time-communication/">Real-time communication</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/deployment-strategies/">Deployment strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/security-fundamentals/">Security fundamentals</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/dns-and-web-request-lifecycle/">DNS and the request lifecycle</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/probabilistic-data-structures/">Probabilistic data structures</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/system-design/case-studies/">System Design Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/order-management-system/">Order Management System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/url-shortener/">URL Shortener</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/rate-limiter/">Rate Limiter</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/payment-system/">Payment System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/proximity-service/">Proximity Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/chat-system/">Chat System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/news-feed/">News Feed</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/notification-service/">Notification Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/video-streaming/">Video Streaming</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/web-crawler/">Web Crawler</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/search-autocomplete/" aria-current="page">Search Autocomplete</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-key-value-store/">Distributed Key-Value Store</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/collaborative-editing/">Collaborative Editing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/stock-exchange/">Stock Exchange</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ride-sharing/">Ride Sharing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/metrics-monitoring/">Metrics and Alerting</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/flash-sale/">Flash Sale</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/file-storage-sync/">File Storage and Sync</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/gaming-leaderboard/">Gaming leaderboard</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/hotel-reservation/">Hotel reservation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/nearby-friends/">Nearby friends</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/maps-and-routing/">Maps and routing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-message-queue/">Distributed message queue</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ad-click-aggregation/">Ad click aggregation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-email/">Distributed email</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/object-storage/">Object storage</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/digital-wallet/">Digital wallet</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/system-design/">Home</a></li>
+    <li><a href="/system-design/case-studies/">System Design Case Studies</a></li>
+    <li><span aria-current="page">Search Autocomplete</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Designing Search Autocomplete (Typeahead)</h1><p class="article__lede" itemprop="description">A typeahead suggestion system designed with the 18-step framework: tries with top-k results cached at every node, an offline data-collection and trie-building pipeline, serving from in-memory shards, browser caching and request debouncing, personalisation, filtering and trending queries.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--intermediate">Intermediate</span></li>
+  <li>12 min read</li>
+  <li>Java 21</li>
+  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/case-study/">#Case-Study</a><a class="tag" href="/system-design/tags/autocomplete/">#Autocomplete</a><a class="tag" href="/system-design/tags/trie/">#Trie</a><a class="tag" href="/system-design/tags/caching/">#Caching</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/system-design/introduction/">Introduction</a>, <a href="/system-design/building-blocks/caching-strategies/">Caching strategies</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#functional-requirements">Functional requirements</a></li>
+    <li><a href="#nonfunctional-requirements">Nonfunctional requirements</a></li>
+    <li><a href="#capacity-estimates">Capacity estimates</a></li>
+    <li><a href="#api-design">API design</a></li>
+    <li><a href="#the-data-structure-a-trie-with-cached-top-k">The data structure: a trie with cached top-k</a></li>
+    <li><a href="#high-level-architecture">High-level architecture</a></li>
+    <li><a href="#data-flow">Data flow</a></li>
+    <li><a href="#scaling-the-trie">Scaling the trie</a></li>
+    <li><a href="#deep-dive-the-memory-cost-of-cached-top-k-and-how-to-cut-it">Deep dive: the memory cost of cached top-k, and how to cut it</a></li>
+    <li><a href="#deep-dive-why-the-trie-is-built-offline-and-swapped-whole">Deep dive: why the trie is built offline and swapped whole</a>
+      <ul>
+        <li><a href="#memory-during-the-swap">Memory during the swap</a></li>
+        <li><a href="#time-decay-matters-more-than-it-looks">Time decay matters more than it looks</a></li>
+      </ul>
+    </li>
+    <li><a href="#caching">Caching</a></li>
+    <li><a href="#the-client-is-part-of-the-latency-budget">The client is part of the latency budget</a></li>
+    <li><a href="#personalisation-and-safety">Personalisation and safety</a></li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="overview">Overview<a class="heading-anchor" href="#overview" aria-label="Link to this section">#</a></h2>
+<p>As a user types &ldquo;sys&rdquo;, the search box suggests &ldquo;system design&rdquo;, &ldquo;system of a down&rdquo;, &ldquo;sysadmin&rdquo;. <strong>Search autocomplete</strong> must return the top suggestions for a prefix in under 100 ms while users type several characters per second, so the serving path is pure in-memory lookup and all heavy work happens offline. Follows the <a href="/system-design/introduction/">18-step framework</a>.</p>
+<h2 id="functional-requirements">Functional requirements<a class="heading-anchor" href="#functional-requirements" aria-label="Link to this section">#</a></h2>
+<ol>
+<li>Return the top 5 suggestions for a prefix, ranked by popularity.</li>
+<li>Suggestions update with trending queries (hourly or faster).</li>
+<li>Filter offensive and unsafe suggestions.</li>
+</ol>
+<h2 id="nonfunctional-requirements">Nonfunctional requirements<a class="heading-anchor" href="#nonfunctional-requirements" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>p99 latency &lt; 100 ms end to end, including the network.</li>
+<li>Highly available; slightly stale suggestions are acceptable.</li>
+<li>Scale: 10 million DAU, 10 searches per day, ~20 keystrokes per search.</li>
+</ul>
+<h2 id="capacity-estimates">Capacity estimates<a class="heading-anchor" href="#capacity-estimates" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Requests: 10 M × 10 × 20 / 86,400 ≈ <strong>23,000/s</strong> (peak ~50,000) — before debouncing and caching.</li>
+<li>New data: 100 M queries/day × 20 bytes ≈ 2 GB/day of logs.</li>
+<li>Distinct queries kept: ~100 million; trie with top-k at each node: tens of GB, sharded.</li>
+</ul>
+<h2 id="api-design">API design<a class="heading-anchor" href="#api-design" aria-label="Link to this section">#</a></h2>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-http" data-lang="http"><span class="line"><span class="cl"><span class="err">GET /v1/suggest?q=sys&amp;locale=en
+</span></span></span><span class="line"><span class="cl"><span class="err">200 OK
+</span></span></span><span class="line"><span class="cl"><span class="err">Cache-Control: max-age=3600
+</span></span></span><span class="line"><span class="cl"><span class="err">{ &#34;suggestions&#34;: [&#34;system design&#34;, &#34;system of a down&#34;, &#34;sysadmin&#34;, &#34;systemctl&#34;, &#34;syscall&#34;] }
+</span></span></span></code></pre></div><h2 id="the-data-structure-a-trie-with-cached-top-k">The data structure: a trie with cached top-k<a class="heading-anchor" href="#the-data-structure-a-trie-with-cached-top-k" aria-label="Link to this section">#</a></h2>
+<p>A <strong>trie</strong> (prefix tree) stores characters on paths from the root; every prefix is a node. Finding the top 5 for a prefix naively means walking to the prefix node and then searching its whole subtree — too slow for short prefixes.</p>
+<p>Two optimisations make lookups O(prefix length):</p>
+<ol>
+<li><strong>Limit prefix length</strong> (e.g. 50 characters).</li>
+<li><strong>Cache the top-k completions at every node.</strong> Each node stores its 5 best queries with counts. A lookup walks to the prefix node and returns its list.</li>
+</ol>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="kd">final</span><span class="w"> </span><span class="kd">class</span> <span class="nc">TrieNode</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kd">final</span><span class="w"> </span><span class="n">Map</span><span class="o">&lt;</span><span class="n">Character</span><span class="p">,</span><span class="w"> </span><span class="n">TrieNode</span><span class="o">&gt;</span><span class="w"> </span><span class="n">children</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">HashMap</span><span class="o">&lt;&gt;</span><span class="p">();</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="n">List</span><span class="o">&lt;</span><span class="n">String</span><span class="o">&gt;</span><span class="w"> </span><span class="n">topK</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">List</span><span class="p">.</span><span class="na">of</span><span class="p">();</span><span class="w">           </span><span class="c1">// precomputed at build time, read-only when serving</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="n">List</span><span class="o">&lt;</span><span class="n">String</span><span class="o">&gt;</span><span class="w"> </span><span class="nf">suggest</span><span class="p">(</span><span class="n">TrieNode</span><span class="w"> </span><span class="n">root</span><span class="p">,</span><span class="w"> </span><span class="n">String</span><span class="w"> </span><span class="n">prefix</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="n">TrieNode</span><span class="w"> </span><span class="n">node</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">root</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">char</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="n">prefix</span><span class="p">.</span><span class="na">toCharArray</span><span class="p">())</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="n">node</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">node</span><span class="p">.</span><span class="na">children</span><span class="p">.</span><span class="na">get</span><span class="p">(</span><span class="n">c</span><span class="p">);</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">node</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="kc">null</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">List</span><span class="p">.</span><span class="na">of</span><span class="p">();</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">node</span><span class="p">.</span><span class="na">topK</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="p">}</span><span class="w">
+</span></span></span></code></pre></div><p>The cost is memory (each query appears in up to 50 ancestors&rsquo; lists) and build time, both acceptable because the trie is built offline and served read-only.</p>
+<h2 id="high-level-architecture">High-level architecture<a class="heading-anchor" href="#high-level-architecture" aria-label="Link to this section">#</a></h2>
+<p class="interactive-diagram">
+  <a class="button" href="/system-design/diagrams/autocomplete.html">Open the interactive diagram: Autocomplete data pipeline and serving</a>
+  <span class="interactive-diagram__note">Standalone page with zoom, light/dark themes and SVG/PNG export, generated with Archify.</span>
+</p>
+
+<figure class="diagram" aria-label="Autocomplete — offline build, online serve"><figcaption class="diagram__title">Autocomplete — offline build, online serve</figcaption>
+  <pre class="mermaid">flowchart LR
+    U[Search box] -- query logs --&gt; K[(Kafka)]
+    K --&gt; AGG[Aggregator&lt;br/&gt;counts per window]
+    AGG --&gt; FT[(Frequency table)]
+    FT --&gt; TB[Trie builder&lt;br/&gt;top-k per node]
+    TB --&gt; TS[(Trie snapshots)]
+    TS --&gt; TC[Trie servers&lt;br/&gt;in memory, sharded]
+    U -- GET /suggest --&gt; TC</pre>
+</figure>
+<h2 id="data-flow">Data flow<a class="heading-anchor" href="#data-flow" aria-label="Link to this section">#</a></h2>
+<p><strong>Offline (data-gathering) path:</strong> search queries are logged to Kafka → aggregated into counts per query over a time window (with decay so old popularity fades) → filtered (blocklists, minimum count) → the trie builder produces a new trie snapshot → servers load the snapshot and swap atomically.</p>
+<p><strong>Online (query) path:</strong> the client debounces keystrokes (e.g. 50–100 ms) → request to the nearest region → the trie server for the prefix&rsquo;s shard returns the cached top-k.</p>
+<p>For <strong>trending</strong> queries, a stream processor maintains counts over short windows (minutes) and merges a small &ldquo;trending&rdquo; overlay into results without rebuilding the full trie.</p>
+<h2 id="scaling-the-trie">Scaling the trie<a class="heading-anchor" href="#scaling-the-trie" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Shard by prefix</strong>: <code>a–f</code>, <code>g–m</code>&hellip; is uneven (many words start with &ldquo;s&rdquo;). Shard by measured load, or by hash of the first two or three characters, with a shard map in the gateway.</li>
+<li><strong>Replicate</strong> each shard for read throughput and availability.</li>
+<li>Store snapshots in object storage so new servers start quickly.</li>
+</ul>
+<h2 id="deep-dive-the-memory-cost-of-cached-top-k-and-how-to-cut-it">Deep dive: the memory cost of cached top-k, and how to cut it<a class="heading-anchor" href="#deep-dive-the-memory-cost-of-cached-top-k-and-how-to-cut-it" aria-label="Link to this section">#</a></h2>
+<p>Caching top-k at every node is what makes lookups O(prefix length). It is also where all the memory goes, and the arithmetic is worth doing because it determines whether the trie fits on one machine.</p>
+<p>Take 100 million distinct queries, average length 20 characters, k = 5, and a maximum indexed prefix of 50 characters.</p>
+<p><strong>Trie nodes.</strong> Shared prefixes mean far fewer nodes than characters. Empirically a trie over natural-language queries has roughly 2–4 nodes per distinct query after sharing:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">nodes ≈ 100 M × 3                      = 300 million
+</span></span><span class="line"><span class="cl">per node: child map + pointers ≈ 60 B  → 18 GB
+</span></span></code></pre></div><p><strong>Top-k lists.</strong> This is the expensive part. Each query appears in the top-k list of every ancestor node where it ranks, so a popular query is stored up to 20 times over.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">naive: 300 M nodes × 5 entries × (string 20 B + count 4 B)
+</span></span><span class="line"><span class="cl">     = 300 M × 120 B                   = 36 GB
+</span></span></code></pre></div><p>So about <strong>54 GB</strong> in total — more than a comfortable single-machine working set once process overhead is counted.</p>
+<p>Three reductions, each with a clear trade:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Technique</th>
+      <th>Saving</th>
+      <th>Cost</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Store query ids, not strings.</strong> Top-k holds 4-byte ids into a separate dictionary of query strings</td>
+      <td>36 GB → ~8 GB for the lists, plus 2 GB for the dictionary</td>
+      <td>One extra lookup per returned suggestion</td>
+    </tr>
+    <tr>
+      <td><strong>Only cache top-k on short prefixes.</strong> For prefixes of 1–6 characters, cache; for longer prefixes, walk the subtree (which is small by then)</td>
+      <td>Removes the lists from the deep majority of nodes — often 70%+ of the memory</td>
+      <td>Slightly slower long-prefix lookups, which are cheap anyway</td>
+    </tr>
+    <tr>
+      <td><strong>Prune rare queries.</strong> Drop anything below a minimum frequency before building</td>
+      <td>Proportional to the tail, often 50%+ of distinct queries</td>
+      <td>Rare queries get no suggestions, which is usually correct behaviour</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Combining the first two is the standard arrangement, and it brings a 100-million-query trie to roughly <strong>10–15 GB</strong> — comfortably in memory on one server, which removes the need to shard for capacity.</p>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">Where the memory actually is</span></p>
+  <div class="callout__body"><p>Not in the trie structure — in the cached top-k lists, which store each popular query once per ancestor node. Store ids instead of strings and cache only on short prefixes, and the problem largely disappears. A candidate who computes this avoids proposing a sharded trie for a dataset that fits on one machine.</p></div>
+</aside><h2 id="deep-dive-why-the-trie-is-built-offline-and-swapped-whole">Deep dive: why the trie is built offline and swapped whole<a class="heading-anchor" href="#deep-dive-why-the-trie-is-built-offline-and-swapped-whole" aria-label="Link to this section">#</a></h2>
+<p>The serving trie is immutable and read-only. Every update produces a new snapshot that servers load and swap atomically. This looks wasteful and is the right design for four reasons.</p>
+<p><strong>Lock-free reads.</strong> An immutable structure needs no synchronisation at all, so a server can serve hundreds of thousands of lookups a second from many threads with no contention. A mutable trie with concurrent updates needs locking or a lock-free structure, and the complexity buys nothing because the data does not need to be fresh.</p>
+<p><strong>Freshness is not required.</strong> Autocomplete suggestions based on yesterday&rsquo;s popularity are indistinguishable from suggestions based on this hour&rsquo;s, for all but trending queries — which are handled by a separate, small overlay rather than by making the whole structure mutable.</p>
+<p><strong>Top-k is a global computation.</strong> Updating one query&rsquo;s count can change the top-k list of up to 50 ancestor nodes, and recomputing those correctly in place, under concurrent reads, is far harder than rebuilding. Batch rebuilding turns a hard incremental problem into a simple MapReduce-shaped one.</p>
+<p><strong>Rollback is a pointer change.</strong> A bad snapshot — a data pipeline bug that promotes offensive or nonsensical suggestions — is reverted by pointing servers at the previous snapshot. With an in-place mutable structure, there is nothing to roll back to.</p>
+<figure class="diagram" aria-label="Snapshot build and atomic swap"><figcaption class="diagram__title">Snapshot build and atomic swap</figcaption>
+  <pre class="mermaid">flowchart LR
+    LOG[(Query logs)] --&gt; AGG[&#34;Aggregate counts&lt;br/&gt;with time decay&#34;]
+    AGG --&gt; FILT[&#34;Filter: blocklist,&lt;br/&gt;min frequency, language&#34;]
+    FILT --&gt; BUILD[&#34;Build trie&lt;br/&gt;+ top-k per node&#34;]
+    BUILD --&gt; VAL[&#34;Validate snapshot&lt;br/&gt;size, sample queries, diff vs previous&#34;]
+    VAL --&gt; SNAP[(&#34;Snapshot vN&#34;)]
+    SNAP --&gt; S1[&#34;Server: load vN,&lt;br/&gt;swap pointer, free vN-1&#34;]
+    SNAP --&gt; S2[&#34;Server: ...&#34;]
+    VAL -.-&gt;|&#34;fails validation&#34;| STOP[&#34;Keep serving vN-1&#34;]</pre>
+</figure>
+<p>The validation step is the one most often omitted and the one that prevents the embarrassing failures. Check that the snapshot is within an expected size range, that a fixed set of sample prefixes returns sensible results, and that the diff against the previous snapshot is not implausibly large. A pipeline that silently produced an empty frequency table should not be able to ship an empty trie.</p>
+<h3 id="memory-during-the-swap">Memory during the swap<a class="heading-anchor" href="#memory-during-the-swap" aria-label="Link to this section">#</a></h3>
+<p>A server loading a new snapshot while serving the old one holds <strong>both</strong> in memory. So the machine must be sized for 2× the trie, or snapshots must be loaded by rolling restarts across the fleet — which is slower but halves the memory requirement. Forgetting this is a classic cause of out-of-memory kills during an otherwise routine update.</p>
+<h3 id="time-decay-matters-more-than-it-looks">Time decay matters more than it looks<a class="heading-anchor" href="#time-decay-matters-more-than-it-looks" aria-label="Link to this section">#</a></h3>
+<p>Raw cumulative counts make autocomplete a museum: a query that was enormously popular three years ago outranks one that is popular today. Applying exponential decay to counts — weighting recent windows more heavily — keeps suggestions current with no extra structure. The half-life is a product decision, typically days to weeks.</p>
+<h2 id="caching">Caching<a class="heading-anchor" href="#caching" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Browser cache:</strong> responses for a prefix are cacheable for an hour; typing &ldquo;sys&rdquo;, deleting and retyping costs nothing.</li>
+<li><strong>CDN/edge cache</strong> for the shortest, most common prefixes.</li>
+<li><strong>Client-side filtering:</strong> after fetching &ldquo;sys&rdquo;, the client can filter locally for &ldquo;syst&rdquo; until results run short.</li>
+</ul>
+<h2 id="the-client-is-part-of-the-latency-budget">The client is part of the latency budget<a class="heading-anchor" href="#the-client-is-part-of-the-latency-budget" aria-label="Link to this section">#</a></h2>
+<p>Autocomplete has a tighter perceived-latency requirement than almost any other feature, because the result must appear between keystrokes. A fast typist produces a character every 100–150 ms, so a suggestion arriving in 300 ms is already stale — the user has typed two more letters.</p>
+<p>The client does most of the work of meeting that budget:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Technique</th>
+      <th>Effect</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Debounce 50–100 ms</strong></td>
+      <td>A user typing &ldquo;restaurant&rdquo; generates 10 keystrokes; debouncing sends 2–3 requests instead of 10</td>
+    </tr>
+    <tr>
+      <td><strong>Cancel in-flight requests</strong></td>
+      <td>When a new keystroke supersedes a pending request, abort it. Otherwise responses arrive out of order and the suggestion list flickers backwards</td>
+    </tr>
+    <tr>
+      <td><strong>Client-side prefix cache</strong></td>
+      <td>The results for &ldquo;rest&rdquo; are a superset of those for &ldquo;resta&rdquo; often enough that the client can filter locally and show something instantly while the request is in flight</td>
+    </tr>
+    <tr>
+      <td><strong>Request only on meaningful prefixes</strong></td>
+      <td>Below 2 characters the suggestions are noise; skip the round trip</td>
+    </tr>
+    <tr>
+      <td><strong>Keep the connection warm</strong></td>
+      <td>HTTP/2 or HTTP/3 over a persistent connection removes handshake cost from every keystroke</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Two server-side decisions follow from the budget:</p>
+<p><strong>Serve from the nearest region.</strong> A 150 ms intercontinental round trip exceeds the entire budget on its own, so the trie must be replicated to every serving region. Since it is an immutable snapshot of a few gigabytes, replication is a file copy rather than a consistency problem — which is another benefit of the offline-build design.</p>
+<p><strong>Never let a slow path block a suggestion.</strong> Personalisation, spelling correction and trending overlays all add latency. Each must have a hard timeout measured in single-digit milliseconds, after which the base suggestion list is returned without it. A suggestion list that is slightly less relevant beats one that arrives after the user has finished typing.</p>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">The ordering trap</span></p>
+  <div class="callout__body"><p>Out-of-order responses are the most common autocomplete bug. The request for &ldquo;rest&rdquo; can return after the request for &ldquo;restau&rdquo;, overwriting good suggestions with stale ones. Either cancel superseded requests or tag each response with the prefix it answers and discard any that no longer matches the input — the second is more robust, because cancellation is not always honoured.</p></div>
+</aside><h2 id="personalisation-and-safety">Personalisation and safety<a class="heading-anchor" href="#personalisation-and-safety" aria-label="Link to this section">#</a></h2>
+<p>Blend global suggestions with the user&rsquo;s recent searches (kept client-side or in a per-user store). Filter suggestions through blocklists and classifiers before they enter the trie, and have a fast path to remove a suggestion immediately (a deny-list checked at serving time).</p>
+<h2 id="failure-handling">Failure handling<a class="heading-anchor" href="#failure-handling" aria-label="Link to this section">#</a></h2>
+<p>If a trie server fails, replicas serve; if the build pipeline fails, keep serving the previous snapshot. Autocomplete should degrade silently: the search box still works without suggestions.</p>
+<h2 id="trade-offs">Trade-offs<a class="heading-anchor" href="#trade-offs" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Precomputed top-k per node: fast reads, large memory, slow updates — fine for read-heavy, slowly changing data.</li>
+<li>Freshness versus cost: full rebuilds weekly or daily plus a streaming trending overlay.</li>
+</ul>
+<h2 id="interview-follow-up-questions">Interview follow-up questions<a class="heading-anchor" href="#interview-follow-up-questions" aria-label="Link to this section">#</a></h2>
+<p><strong>How would you support multiple languages?</strong> Unicode tries per locale; normalise case and accents.</p>
+<p><strong>How do you remove a harmful suggestion right now?</strong> A serving-time deny-list consulted before returning results, then removal in the next build.</p>
+<p><strong>Why not query the database with <code>LIKE 'sys%'</code>?</strong> At 50,000 requests/s and a 100 ms budget, a database prefix scan plus ranking is too slow and too expensive; the trie answers from memory.</p>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>Why cache top-k at every trie node rather than searching the subtree?</strong> Because for a short prefix the subtree is enormous — one or two characters can cover millions of queries — so a subtree search cannot meet a sub-100 ms budget. Precomputing the best k at each node makes a lookup O(prefix length), which is a handful of pointer hops.</p>
+<p><strong>Where does the memory actually go, and what are the two best reductions?</strong> Into the cached top-k lists, not the trie structure: a popular query is stored once per ancestor node, which for 100 million queries is roughly 36 GB of lists against 18 GB of nodes. Store 4-byte query ids instead of strings, and cache top-k only on short prefixes where the subtree is large. Together that brings the whole trie to 10–15 GB, which fits on one machine.</p>
+<p><strong>Why is the serving trie immutable and rebuilt rather than updated in place?</strong> Reads need no locking, so one server can serve hundreds of thousands of lookups a second; freshness is not required for popularity data; recomputing top-k in place would touch up to 50 ancestor nodes per count change under concurrent reads; and a bad snapshot can be rolled back by pointing at the previous one.</p>
+<p><strong>What must happen between building a snapshot and serving it?</strong> Validation — size within an expected range, sample prefixes returning sensible results, and a sanity check on the diff against the previous snapshot. A pipeline bug that produced an empty frequency table must not be able to ship an empty trie.</p>
+<p><strong>How much memory does a server need relative to the trie size?</strong> About twice it, because a server loading a new snapshot holds both the old and new structures until it swaps and frees. The alternative is rolling restarts across the fleet, which halves the memory requirement and takes longer.</p>
+<p><strong>Why apply time decay to query counts?</strong> Because raw cumulative counts make the suggestions a historical record rather than a current one — a query popular three years ago permanently outranks today&rsquo;s. Exponential decay with a half-life of days to weeks keeps results current and needs no additional structure.</p>
+<h2 id="summary">Summary<a class="heading-anchor" href="#summary" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>A trie with top-k cached at each node answers in O(prefix length).</li>
+<li>Build offline from aggregated query logs; serve read-only snapshots from memory.</li>
+<li>Shard and replicate by prefix; debounce and cache aggressively.</li>
+<li>Add a streaming overlay for trends and a deny-list for safety.</li>
+</ul>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/stream-processing/" rel="noopener">Stream Processing</a></li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/batch-processing/" rel="noopener">Batch Processing</a></li>
+<li><a href="/system-design/building-blocks/caching-strategies/">Caching Strategies</a></li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Alex Xu. <em>System Design Interview – An Insider&rsquo;s Guide</em>. Chapter 13: Design a search autocomplete system.</li>
+<li>Prefixy: <a href="https://prefixy.github.io/" rel="noopener">A scalable prefix search service for autocomplete</a>.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/web-crawler/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Web Crawler</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/news-feed/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">News Feed</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/proximity-service/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Proximity Service</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/url-shortener/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">URL Shortener</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/caching-strategies/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Caching strategies</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/system-design/case-studies/web-crawler/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Web Crawler</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/system-design/case-studies/distributed-key-value-store/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Distributed Key-Value Store</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#functional-requirements">Functional requirements</a></li>
+    <li><a href="#nonfunctional-requirements">Nonfunctional requirements</a></li>
+    <li><a href="#capacity-estimates">Capacity estimates</a></li>
+    <li><a href="#api-design">API design</a></li>
+    <li><a href="#the-data-structure-a-trie-with-cached-top-k">The data structure: a trie with cached top-k</a></li>
+    <li><a href="#high-level-architecture">High-level architecture</a></li>
+    <li><a href="#data-flow">Data flow</a></li>
+    <li><a href="#scaling-the-trie">Scaling the trie</a></li>
+    <li><a href="#deep-dive-the-memory-cost-of-cached-top-k-and-how-to-cut-it">Deep dive: the memory cost of cached top-k, and how to cut it</a></li>
+    <li><a href="#deep-dive-why-the-trie-is-built-offline-and-swapped-whole">Deep dive: why the trie is built offline and swapped whole</a>
+      <ul>
+        <li><a href="#memory-during-the-swap">Memory during the swap</a></li>
+        <li><a href="#time-decay-matters-more-than-it-looks">Time decay matters more than it looks</a></li>
+      </ul>
+    </li>
+    <li><a href="#caching">Caching</a></li>
+    <li><a href="#the-client-is-part-of-the-latency-budget">The client is part of the latency budget</a></li>
+    <li><a href="#personalisation-and-safety">Personalisation and safety</a></li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">System Design Interview Knowledge Hub</p>
+      <p>Frame the problem. Size it. Defend the design.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/system-design/about/">About &amp; conventions</a></li><li><a href="/system-design/tags/">All tags</a></li>
+      <li><a href="/system-design/index.xml">RSS feed</a></li>
+      <li><a href="/system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/system-design/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+<script src="/system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

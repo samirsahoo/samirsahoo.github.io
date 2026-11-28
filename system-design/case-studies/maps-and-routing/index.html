@@ -1,0 +1,959 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Designing a Maps and Routing Service · System Design Interview Knowledge Hub</title>
+<meta name="description" content="A maps service for a billion users: tiles and why they are a CDN problem, road networks as graphs, why Dijkstra does not scale to continents, contraction hierarchies and precomputed shortcuts, live traffic from GPS probes, ETA prediction, and map matching noisy location traces onto roads.">
+<link rel="canonical" href="https://samirsahoo.github.io/system-design/case-studies/maps-and-routing/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="System Design Interview Knowledge Hub">
+<meta property="og:title" content="Designing a Maps and Routing Service">
+<meta property="og:description" content="A maps service for a billion users: tiles and why they are a CDN problem, road networks as graphs, why Dijkstra does not scale to continents, contraction hierarchies and precomputed shortcuts, live traffic from GPS probes, ETA prediction, and map matching noisy location traces onto roads.">
+<meta property="og:url" content="https://samirsahoo.github.io/system-design/case-studies/maps-and-routing/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Designing a Maps and Routing Service">
+<meta name="twitter:description" content="A maps service for a billion users: tiles and why they are a CDN problem, road networks as graphs, why Dijkstra does not scale to continents, contraction hierarchies and precomputed shortcuts, live traffic from GPS probes, ETA prediction, and map matching noisy location traces onto roads.">
+<meta name="keywords" content="system-design, case-study, geospatial, graph, routing, tiles, cdn">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"A maps service for a billion users: tiles and why they are a CDN problem, road networks as graphs, why Dijkstra does not scale to continents, contraction hierarchies and precomputed shortcuts, live traffic from GPS probes, ETA prediction, and map matching noisy location traces onto roads.","headline":"Designing a Maps and Routing Service","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, case-study, geospatial, graph, routing, tiles, cdn","proficiencyLevel":"Advanced","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/case-studies/maps-and-routing/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/","name":"System Design Case Studies","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/maps-and-routing/","name":"Maps and routing","position":3}]}
+</script>
+
+<link rel="icon" href="/system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/system-design/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-case-studies">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/system-design/" aria-label="System Design Interview Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/system-design/search/" method="get" data-index="/system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/system-design/learning-paths/">Learning paths</a>
+      <a href="/system-design/glossary/">Glossary</a>
+      <a href="/system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/learning-paths/">Learning Paths</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/learning-paths/system-design-interview/">System design interview</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/building-blocks/">System Design Building Blocks</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/back-of-the-envelope-estimation/">Back-of-the-envelope estimation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/scaling-from-zero-to-millions/">Scaling to millions of users</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/load-balancing/">Load balancing and proxies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/caching-strategies/">Caching strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/consistent-hashing/">Consistent hashing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/cap-theorem-and-pacelc/">CAP and PACELC</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/choosing-a-database/">Choosing a database</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/unique-id-generation/">Unique ID generation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Queues and delivery semantics</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/real-time-communication/">Real-time communication</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/deployment-strategies/">Deployment strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/security-fundamentals/">Security fundamentals</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/dns-and-web-request-lifecycle/">DNS and the request lifecycle</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/probabilistic-data-structures/">Probabilistic data structures</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/system-design/case-studies/">System Design Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/order-management-system/">Order Management System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/url-shortener/">URL Shortener</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/rate-limiter/">Rate Limiter</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/payment-system/">Payment System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/proximity-service/">Proximity Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/chat-system/">Chat System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/news-feed/">News Feed</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/notification-service/">Notification Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/video-streaming/">Video Streaming</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/web-crawler/">Web Crawler</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/search-autocomplete/">Search Autocomplete</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-key-value-store/">Distributed Key-Value Store</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/collaborative-editing/">Collaborative Editing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/stock-exchange/">Stock Exchange</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ride-sharing/">Ride Sharing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/metrics-monitoring/">Metrics and Alerting</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/flash-sale/">Flash Sale</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/file-storage-sync/">File Storage and Sync</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/gaming-leaderboard/">Gaming leaderboard</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/hotel-reservation/">Hotel reservation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/nearby-friends/">Nearby friends</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/maps-and-routing/" aria-current="page">Maps and routing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-message-queue/">Distributed message queue</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ad-click-aggregation/">Ad click aggregation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-email/">Distributed email</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/object-storage/">Object storage</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/digital-wallet/">Digital wallet</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/system-design/">Home</a></li>
+    <li><a href="/system-design/case-studies/">System Design Case Studies</a></li>
+    <li><span aria-current="page">Maps and routing</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Designing a Maps and Routing Service</h1><p class="article__lede" itemprop="description">A maps service for a billion users: tiles and why they are a CDN problem, road networks as graphs, why Dijkstra does not scale to continents, contraction hierarchies and precomputed shortcuts, live traffic from GPS probes, ETA prediction, and map matching noisy location traces onto roads.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--advanced">Advanced</span></li>
+  <li>30 min read</li>
+  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/case-study/">#Case-Study</a><a class="tag" href="/system-design/tags/geospatial/">#Geospatial</a><a class="tag" href="/system-design/tags/graph/">#Graph</a><a class="tag" href="/system-design/tags/routing/">#Routing</a><a class="tag" href="/system-design/tags/tiles/">#Tiles</a><a class="tag" href="/system-design/tags/cdn/">#Cdn</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/system-design/introduction/">Introduction</a>, <a href="/system-design/case-studies/proximity-service/">Proximity Service</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#functional-requirements">Functional requirements</a></li>
+    <li><a href="#nonfunctional-requirements">Nonfunctional requirements</a></li>
+    <li><a href="#traffic-and-capacity-estimates">Traffic and capacity estimates</a></li>
+    <li><a href="#api-design">API design</a></li>
+    <li><a href="#data-model">Data model</a>
+      <ul>
+        <li><a href="#tiles">Tiles</a></li>
+        <li><a href="#the-road-network-as-a-graph">The road network as a graph</a></li>
+        <li><a href="#traffic">Traffic</a></li>
+      </ul>
+    </li>
+    <li><a href="#why-dijkstra-is-not-the-answer">Why Dijkstra is not the answer</a>
+      <ul>
+        <li><a href="#contraction-hierarchies-in-one-page">Contraction hierarchies, in one page</a></li>
+      </ul>
+    </li>
+    <li><a href="#deep-dive-live-traffic-against-precomputed-shortcuts">Deep dive: live traffic against precomputed shortcuts</a></li>
+    <li><a href="#deep-dive-traffic-from-gps-probes">Deep dive: traffic from GPS probes</a></li>
+    <li><a href="#deep-dive-eta-prediction">Deep dive: ETA prediction</a></li>
+    <li><a href="#high-level-architecture">High-level architecture</a></li>
+    <li><a href="#component-responsibilities">Component responsibilities</a></li>
+    <li><a href="#data-flow">Data flow</a></li>
+    <li><a href="#scaling">Scaling</a></li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#security">Security</a></li>
+    <li><a href="#observability">Observability</a></li>
+    <li><a href="#bottlenecks">Bottlenecks</a></li>
+    <li><a href="#design-alternatives">Design alternatives</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="overview">Overview<a class="heading-anchor" href="#overview" aria-label="Link to this section">#</a></h2>
+<p>A maps service does three separable things: it <strong>draws</strong> the world, it <strong>finds routes</strong> through it, and it <strong>predicts</strong> how long a route will take given current conditions. Each is a different system with a different bottleneck, and the most common mistake in this design is treating them as one.</p>
+<p>Drawing the world is a content-delivery problem: billions of immutable image or vector tiles served from the edge. Finding routes is a graph problem on a continental road network of hundreds of millions of edges, where a textbook shortest-path algorithm is roughly a million times too slow. Predicting travel time is a data problem fed by GPS traces from the users themselves.</p>
+<p>This design serves one billion monthly users and follows the <a href="/system-design/introduction/">18-step framework</a>.</p>
+<h2 id="functional-requirements">Functional requirements<a class="heading-anchor" href="#functional-requirements" aria-label="Link to this section">#</a></h2>
+<ol>
+<li><strong>Display a map</strong> at any zoom level and pan position, on mobile and web.</li>
+<li><strong>Search</strong> for a place by name or address and resolve it to coordinates (geocoding), and the reverse.</li>
+<li><strong>Route</strong> between two points for driving, walking and cycling, returning distance, turn-by-turn directions and an ETA.</li>
+<li><strong>Reflect live traffic</strong> in both route choice and ETA.</li>
+<li><strong>Navigate</strong>: follow a user along a route, reroute when they deviate or when conditions change.</li>
+</ol>
+<p>Out of scope: street-level imagery, indoor maps, public-transport timetables (a schedule-based routing problem with different algorithms), the map data pipeline that ingests surveys and satellite imagery, and business listings and reviews.</p>
+<h2 id="nonfunctional-requirements">Nonfunctional requirements<a class="heading-anchor" href="#nonfunctional-requirements" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Tile latency:</strong> p99 under <strong>100 ms</strong>, served from the edge. A map that stutters while panning is unusable.</li>
+<li><strong>Route latency:</strong> p99 under <strong>500 ms</strong> for a continental route; under <strong>200 ms</strong> for a typical city route.</li>
+<li><strong>Availability 99.99%</strong> for tiles and routing. Navigation in progress must survive a brief backend outage, which makes client-side resilience part of the design.</li>
+<li><strong>ETA accuracy:</strong> within <strong>10%</strong> of actual travel time for the majority of trips. This is a product metric, and it is the hardest requirement to meet.</li>
+<li><strong>Freshness:</strong> traffic conditions reflected within <strong>two minutes</strong>; road network changes within <strong>days</strong> (a new road is not an emergency; a closed road is).</li>
+<li><strong>Consistency:</strong> map and routing data are served from <strong>versioned, immutable snapshots</strong>. A route computed against two different map versions can be self-contradictory, so a request must see one version throughout.</li>
+</ul>
+<h2 id="traffic-and-capacity-estimates">Traffic and capacity estimates<a class="heading-anchor" href="#traffic-and-capacity-estimates" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Assumption</th>
+      <th>Value</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Monthly active users</td>
+      <td>1 billion</td>
+    </tr>
+    <tr>
+      <td>Daily active users</td>
+      <td>300 million</td>
+    </tr>
+    <tr>
+      <td>Map sessions per user per day</td>
+      <td>2</td>
+    </tr>
+    <tr>
+      <td>Tiles fetched per session</td>
+      <td>30</td>
+    </tr>
+    <tr>
+      <td>Route requests per user per day</td>
+      <td>0.5</td>
+    </tr>
+    <tr>
+      <td>Navigating users at peak</td>
+      <td>5 million</td>
+    </tr>
+    <tr>
+      <td>Location probes while navigating</td>
+      <td>every 5 s</td>
+    </tr>
+    <tr>
+      <td>Road segments, global</td>
+      <td>300 million</td>
+    </tr>
+    <tr>
+      <td>Zoom levels</td>
+      <td>0 to 20</td>
+    </tr>
+    <tr>
+      <td>Peak factor</td>
+      <td>3× (global traffic, time zones smooth it)</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Tiles.</strong> 300 M × 2 × 30 = <strong>18 billion tile requests a day</strong>. Using one day ≈ 10⁵ s: <strong>180,000 tiles/s</strong> average, <strong>540,000/s</strong> at peak.</p>
+<p><strong>Tile storage.</strong> Zoom level <em>z</em> has 4ᶻ tiles. Summing 4⁰ through 4²⁰ gives about 1.4 × 10¹² tiles — but most of the planet is ocean or empty, and tiles are only generated where there is data. Taking roughly 5% coverage at the deep zoom levels and 100 KB per tile:</p>
+<p>0.05 × 1.4 × 10¹² × 100 KB ≈ <strong>7 PB</strong> per complete raster render of one style. Vector tiles are far smaller — 20 KB typical — giving about <strong>1.4 PB</strong>, and they allow styling on the client rather than re-rendering the planet per style. That single comparison is why modern maps are vector-tiled.</p>
+<p><strong>Tile bandwidth.</strong> 540,000/s × 50 KB average = <strong>27 GB/s ≈ 216 Gbps</strong> at peak. With a 95% CDN hit rate, origin sees 27,000/s and about 11 Gbps.</p>
+<p><strong>Routing.</strong> 300 M × 0.5 = 150 million route requests a day = <strong>1,500/s</strong> average, <strong>4,500/s</strong> at peak. Modest in request count, expensive per request — which is the inverse of the tile profile.</p>
+<p><strong>Navigation probes.</strong> 5 M navigating ÷ 5 s = <strong>1 million location probes/s</strong>. Each probe is ~100 bytes, so 100 MB/s ingest and, if retained raw for a day, 8.6 TB/day — which is the traffic system&rsquo;s input and is aggregated aggressively rather than stored.</p>
+<p><strong>Graph size in memory.</strong> 300 M segments, each with endpoints, length, speed profile and attributes at ~50 bytes, plus adjacency: roughly <strong>30–60 GB</strong> for a global routing graph. It fits on one large machine, which is a decision-shaping fact: a continental routing graph can be held entirely in RAM.</p>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">Three systems, three profiles</span></p>
+  <div class="callout__body"><p><strong>Tiles:</strong> 540,000 requests/s, 1.4 PB, immutable — a pure CDN problem. <strong>Routing:</strong> 4,500 requests/s against a 60 GB in-memory graph — a compute problem. <strong>Traffic:</strong> 1 million writes/s aggregated into speed estimates — a streaming problem. Designing them as one system gets all three wrong.</p></div>
+</aside><h2 id="api-design">API design<a class="heading-anchor" href="#api-design" aria-label="Link to this section">#</a></h2>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-http" data-lang="http"><span class="line"><span class="cl"><span class="err">GET /tiles/v1/streets/14/8294/5635.mvt
+</span></span></span><span class="line"><span class="cl"><span class="err">Accept-Encoding: gzip
+</span></span></span><span class="line"><span class="cl"><span class="err">
+</span></span></span><span class="line"><span class="cl"><span class="err">200 OK
+</span></span></span><span class="line"><span class="cl"><span class="err">Content-Type: application/vnd.mapbox-vector-tile
+</span></span></span><span class="line"><span class="cl"><span class="err">Cache-Control: public, max-age=604800, immutable
+</span></span></span><span class="line"><span class="cl"><span class="err">ETag: &#34;mapv-2026w47-8294-5635&#34;
+</span></span></span></code></pre></div><p>The tile path is <code>{style}/{z}/{x}/{y}</code> — the standard slippy-map scheme, where <code>z</code> is the zoom level and <code>x</code>, <code>y</code> the tile coordinates. It is a pure function of position, which is what makes tiles cacheable at every layer.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-http" data-lang="http"><span class="line"><span class="cl"><span class="err">GET /api/v1/geocode?q=12+Rue+Monge,+Paris
+</span></span></span><span class="line"><span class="cl"><span class="err">
+</span></span></span><span class="line"><span class="cl"><span class="err">200 OK
+</span></span></span><span class="line"><span class="cl"><span class="err">{ &#34;results&#34;: [
+</span></span></span><span class="line"><span class="cl"><span class="err">  { &#34;placeId&#34;: &#34;p-77301&#34;, &#34;formatted&#34;: &#34;12 Rue Monge, 75005 Paris, France&#34;,
+</span></span></span><span class="line"><span class="cl"><span class="err">    &#34;location&#34;: { &#34;lat&#34;: 48.8469, &#34;lon&#34;: 2.3522 }, &#34;confidence&#34;: 0.97 }
+</span></span></span><span class="line"><span class="cl"><span class="err">] }
+</span></span></span></code></pre></div><div class="highlight"><pre tabindex="0" class="chroma"><code class="language-http" data-lang="http"><span class="line"><span class="cl"><span class="err">POST /api/v1/routes
+</span></span></span><span class="line"><span class="cl"><span class="err">Content-Type: application/json
+</span></span></span><span class="line"><span class="cl"><span class="err">
+</span></span></span><span class="line"><span class="cl"><span class="err">{
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;origin&#34;: { &#34;lat&#34;: 48.8566, &#34;lon&#34;: 2.3522 },
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;destination&#34;: { &#34;lat&#34;: 45.7640, &#34;lon&#34;: 4.8357 },
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;mode&#34;: &#34;driving&#34;,
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;departAt&#34;: &#34;2026-11-28T09:30:00Z&#34;,
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;alternatives&#34;: 2,
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;avoid&#34;: [&#34;tolls&#34;]
+</span></span></span><span class="line"><span class="cl"><span class="err">}
+</span></span></span><span class="line"><span class="cl"><span class="err">
+</span></span></span><span class="line"><span class="cl"><span class="err">200 OK
+</span></span></span><span class="line"><span class="cl"><span class="err">{
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;mapVersion&#34;: &#34;2026w47&#34;,
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;routes&#34;: [
+</span></span></span><span class="line"><span class="cl"><span class="err">    { &#34;distanceMeters&#34;: 465000, &#34;durationSeconds&#34;: 16800,
+</span></span></span><span class="line"><span class="cl"><span class="err">      &#34;durationInTrafficSeconds&#34;: 18600,
+</span></span></span><span class="line"><span class="cl"><span class="err">      &#34;summary&#34;: &#34;A6 via Beaune&#34;,
+</span></span></span><span class="line"><span class="cl"><span class="err">      &#34;legs&#34;: [ { &#34;steps&#34;: [ { &#34;instruction&#34;: &#34;Head south on Rue Monge&#34;,
+</span></span></span><span class="line"><span class="cl"><span class="err">                               &#34;distanceMeters&#34;: 240 } ] } ],
+</span></span></span><span class="line"><span class="cl"><span class="err">      &#34;geometry&#34;: &#34;&lt;encoded polyline&gt;&#34; }
+</span></span></span><span class="line"><span class="cl"><span class="err">  ]
+</span></span></span><span class="line"><span class="cl"><span class="err">}
+</span></span></span></code></pre></div><div class="highlight"><pre tabindex="0" class="chroma"><code class="language-http" data-lang="http"><span class="line"><span class="cl"><span class="err">POST /api/v1/navigation/{sessionId}/probes
+</span></span></span><span class="line"><span class="cl"><span class="err">{ &#34;probes&#34;: [ { &#34;lat&#34;: 48.8501, &#34;lon&#34;: 2.3488, &#34;speedMps&#34;: 12.4,
+</span></span></span><span class="line"><span class="cl"><span class="err">                &#34;headingDeg&#34;: 184, &#34;accuracyMeters&#34;: 8,
+</span></span></span><span class="line"><span class="cl"><span class="err">                &#34;capturedAt&#34;: &#34;2026-11-28T09:31:05Z&#34; } ] }
+</span></span></span><span class="line"><span class="cl"><span class="err">
+</span></span></span><span class="line"><span class="cl"><span class="err">200 OK
+</span></span></span><span class="line"><span class="cl"><span class="err">{ &#34;onRoute&#34;: true, &#34;nextStepIndex&#34;: 3,
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;remainingSeconds&#34;: 17900, &#34;reroute&#34;: null }
+</span></span></span></code></pre></div><p>Four decisions worth defending:</p>
+<ul>
+<li><strong>Tiles are immutable and versioned by name</strong>, not invalidated. A new map version produces new ETags under the same path, and <code>Cache-Control: immutable</code> with a week-long max-age is safe because the content for a given version never changes. Cache invalidation across a global CDN for billions of objects is not a problem you want; versioning avoids having it.</li>
+<li><strong>Routes carry <code>mapVersion</code>.</strong> A client that renders a route against a different map version can draw a line through a field. Pinning the version in the response lets the client detect and refetch.</li>
+<li><strong>Probes are batched.</strong> One request per probe at a million probes a second is a million requests a second; batching four or five probes per request cuts that proportionally and matches how mobile radios prefer to work.</li>
+<li><strong><code>durationInTraffic</code> is separate from <code>duration</code>.</strong> Users and downstream systems need both: the free-flow time is stable and comparable, the traffic time is the answer to &ldquo;when will I arrive&rdquo;.</li>
+</ul>
+<h2 id="data-model">Data model<a class="heading-anchor" href="#data-model" aria-label="Link to this section">#</a></h2>
+<h3 id="tiles">Tiles<a class="heading-anchor" href="#tiles" aria-label="Link to this section">#</a></h3>
+<p>Not a database. Tiles are objects in object storage, keyed by <code>{version}/{style}/{z}/{x}/{y}</code>, fronted by a CDN. There is no index, because the key is computed from the request.</p>
+<h3 id="the-road-network-as-a-graph">The road network as a graph<a class="heading-anchor" href="#the-road-network-as-a-graph" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Entity</th>
+      <th>Fields</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Node</strong></td>
+      <td>id, lat, lon — a junction or a shape point</td>
+    </tr>
+    <tr>
+      <td><strong>Edge (segment)</strong></td>
+      <td>id, from node, to node, length, road class, free-flow speed, turn restrictions, one-way flag, access (car/bike/foot), toll flag</td>
+    </tr>
+    <tr>
+      <td><strong>Turn restriction</strong></td>
+      <td>from edge, via node, to edge, type (no left turn, etc.)</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Two modelling points that matter in an interview:</p>
+<p><strong>Edges, not roads.</strong> A road is split at every junction, so &ldquo;the A6&rdquo; is thousands of edges. Routing operates on edges and the turns between them.</p>
+<p><strong>Turn costs live on turns, not nodes.</strong> A left turn across traffic is slower than a right turn at the same junction, and some turns are forbidden. Modelling this correctly requires either an edge-based graph (where nodes are road segments and edges are turns) or turn-cost tables alongside a node-based graph. The edge-based formulation is cleaner and roughly doubles the graph size — a real trade, and the reason route engines differ in how they handle U-turns.</p>
+<h3 id="traffic">Traffic<a class="heading-anchor" href="#traffic" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Entity</th>
+      <th>Fields</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Segment speed, live</strong></td>
+      <td>segment id, current speed, confidence, sample count, updated at</td>
+    </tr>
+    <tr>
+      <td><strong>Segment speed, historical</strong></td>
+      <td>segment id, day-of-week, 15-minute bucket, median speed, percentiles</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Live speeds live in memory with a short TTL; historical profiles are a compact table — 300 M segments × 7 days × 96 buckets would be 200 billion rows, which is why profiles are stored only for segments with enough traffic to matter, and clustered: most segments share one of a few thousand typical patterns.</p>
+<h2 id="why-dijkstra-is-not-the-answer">Why Dijkstra is not the answer<a class="heading-anchor" href="#why-dijkstra-is-not-the-answer" aria-label="Link to this section">#</a></h2>
+<p>This is the core of the routing problem and the place to be concrete.</p>
+<p>Dijkstra&rsquo;s algorithm visits nodes in order of distance from the origin, so for a route across France it explores a disc of radius 465 km — essentially the whole country. With 300 million global segments and perhaps 20 million in France, a single query touches tens of millions of nodes. At 4,500 queries a second, that is 10¹¹ node visits a second. It is not slow; it is off by six orders of magnitude.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Approach</th>
+      <th>Nodes visited for a 465 km route</th>
+      <th>Preprocessing</th>
+      <th>Notes</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Dijkstra</td>
+      <td>~20 million</td>
+      <td>none</td>
+      <td>Correct, unusably slow</td>
+    </tr>
+    <tr>
+      <td>Bidirectional Dijkstra</td>
+      <td>~10 million</td>
+      <td>none</td>
+      <td>2× better; still hopeless</td>
+    </tr>
+    <tr>
+      <td>A* with straight-line heuristic</td>
+      <td>~2–5 million</td>
+      <td>none</td>
+      <td>Helps, but the heuristic is weak because roads are not straight</td>
+    </tr>
+    <tr>
+      <td>ALT (A* + landmarks)</td>
+      <td>~100,000</td>
+      <td>landmark distance tables</td>
+      <td>Good heuristic from precomputed landmark distances</td>
+    </tr>
+    <tr>
+      <td><strong>Contraction hierarchies</strong></td>
+      <td><strong>~1,000</strong></td>
+      <td>hours, offline</td>
+      <td>Chosen. Four orders of magnitude fewer visits</td>
+    </tr>
+    <tr>
+      <td>Hub labelling</td>
+      <td>~10 (two label lookups)</td>
+      <td>very large tables</td>
+      <td>Fastest queries, largest memory</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h3 id="contraction-hierarchies-in-one-page">Contraction hierarchies, in one page<a class="heading-anchor" href="#contraction-hierarchies-in-one-page" aria-label="Link to this section">#</a></h3>
+<p>The idea: precompute <strong>shortcuts</strong> that let a query skip the detailed local network.</p>
+<p>Order the nodes by &ldquo;importance&rdquo; — roughly, how central they are to long routes. Then contract them one at a time, from least important upward. Contracting a node <em>v</em> means removing it and, for every pair of neighbours (<em>u</em>, <em>w</em>) whose shortest path went through <em>v</em>, adding a shortcut edge <em>u→w</em> with the combined weight, but <strong>only if</strong> that path is genuinely the shortest between them (a &ldquo;witness search&rdquo; confirms there is no better path avoiding <em>v</em>).</p>
+<p>The result is a graph with the original edges plus a few hundred million shortcuts, where every node has a rank. A query then runs a <strong>bidirectional search that only ever moves upward in rank</strong>: forward from the origin and backward from the destination, each only following edges to higher-ranked nodes. The two searches meet at a high-ranked node, and the path is unpacked by recursively expanding shortcuts back into real edges.</p>
+<figure class="diagram" aria-label="Contraction hierarchies: upward-only bidirectional search"><figcaption class="diagram__title">Contraction hierarchies: upward-only bidirectional search</figcaption>
+  <pre class="mermaid">flowchart TB
+    subgraph HIGH[&#34;High rank — motorway level&#34;]
+        H1[Node A6 north] --- H2[Node A6 south]
+    end
+    subgraph MID[&#34;Mid rank — arterial&#34;]
+        M1[Ring road] --- H1
+        M2[Ring road] --- H2
+    end
+    subgraph LOW[&#34;Low rank — local streets&#34;]
+        O((Origin)) --&gt; M1
+        D((Destination)) --&gt; M2
+    end
+    H1 -. &#34;shortcut, skips thousands of local edges&#34; .- H2</pre>
+</figure>
+<p>Why it works: long routes naturally use important roads in the middle. The upward-only restriction means a query never explores the local street network far from either endpoint — exactly the waste that makes Dijkstra hopeless.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Property</th>
+      <th>Value</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Preprocessing time, continental graph</td>
+      <td>hours, parallelisable</td>
+    </tr>
+    <tr>
+      <td>Shortcut edges added</td>
+      <td>roughly equal to the original edge count</td>
+    </tr>
+    <tr>
+      <td>Memory overhead</td>
+      <td>~2× the base graph</td>
+    </tr>
+    <tr>
+      <td>Query node visits</td>
+      <td>hundreds to low thousands</td>
+    </tr>
+    <tr>
+      <td>Query time</td>
+      <td><strong>under a millisecond</strong> for a continental route</td>
+    </tr>
+    <tr>
+      <td>Correctness</td>
+      <td><strong>exact</strong> — same shortest path as Dijkstra</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The last row matters: this is not an approximation. It returns the optimal path for the weights it was built with.</p>
+<aside class="callout callout--warning" role="note">
+  <p class="callout__title"><span class="callout__label">Warning</span><span class="callout__heading">The cost of contraction hierarchies: weights are baked in</span></p>
+  <div class="callout__body"><p>Preprocessing depends on the edge weights. Change the weights — because traffic changed, or because the user avoids tolls, or wants a bicycle route — and the shortcuts may no longer be valid. This is the single biggest constraint in a real routing system, and the next section is entirely about living with it.</p></div>
+</aside><h2 id="deep-dive-live-traffic-against-precomputed-shortcuts">Deep dive: live traffic against precomputed shortcuts<a class="heading-anchor" href="#deep-dive-live-traffic-against-precomputed-shortcuts" aria-label="Link to this section">#</a></h2>
+<p>Contraction hierarchies assume static weights. Traffic is the opposite. Four ways to reconcile them, and real systems use a combination.</p>
+<p><strong>1. Customisable contraction hierarchies (CCH).</strong> Split preprocessing into two phases. The expensive phase depends only on the graph <em>topology</em>, not the weights, and is done once. A second, much cheaper phase (&ldquo;customisation&rdquo;) recomputes shortcut weights for a given weight function in seconds to a minute. Live traffic triggers a customisation pass every minute or two; a user&rsquo;s preference for avoiding tolls triggers one against a cached metric. This is the standard modern answer and it is what makes &ldquo;live traffic affects route choice&rdquo; affordable.</p>
+<p><strong>2. Bounded recomputation.</strong> Only a small fraction of segments have unusual traffic at any moment. Recompute shortcuts only in the affected neighbourhoods, and fall back to a plain bidirectional search within those regions. Correct, and complex to get right at the boundaries.</p>
+<p><strong>3. Overlay with a corridor search.</strong> Compute the route on free-flow weights, then re-evaluate the handful of candidate routes with live weights and pick the best. Cheap and it cannot discover a route that free-flow weights never considered — which is precisely the case where traffic routing is most valuable (&ldquo;the motorway is closed, go the long way&rdquo;).</p>
+<p><strong>4. Time-dependent weights.</strong> Use the historical speed profile for the time the user will <em>reach</em> each segment, not the time they departed. For a four-hour drive this matters enormously: leaving at 16:00 means hitting the far city at 20:00, when it is clear. Implemented as a weight function of (segment, arrival time), which complicates the search — the standard bidirectional trick is awkward when weights depend on arrival time — but it is what separates a good ETA from a bad one.</p>
+<p>The production arrangement, in order of application:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Layer</th>
+      <th>Source</th>
+      <th>Refresh</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Free-flow speed</td>
+      <td>Road class and speed limit</td>
+      <td>On map version</td>
+    </tr>
+    <tr>
+      <td>Historical profile</td>
+      <td>Median speed by day and 15-minute bucket</td>
+      <td>Weekly</td>
+    </tr>
+    <tr>
+      <td>Live speed</td>
+      <td>GPS probes, last few minutes</td>
+      <td>1–2 minutes</td>
+    </tr>
+    <tr>
+      <td>Incidents</td>
+      <td>Closures, crashes, roadworks</td>
+      <td>Seconds to minutes</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>An edge&rsquo;s weight is the live speed where confidence is sufficient, the historical profile for the predicted arrival time otherwise, and free-flow as the floor. Incidents override everything — a closed road gets infinite weight, which is the one case where correctness demands immediate propagation rather than a scheduled customisation pass.</p>
+<h2 id="deep-dive-traffic-from-gps-probes">Deep dive: traffic from GPS probes<a class="heading-anchor" href="#deep-dive-traffic-from-gps-probes" aria-label="Link to this section">#</a></h2>
+<p>One million probes a second, from the users themselves, is the input. Turning that into segment speeds has three steps.</p>
+<p><strong>1. Map matching.</strong> A raw GPS point is not on a road. It is 5–50 metres off, worse between buildings, and a sequence of points may appear to cross a motorway and come back. Snapping each point independently to the nearest road produces nonsense: a trace on a side street parallel to a motorway will alternate between the two.</p>
+<p>The standard solution is a <strong>Hidden Markov Model</strong>: hidden states are candidate road segments, emission probabilities come from the GPS distance to each candidate, and transition probabilities come from whether a road connection exists between consecutive candidates and how plausible the implied travel is. The Viterbi algorithm then finds the most likely sequence of segments for the whole trace — using connectivity to rule out the impossible alternation.</p>
+<figure class="diagram" aria-label="Map matching: a trace, not a point, is matched"><figcaption class="diagram__title">Map matching: a trace, not a point, is matched</figcaption>
+  <pre class="mermaid">flowchart LR
+    P1((&#34;probe 1&#34;)) --- C1A[Segment: motorway]
+    P1 --- C1B[Segment: side street]
+    P2((&#34;probe 2&#34;)) --- C2A[Segment: motorway]
+    P2 --- C2B[Segment: side street]
+    P3((&#34;probe 3&#34;)) --- C3A[Segment: motorway]
+    C1A --&gt;|&#34;connected, plausible speed&#34;| C2A
+    C2A --&gt;|&#34;connected&#34;| C3A
+    C1B -.-&gt;|&#34;not connected to motorway&#34;| C2A
+    C1A -.-&gt;|&#34;implausible: no link&#34;| C2B</pre>
+</figure>
+<p><strong>2. Speed aggregation.</strong> For each matched segment, derive a traversal speed from the distance and the time between probes. Then aggregate per segment per short window: take a <strong>median or a trimmed mean</strong>, never a plain average — one bus stopped at a stop, or one phone in a parked car, skews a mean badly. Carry a <strong>sample count and confidence</strong>: a segment with three samples in the last two minutes should not override its historical profile.</p>
+<p><strong>3. Publication.</strong> Write the live speed into an in-memory store keyed by segment id, with a TTL of a few minutes so a segment with no recent samples reverts to its historical profile rather than remaining frozen at a stale value.</p>
+<p>Two subtleties worth raising unprompted:</p>
+<ul>
+<li><strong>Selection bias.</strong> Only users running the app contribute, and they are not a uniform sample of traffic. Cyclists on a road with a bike lane, and pedestrians, must be excluded by mode detection, or a busy pavement makes a road look congested.</li>
+<li><strong>Privacy.</strong> A probe trace is a journey. Aggregation must happen quickly and the raw traces must not be retained in a form that identifies a user. Practical measures: strip identifiers at ingest, drop the first and last portion of every trace (which contain home and work), aggregate to segments with a minimum sample count, and set a short retention on anything pre-aggregation. See Security.</li>
+</ul>
+<h2 id="deep-dive-eta-prediction">Deep dive: ETA prediction<a class="heading-anchor" href="#deep-dive-eta-prediction" aria-label="Link to this section">#</a></h2>
+<p>Summing segment travel times gets you most of the way and is reliably optimistic, because it omits what happens <em>between</em> segments: traffic lights, turns across traffic, junction queues, and the driver&rsquo;s own behaviour.</p>
+<p>A production ETA is a learned correction on top of the physical estimate:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Feature group</th>
+      <th>Examples</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Route structure</td>
+      <td>distance, number of turns, left turns across traffic, traffic lights, road class mix</td>
+    </tr>
+    <tr>
+      <td>Time</td>
+      <td>time of day, day of week, holiday flag</td>
+    </tr>
+    <tr>
+      <td>Conditions</td>
+      <td>live speeds along the route, incidents, weather</td>
+    </tr>
+    <tr>
+      <td>Historical</td>
+      <td>observed travel times for this origin-destination pair at this time</td>
+    </tr>
+    <tr>
+      <td>Trip</td>
+      <td>departure time, mode, vehicle class</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Trained on completed trips — where the actual duration is known — the model predicts the correction, or the duration directly. Two practical requirements:</p>
+<ul>
+<li><strong>Predict a distribution, not a point.</strong> &ldquo;Arriving 09:48, probably between 09:44 and 09:57&rdquo; is more useful and more honest than a single minute, and it lets the product show a range when uncertainty is high.</li>
+<li><strong>Use the arrival-time profile, not the departure-time profile.</strong> The most common large ETA error on long trips comes from evaluating every segment at the departure time.</li>
+</ul>
+<p>Accuracy is measured and reported as a product metric: the share of trips whose actual duration fell within 10% of the prediction, segmented by trip length. Long trips are easier in relative terms; short urban trips are dominated by a few traffic lights and are much harder.</p>
+<h2 id="high-level-architecture">High-level architecture<a class="heading-anchor" href="#high-level-architecture" aria-label="Link to this section">#</a></h2>
+<p class="interactive-diagram">
+  <a class="button" href="/system-design/diagrams/maps-and-routing.html">Open the interactive diagram: Maps and routing architecture</a>
+  <span class="interactive-diagram__note">Standalone page with zoom, light/dark themes and SVG/PNG export, generated with Archify.</span>
+</p>
+
+<figure class="diagram" aria-label="Maps and routing architecture"><figcaption class="diagram__title">Maps and routing architecture</figcaption>
+  <pre class="mermaid">flowchart LR
+    C((Clients)) --&gt; CDN[CDN&lt;br/&gt;95% of tile traffic]
+    CDN --&gt; TO[Tile origin]
+    TO --&gt; OS[(Object storage&lt;br/&gt;vector tiles by version)]
+    C --&gt; GW[API gateway]
+    GW --&gt; GEO[Geocoding service]
+    GW --&gt; RT[Routing service&lt;br/&gt;graph in memory]
+    GW --&gt; NAV[Navigation service]
+    GEO --&gt; SI[(Place index&lt;br/&gt;inverted + geo)]
+    RT --&gt; G[(Routing graph&lt;br/&gt;CH + shortcuts&lt;br/&gt;versioned snapshot)]
+    RT --&gt; TR[(Live traffic&lt;br/&gt;segment speeds)]
+    RT --&gt; HP[(Historical profiles)]
+    NAV --&gt; RT
+    NAV --&gt; PR[Probe ingest]
+    PR --&gt; ST[Stream processor&lt;br/&gt;map matching + aggregation]
+    ST --&gt; TR
+    ST --&gt; DW[(Trip archive&lt;br/&gt;aggregated, de-identified)]
+    DW --&gt; ML[ETA model training]
+    ML --&gt; RT
+    MAPD[(Map data pipeline)] --&gt; TB[Tile builder]
+    MAPD --&gt; GB[Graph builder&lt;br/&gt;CH preprocessing]
+    TB --&gt; OS
+    GB --&gt; G</pre>
+</figure>
+<h2 id="component-responsibilities">Component responsibilities<a class="heading-anchor" href="#component-responsibilities" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>CDN</strong> — serves 95% of tile traffic from the edge. The single most important component for the tile workload, and the reason the tile origin is small.</li>
+<li><strong>Tile origin</strong> — serves cache misses from object storage, and renders raster tiles on demand for the small share of styles that are not pre-generated.</li>
+<li><strong>Geocoding service</strong> — text to coordinates and back. An inverted index over place names with geographic filtering and a ranking model; close to a search problem, not a routing one.</li>
+<li><strong>Routing service</strong> — holds the contracted graph in memory, applies the weight layers, runs the upward-only bidirectional search, unpacks shortcuts, and generates turn instructions. Stateless with respect to requests, stateful with respect to the graph snapshot it has loaded.</li>
+<li><strong>Navigation service</strong> — per-session state: the chosen route, the user&rsquo;s progress along it, and the reroute decision. Receives probes, map-matches against the <em>known route</em> (a much easier problem than general map matching), and decides whether the user has deviated.</li>
+<li><strong>Probe ingest and stream processor</strong> — map matching and speed aggregation at a million probes a second.</li>
+<li><strong>Map data pipeline</strong> — out of scope here, but it produces the versioned artefacts both the tile builder and the graph builder consume. Its output cadence (weekly, typically) sets the map version rhythm.</li>
+<li><strong>Graph builder</strong> — runs contraction-hierarchy preprocessing on each new map version, offline, taking hours.</li>
+</ul>
+<h2 id="data-flow">Data flow<a class="heading-anchor" href="#data-flow" aria-label="Link to this section">#</a></h2>
+<p><strong>Panning the map.</strong> The client computes which tile coordinates cover the viewport at the current zoom, requests those it does not have, and renders. Most requests are served by the device cache, then the CDN. The client prefetches the ring of tiles around the viewport, which is why panning feels instant and why the measured tiles-per-session number is higher than the tiles actually displayed.</p>
+<p><strong>A route request.</strong> Resolve origin and destination to graph nodes (snap to the nearest routable edge), select the weight metric (mode, preferences, departure time), run the bidirectional upward search, unpack shortcuts into the real edge sequence, generate turn instructions from the edge geometry and names, compute the ETA, and return the polyline. For alternatives, run the search with penalties applied to the edges of the first route so the second is meaningfully different rather than a minor variation.</p>
+<p><strong>Navigation.</strong> The client holds the route and can follow it offline — essential, because navigation happens in tunnels and dead zones. It sends batched probes; the navigation service matches them against the route, reports progress and remaining time, and triggers a reroute when the user is off-route for more than a threshold (a few consecutive probes, not one, because a single bad fix is not a wrong turn) or when an incident appears ahead on the route.</p>
+<h2 id="scaling">Scaling<a class="heading-anchor" href="#scaling" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Tiles</strong> scale with the CDN, which is the whole point of making them immutable and versioned. Origin capacity is sized for the miss rate: 540,000/s × 5% = 27,000/s, which is a modest fleet in front of object storage. Deep-zoom tiles over empty areas are generated on demand and cached, rather than pre-rendered.</li>
+<li><strong>Routing</strong> scales by replicating the graph. Each replica holds the full 60 GB continental graph in memory and serves any request independently, so scaling is adding machines — no partitioning, no coordination. At 4,500 peak QPS and sub-millisecond queries, capacity is dominated by shortcut unpacking and instruction generation rather than the search itself.</li>
+<li><strong>Partitioning routing by region</strong> becomes necessary only if the graph exceeds a machine&rsquo;s memory. Cross-region routes then need a boundary-node handoff: compute to the border, hand over, continue. It is significant complexity, which is why &ldquo;the graph fits in RAM&rdquo; is worth establishing early.</li>
+<li><strong>Probe ingest</strong> scales by partitioning the stream on a geographic cell, so all probes for an area are processed together and map matching has the local graph warm.</li>
+<li><strong>Graph customisation</strong> for live traffic is the operation that must keep pace: a full customisation pass every minute across every routing replica. Either customise centrally and ship the weight vector to replicas, or have each replica customise independently — the former is cheaper, the latter has no distribution step to fail.</li>
+<li><strong>Geocoding</strong> scales like search: shard the index, replicate shards, cache the head of the query distribution aggressively. A small number of queries (&ldquo;London&rdquo;) are an enormous share of traffic.</li>
+</ul>
+<h2 id="failure-handling">Failure handling<a class="heading-anchor" href="#failure-handling" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Failure</th>
+      <th>Behaviour</th>
+      <th>Recovery</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>CDN edge fails</td>
+      <td>Requests shift to another edge or to origin</td>
+      <td>Origin is provisioned for a higher miss rate than steady state; tile requests are retryable and idempotent</td>
+    </tr>
+    <tr>
+      <td>Tile origin down</td>
+      <td>Clients serve from device cache; map degrades to the last cached zoom levels</td>
+      <td>Users already panning see stale tiles rather than blank ones, which is why client caching is part of the design</td>
+    </tr>
+    <tr>
+      <td>Live traffic feed down</td>
+      <td>Routing falls back to historical profiles, then free-flow</td>
+      <td>ETAs degrade in accuracy; routes remain valid. <strong>Never</strong> fall back to no weights, which would route through closed roads</td>
+    </tr>
+    <tr>
+      <td>Incident feed down</td>
+      <td>Closures not reflected</td>
+      <td>This is the serious one: routing users into a closed road is a safety issue, not a quality issue. Treat incident-feed staleness as a page, and surface &ldquo;traffic data unavailable&rdquo; to users</td>
+    </tr>
+    <tr>
+      <td>Routing replica fails</td>
+      <td>Load balancer removes it</td>
+      <td>Replicas are stateless per request; a new replica takes minutes to load 60 GB into memory, so keep spare capacity rather than relying on fast scale-up</td>
+    </tr>
+    <tr>
+      <td>Graph customisation fails</td>
+      <td>Weights stay at the last good version</td>
+      <td>Serve the previous weight vector. A stale weight vector is far better than a partially applied one</td>
+    </tr>
+    <tr>
+      <td>New map version is bad</td>
+      <td>A routing error affects every request</td>
+      <td>Versioned snapshots make rollback a pointer change. Canary a new version on a small share of traffic before promoting it</td>
+    </tr>
+    <tr>
+      <td>Navigation backend unreachable mid-trip</td>
+      <td>Client continues on the cached route</td>
+      <td>The client holds the full route and instruction list. It cannot reroute, so it tells the user that and keeps guiding</td>
+    </tr>
+    <tr>
+      <td>Probe ingest backlog</td>
+      <td>Traffic data goes stale</td>
+      <td>Shed load by sampling probes rather than queueing: a 10% sample of a million probes a second is still a very good traffic signal</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--tip" role="note">
+  <p class="callout__title"><span class="callout__label">Tip</span><span class="callout__heading">The navigation client is a resilience component</span></p>
+  <div class="callout__body"><p>A navigation session must work through a tunnel, a dead zone and a backend outage. That means the route, the geometry, the instructions and enough map data for the corridor are all on the device before the trip starts. Designing the client as a cache rather than a thin view is what makes the 99.99% availability target achievable at all.</p></div>
+</aside><h2 id="security">Security<a class="heading-anchor" href="#security" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Probe data is journey data.</strong> Treat it as sensitive from ingest. Strip user identifiers at the boundary, truncate the start and end of every trace so home and workplace are not in the aggregation input, enforce a minimum sample count per segment before publishing a speed (so one user&rsquo;s drive cannot be isolated), and set a short retention on pre-aggregation data.</li>
+<li><strong>Do not log coordinates.</strong> Request logging for routing and probes must redact positions, including in traces and error reports. An exception stack containing a request body is a location leak.</li>
+<li><strong>Rate-limit routing.</strong> A route request is computationally expensive relative to a tile, which makes it an attractive denial-of-service target and an attractive thing to scrape. Limit per API key and per IP, and price it accordingly for API customers.</li>
+<li><strong>Authenticate and meter the API.</strong> Tiles and routes are the product for commercial users; unmetered access is both a revenue and a capacity problem.</li>
+<li><strong>Validate geometry inputs.</strong> A routing request with absurd coordinates, a destination 20,000 km away, or a hundred waypoints is a cheap way to consume a lot of CPU. Bound the input.</li>
+<li><strong>Protect the incident feed&rsquo;s integrity.</strong> Someone who can inject a false closure can divert traffic. Authenticate sources, require corroboration before applying a high-impact closure, and keep an audit trail of what was applied when.</li>
+<li><strong>Serve tiles over TLS</strong> and avoid embedding user identifiers in tile URLs, which would otherwise record a user&rsquo;s viewing history in CDN logs.</li>
+</ul>
+<h2 id="observability">Observability<a class="heading-anchor" href="#observability" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Tile CDN hit rate, by zoom level and region. A drop here is an immediate origin-capacity event.</li>
+<li>Tile latency at the edge, p50 and p99, by region.</li>
+<li>Route latency, p50/p99/p999, split by route length — a continental route and a city route have different budgets and should be alerted separately.</li>
+<li>Routing graph version in use per replica, with an alert on version skew across the fleet.</li>
+<li>Weight-customisation lag: age of the live-traffic weights in use. This is the metric that tells you whether traffic routing is actually working.</li>
+<li>Probe ingest rate, map-match success rate, and the share of probes discarded for low accuracy.</li>
+<li>Segment coverage: the share of segments with a confident live speed. This is the honest measure of traffic-data quality.</li>
+<li><strong>ETA accuracy</strong>, as the share of completed trips within 10% of prediction, by trip-length bucket. The single most important product metric in this system.</li>
+<li>Reroute rate, split by cause (user deviation, incident, better route found). A rising deviation rate often means instructions are unclear rather than that users are lost.</li>
+</ul>
+<h2 id="bottlenecks">Bottlenecks<a class="heading-anchor" href="#bottlenecks" aria-label="Link to this section">#</a></h2>
+<p>For tiles, the bottleneck is <strong>CDN hit rate</strong>, and it is sensitive to the long tail: deep zoom levels over sparsely visited areas miss often, and each miss may require a render. Pre-generating popular areas and generating the tail on demand is the standard split.</p>
+<p>For routing, the bottleneck is not the search — contraction hierarchies make it sub-millisecond — but <strong>shortcut unpacking and instruction generation</strong>, which touch the full edge sequence of a 465 km route and involve string work and geometry. Optimising the graph search further has little effect; optimising unpacking has a lot.</p>
+<p>For traffic, the bottleneck is <strong>map matching</strong>, which is Viterbi over candidate segments for a million probes a second. It is the single largest consumer of compute in the system and the first thing to shed load from under pressure, by sampling.</p>
+<h2 id="design-alternatives">Design alternatives<a class="heading-anchor" href="#design-alternatives" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Hub labelling</strong> instead of contraction hierarchies. Precompute, for every node, a label of distances to a set of hub nodes; a query is then an intersection of two labels — nanoseconds, the fastest known exact method. The labels are enormous (tens of gigabytes beyond the graph) and rebuilding them for new weights is expensive, so it suits static weights, which traffic is not.</li>
+<li><strong>Raster tiles</strong> instead of vector. Simpler clients, no client-side styling, and 5× the storage per style, plus a full re-render of the planet for every style change. The right choice only for specialised cartography.</li>
+<li><strong>On-device routing.</strong> Ship the graph to the device and route locally — excellent offline behaviour, no per-request cost, and it cannot use live traffic and needs large downloads per region. Real products do both: on-device as the offline fallback, server-side as the default.</li>
+<li><strong>Time-expanded graphs</strong> for time-dependent routing: replicate nodes per time bucket so arrival-time-dependent weights become static edges. Conceptually clean, multiplies the graph by the bucket count, and is the standard approach for public-transport routing where schedules make it unavoidable.</li>
+<li><strong>Contraction hierarchies without customisation</strong>, with traffic applied only as a post-hoc correction to the ETA. Much simpler, and routes never avoid congestion — which is most of the value of live traffic.</li>
+</ul>
+<h2 id="trade-offs">Trade-offs<a class="heading-anchor" href="#trade-offs" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Contraction hierarchies buy a 10,000× query speedup and cost hours of preprocessing plus baked-in weights.</strong> The entire traffic design exists to work around that second cost; customisable CH is the compromise that makes both affordable.</li>
+<li><strong>Vector tiles cost client CPU and save 5× storage and all re-rendering.</strong> On modern devices this is clearly right; on very low-end hardware it is not.</li>
+<li><strong>Immutable versioned tiles make global invalidation unnecessary and mean a map correction waits for the next version.</strong> For a closed road this is unacceptable, which is why closures are routing data and not tile data.</li>
+<li><strong>Historical profiles make long-trip ETAs far better and require storing speed patterns for hundreds of millions of segments.</strong> Clustering segments into a few thousand typical patterns recovers most of the accuracy for a fraction of the storage.</li>
+<li><strong>Falling back from live traffic to free-flow keeps routing available with worse ETAs.</strong> Falling back on <em>incidents</em> is not acceptable in the same way: an available route through a closed road is worse than an unavailable route.</li>
+<li><strong>A fat, cache-heavy navigation client delivers the availability target and makes the client a significant piece of software</strong> with its own update cadence and its own version-skew problems against the server&rsquo;s map versions.</li>
+</ul>
+<h2 id="interview-follow-up-questions">Interview follow-up questions<a class="heading-anchor" href="#interview-follow-up-questions" aria-label="Link to this section">#</a></h2>
+<p><strong>&ldquo;Why not just run Dijkstra?&rdquo;</strong> A 465 km route makes Dijkstra explore a disc of that radius — tens of millions of nodes — and at 4,500 queries a second that is about 10¹¹ node visits a second. Contraction hierarchies cut it to roughly a thousand visits per query by precomputing shortcuts and searching only upward in node rank, and the result is still exact.</p>
+<p><strong>&ldquo;Live traffic changes the weights, which breaks your preprocessing. What do you do?&rdquo;</strong> Use customisable contraction hierarchies: split preprocessing into a topology-only phase done once, and a cheap weight-customisation phase run every minute or two. Incidents, which must apply immediately, override weights directly rather than waiting for a customisation pass.</p>
+<p><strong>&ldquo;A GPS point is 30 metres from three parallel roads. Which one is the user on?&rdquo;</strong> You cannot tell from one point, and you should not try. Match the whole <em>trace</em> with a Hidden Markov Model where transitions encode road connectivity, and run Viterbi — connectivity rules out sequences that would require teleporting between unconnected roads.</p>
+<p><strong>&ldquo;Your ETA is consistently 15% optimistic. Where is the error?&rdquo;</strong> Almost certainly in what sits between segments: traffic lights, queues at junctions, and left turns across traffic. Summing segment travel times systematically omits them. The fix is a learned correction with route-structure features, and using the profile for the <em>arrival</em> time at each segment rather than the departure time.</p>
+<p><strong>&ldquo;How do you serve 18 billion tile requests a day?&rdquo;</strong> You do not: the CDN serves about 95% of them, and the device cache serves a large share before that. Making tiles immutable and versioning them by path is what allows week-long cache lifetimes with no invalidation, which is what makes the hit rate achievable.</p>
+<p><strong>&ldquo;The graph is 60 GB and fits in memory. What if it were 600 GB?&rdquo;</strong> Partition by region and route to the boundary, hand off, and continue — with precomputed distance tables between boundary nodes to keep cross-region queries fast. It is a substantial jump in complexity, which is why establishing that the graph fits is one of the first things worth checking.</p>
+<p><strong>&ldquo;How do you offer alternative routes that are actually different?&rdquo;</strong> Run the search again with a penalty applied to the edges used by the first route, so the second route is forced to diverge meaningfully, then filter candidates by overlap and by how much worse they are. Without the penalty you get three near-identical routes differing by one junction.</p>
+<p><strong>&ldquo;A road closes right now. Trace the propagation.&rdquo;</strong> The incident feed writes a closure for the affected segments; routing replicas apply it as an immediate weight override, bypassing the customisation cycle; in-progress navigation sessions whose remaining route includes those segments are rerouted and the user is told why. Tiles are unaffected, because closures are routing data, not map geometry.</p>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>What makes tiles a content-delivery problem rather than a database problem?</strong> The key is a pure function of position and zoom — <code>{z}/{x}/{y}</code> — so there is no index to query, and the content for a given map version never changes. Immutable, computable keys are exactly what a CDN is best at, which is why 95% of 540,000 requests a second never reach the origin.</p>
+<p><strong>In one sentence, how do contraction hierarchies make routing fast?</strong> They precompute shortcut edges between important nodes and rank every node, so a bidirectional search that only ever moves upward in rank finds the exact shortest path while visiting about a thousand nodes instead of twenty million.</p>
+<p><strong>What is the main drawback of contraction hierarchies, and what is the standard mitigation?</strong> The shortcuts are computed for specific edge weights, so changing weights for traffic or user preferences invalidates them. Customisable contraction hierarchies split preprocessing into a topology phase (done once, expensive) and a weight-customisation phase (run per minute, cheap).</p>
+<p><strong>Why match a whole GPS trace instead of snapping each point to the nearest road?</strong> Because individual points are ambiguous between parallel roads, and independent snapping produces impossible sequences that alternate between them. Matching the sequence with connectivity-aware transitions uses the fact that roads must actually connect, which resolves the ambiguity.</p>
+<p><strong>Why must an ETA use the arrival-time traffic profile rather than the departure-time one?</strong> Because on a long trip the user reaches distant segments hours later, under different conditions. Evaluating a four-hour drive entirely at the departure time applies rush-hour speeds to a city the driver will enter at 20:00, when it is clear — a large and systematic error.</p>
+<p><strong>Which failure in this system is a safety issue rather than a quality issue?</strong> A stale incident feed, because it routes users into a closed road. Every other data source degrades gracefully — live traffic falls back to historical, historical to free-flow — but closures must apply immediately and their staleness must page a human.</p>
+<h2 id="summary">Summary<a class="heading-anchor" href="#summary" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Maps is <strong>three systems</strong>: tiles (a CDN problem at 540,000 requests/s), routing (a compute problem on a 60 GB in-memory graph at 4,500 requests/s), and traffic (a streaming problem at 1 million probes/s). Design them separately.</li>
+<li><strong>Tiles are immutable and versioned by path</strong>, cached for a week at the edge and on the device. Vector tiles cut storage from ~7 PB to ~1.4 PB and move styling to the client.</li>
+<li><strong>Dijkstra is six orders of magnitude too slow.</strong> Contraction hierarchies precompute shortcuts and search only upward in node rank, giving exact shortest paths in about a thousand node visits.</li>
+<li>The price of that speed is <strong>weights baked into preprocessing</strong>. Customisable contraction hierarchies restore live traffic by separating a one-off topology phase from a per-minute weight customisation.</li>
+<li>Weights layer as <strong>live speed → historical profile at arrival time → free-flow</strong>, with incidents overriding everything immediately.</li>
+<li>Traffic comes from <strong>users&rsquo; own GPS probes</strong>, map-matched with a Hidden Markov Model over the whole trace, aggregated with medians and a confidence threshold, and kept only in aggregate.</li>
+<li><strong>ETA is a learned correction</strong> on the summed segment times, because the error lives between segments — lights, queues and turns.</li>
+<li>The <strong>navigation client is a resilience component</strong>: it holds the route, the geometry and the corridor map so a trip survives tunnels and backend outages.</li>
+</ul>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/system-design/case-studies/proximity-service/">Designing a Proximity Service</a></li>
+<li><a href="/system-design/case-studies/nearby-friends/">Designing Nearby Friends</a></li>
+<li><a href="/system-design/case-studies/ride-sharing/">Designing a Ride-Sharing Service</a></li>
+<li><a href="/system-design/building-blocks/caching-strategies/">Caching Strategies</a></li>
+<li><a href="/system-design/building-blocks/back-of-the-envelope-estimation/">Back-of-the-Envelope Estimation</a></li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Alex Xu and Sahn Lam. <em>System Design Interview — An Insider&rsquo;s Guide, Volume 2</em>. Chapter on Google Maps.</li>
+<li>Robert Geisberger, Peter Sanders, Dominik Schultes and Daniel Delling. <em>Contraction Hierarchies: Faster and Simpler Hierarchical Routing in Road Networks</em> (2008) — the original paper.</li>
+<li>Julian Dibbelt, Ben Strasser and Dorothea Wagner. <em>Customizable Contraction Hierarchies</em> (2014) — the two-phase preprocessing this design relies on for live traffic.</li>
+<li>Paul Newson and John Krumm. <em>Hidden Markov Map Matching Through Noise and Sparseness</em> (2009) — the map-matching method described above.</li>
+<li>Hannah Bast et al. <em>Route Planning in Transportation Networks</em> (2016) — a survey comparing Dijkstra, ALT, contraction hierarchies and hub labelling with measured figures.</li>
+<li>OpenStreetMap wiki: slippy map tilenames, for the <code>{z}/{x}/{y}</code> scheme.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/nearby-friends/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Nearby friends</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/ride-sharing/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Ride Sharing</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/proximity-service/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Proximity Service</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/video-streaming/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Video Streaming</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/caching-strategies/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Caching strategies</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/system-design/case-studies/nearby-friends/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Nearby friends</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/system-design/case-studies/distributed-message-queue/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Distributed message queue</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#functional-requirements">Functional requirements</a></li>
+    <li><a href="#nonfunctional-requirements">Nonfunctional requirements</a></li>
+    <li><a href="#traffic-and-capacity-estimates">Traffic and capacity estimates</a></li>
+    <li><a href="#api-design">API design</a></li>
+    <li><a href="#data-model">Data model</a>
+      <ul>
+        <li><a href="#tiles">Tiles</a></li>
+        <li><a href="#the-road-network-as-a-graph">The road network as a graph</a></li>
+        <li><a href="#traffic">Traffic</a></li>
+      </ul>
+    </li>
+    <li><a href="#why-dijkstra-is-not-the-answer">Why Dijkstra is not the answer</a>
+      <ul>
+        <li><a href="#contraction-hierarchies-in-one-page">Contraction hierarchies, in one page</a></li>
+      </ul>
+    </li>
+    <li><a href="#deep-dive-live-traffic-against-precomputed-shortcuts">Deep dive: live traffic against precomputed shortcuts</a></li>
+    <li><a href="#deep-dive-traffic-from-gps-probes">Deep dive: traffic from GPS probes</a></li>
+    <li><a href="#deep-dive-eta-prediction">Deep dive: ETA prediction</a></li>
+    <li><a href="#high-level-architecture">High-level architecture</a></li>
+    <li><a href="#component-responsibilities">Component responsibilities</a></li>
+    <li><a href="#data-flow">Data flow</a></li>
+    <li><a href="#scaling">Scaling</a></li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#security">Security</a></li>
+    <li><a href="#observability">Observability</a></li>
+    <li><a href="#bottlenecks">Bottlenecks</a></li>
+    <li><a href="#design-alternatives">Design alternatives</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">System Design Interview Knowledge Hub</p>
+      <p>Frame the problem. Size it. Defend the design.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/system-design/about/">About &amp; conventions</a></li><li><a href="/system-design/tags/">All tags</a></li>
+      <li><a href="/system-design/index.xml">RSS feed</a></li>
+      <li><a href="/system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/system-design/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+<script src="/system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

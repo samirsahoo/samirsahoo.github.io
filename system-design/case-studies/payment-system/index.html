@@ -1,0 +1,805 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Designing a Payment System · System Design Interview Knowledge Hub</title>
+<meta name="description" content="A payment system designed with the 18-step framework: pay-in and pay-out flows, payment service, executor, PSP integration with hosted payment pages, wallet and double-entry ledger, exactly-once execution through retries plus idempotency keys, handling unknown outcomes, reconciliation with settlement files, clearing and settlement, and payment security.">
+<link rel="canonical" href="https://samirsahoo.github.io/system-design/case-studies/payment-system/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="System Design Interview Knowledge Hub">
+<meta property="og:title" content="Designing a Payment System">
+<meta property="og:description" content="A payment system designed with the 18-step framework: pay-in and pay-out flows, payment service, executor, PSP integration with hosted payment pages, wallet and double-entry ledger, exactly-once execution through retries plus idempotency keys, handling unknown outcomes, reconciliation with settlement files, clearing and settlement, and payment security.">
+<meta property="og:url" content="https://samirsahoo.github.io/system-design/case-studies/payment-system/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Designing a Payment System">
+<meta name="twitter:description" content="A payment system designed with the 18-step framework: pay-in and pay-out flows, payment service, executor, PSP integration with hosted payment pages, wallet and double-entry ledger, exactly-once execution through retries plus idempotency keys, handling unknown outcomes, reconciliation with settlement files, clearing and settlement, and payment security.">
+<meta name="keywords" content="system-design, case-study, payments, idempotency, ledger, reconciliation">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"A payment system designed with the 18-step framework: pay-in and pay-out flows, payment service, executor, PSP integration with hosted payment pages, wallet and double-entry ledger, exactly-once execution through retries plus idempotency keys, handling unknown outcomes, reconciliation with settlement files, clearing and settlement, and payment security.","headline":"Designing a Payment System","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, case-study, payments, idempotency, ledger, reconciliation","proficiencyLevel":"Advanced","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/case-studies/payment-system/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/","name":"System Design Case Studies","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/payment-system/","name":"Payment System","position":3}]}
+</script>
+
+<link rel="icon" href="/system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/system-design/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-case-studies">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/system-design/" aria-label="System Design Interview Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/system-design/search/" method="get" data-index="/system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/system-design/learning-paths/">Learning paths</a>
+      <a href="/system-design/glossary/">Glossary</a>
+      <a href="/system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/learning-paths/">Learning Paths</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/learning-paths/system-design-interview/">System design interview</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/building-blocks/">System Design Building Blocks</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/back-of-the-envelope-estimation/">Back-of-the-envelope estimation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/scaling-from-zero-to-millions/">Scaling to millions of users</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/load-balancing/">Load balancing and proxies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/caching-strategies/">Caching strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/consistent-hashing/">Consistent hashing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/cap-theorem-and-pacelc/">CAP and PACELC</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/choosing-a-database/">Choosing a database</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/unique-id-generation/">Unique ID generation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Queues and delivery semantics</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/real-time-communication/">Real-time communication</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/deployment-strategies/">Deployment strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/security-fundamentals/">Security fundamentals</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/dns-and-web-request-lifecycle/">DNS and the request lifecycle</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/probabilistic-data-structures/">Probabilistic data structures</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/system-design/case-studies/">System Design Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/order-management-system/">Order Management System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/url-shortener/">URL Shortener</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/rate-limiter/">Rate Limiter</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/payment-system/" aria-current="page">Payment System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/proximity-service/">Proximity Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/chat-system/">Chat System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/news-feed/">News Feed</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/notification-service/">Notification Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/video-streaming/">Video Streaming</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/web-crawler/">Web Crawler</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/search-autocomplete/">Search Autocomplete</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-key-value-store/">Distributed Key-Value Store</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/collaborative-editing/">Collaborative Editing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/stock-exchange/">Stock Exchange</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ride-sharing/">Ride Sharing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/metrics-monitoring/">Metrics and Alerting</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/flash-sale/">Flash Sale</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/file-storage-sync/">File Storage and Sync</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/gaming-leaderboard/">Gaming leaderboard</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/hotel-reservation/">Hotel reservation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/nearby-friends/">Nearby friends</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/maps-and-routing/">Maps and routing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-message-queue/">Distributed message queue</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ad-click-aggregation/">Ad click aggregation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-email/">Distributed email</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/object-storage/">Object storage</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/digital-wallet/">Digital wallet</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/system-design/">Home</a></li>
+    <li><a href="/system-design/case-studies/">System Design Case Studies</a></li>
+    <li><span aria-current="page">Payment System</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Designing a Payment System</h1><p class="article__lede" itemprop="description">A payment system designed with the 18-step framework: pay-in and pay-out flows, payment service, executor, PSP integration with hosted payment pages, wallet and double-entry ledger, exactly-once execution through retries plus idempotency keys, handling unknown outcomes, reconciliation with settlement files, clearing and settlement, and payment security.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--advanced">Advanced</span></li>
+  <li>16 min read</li>
+  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/case-study/">#Case-Study</a><a class="tag" href="/system-design/tags/payments/">#Payments</a><a class="tag" href="/system-design/tags/idempotency/">#Idempotency</a><a class="tag" href="/system-design/tags/ledger/">#Ledger</a><a class="tag" href="/system-design/tags/reconciliation/">#Reconciliation</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/system-design/introduction/">Introduction</a>, <a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Queues and delivery semantics</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#functional-requirements">Functional requirements</a></li>
+    <li><a href="#nonfunctional-requirements">Nonfunctional requirements</a></li>
+    <li><a href="#capacity-estimates">Capacity estimates</a></li>
+    <li><a href="#money-movement-clearing-and-settlement">Money movement: clearing and settlement</a></li>
+    <li><a href="#api-design">API design</a></li>
+    <li><a href="#data-model">Data model</a></li>
+    <li><a href="#high-level-architecture">High-level architecture</a></li>
+    <li><a href="#component-responsibilities">Component responsibilities</a></li>
+    <li><a href="#data-flow-pay-in">Data flow (pay-in)</a></li>
+    <li><a href="#avoiding-double-charges-exactly-once">Avoiding double charges: exactly-once</a></li>
+    <li><a href="#the-ledger-double-entry-bookkeeping">The ledger: double-entry bookkeeping</a></li>
+    <li><a href="#reconciliation">Reconciliation</a></li>
+    <li><a href="#pay-out">Pay-out</a></li>
+    <li><a href="#deep-dive-the-states-a-payment-can-be-in-and-why-failed-is-the-dangerous-one">Deep dive: the states a payment can be in, and why &ldquo;failed&rdquo; is the dangerous one</a></li>
+    <li><a href="#deep-dive-idempotency-that-holds-under-concurrency">Deep dive: idempotency that holds under concurrency</a>
+      <ul>
+        <li><a href="#idempotency-is-needed-in-three-places-not-one">Idempotency is needed in three places, not one</a></li>
+        <li><a href="#why-the-ledger-makes-all-of-this-verifiable">Why the ledger makes all of this verifiable</a></li>
+      </ul>
+    </li>
+    <li><a href="#database-selection">Database selection</a></li>
+    <li><a href="#scaling">Scaling</a></li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#security">Security</a></li>
+    <li><a href="#observability">Observability</a></li>
+    <li><a href="#bottlenecks">Bottlenecks</a></li>
+    <li><a href="#design-alternatives">Design alternatives</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="overview">Overview<a class="heading-anchor" href="#overview" aria-label="Link to this section">#</a></h2>
+<p>When a customer clicks <strong>Buy</strong>, money must move from the buyer to the marketplace (<strong>pay-in</strong>), and later from the marketplace to sellers (<strong>pay-out</strong>). The payment system records every movement correctly, never charges twice, never loses money, and can prove it. Correctness matters far more than raw throughput. This design follows the <a href="/system-design/introduction/">18-step framework</a>.</p>
+<h2 id="functional-requirements">Functional requirements<a class="heading-anchor" href="#functional-requirements" aria-label="Link to this section">#</a></h2>
+<ol>
+<li><strong>Pay-in:</strong> charge a buyer&rsquo;s card (or wallet) for a checkout, which may contain orders from several sellers.</li>
+<li><strong>Pay-out:</strong> transfer money to sellers on a schedule.</li>
+<li>Record balances for sellers (wallet) and every money movement (ledger).</li>
+<li>Refunds and chargebacks.</li>
+<li><strong>Reconciliation</strong> with payment providers and banks.</li>
+</ol>
+<p>Card processing itself is delegated to a <strong>payment service provider (PSP)</strong> such as Stripe, Adyen or PayPal; we do not connect directly to card networks.</p>
+<h2 id="nonfunctional-requirements">Nonfunctional requirements<a class="heading-anchor" href="#nonfunctional-requirements" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Correctness:</strong> no double charges, no lost payments; every cent accounted for.</li>
+<li><strong>Reliability and fault tolerance:</strong> external calls fail and time out; the system must recover to a correct state.</li>
+<li><strong>Auditability:</strong> immutable history of every state change.</li>
+<li><strong>Security and compliance:</strong> PCI DSS scope minimised; card data never stored by us.</li>
+<li><strong>Throughput is modest:</strong> 1 million transactions/day ≈ 12 TPS average (peaks ×10). A relational database handles this easily.</li>
+</ul>
+<h2 id="capacity-estimates">Capacity estimates<a class="heading-anchor" href="#capacity-estimates" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Assumption</th>
+      <th>Value</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Transactions per day</td>
+      <td>1 million</td>
+    </tr>
+    <tr>
+      <td>Peak factor</td>
+      <td>10×</td>
+    </tr>
+    <tr>
+      <td>Ledger entries per transaction</td>
+      <td>~4 (double entry, fees)</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<ul>
+<li>Peak ≈ <strong>120 TPS</strong>; ledger writes ≈ 500/s peak.</li>
+<li>Storage: 4 M ledger rows/day × 200 bytes ≈ 0.8 GB/day ≈ <strong>300 GB/year</strong> — one relational primary with replicas, partitioned by month.</li>
+</ul>
+<p>The design is driven by correctness, not scale.</p>
+<h2 id="money-movement-clearing-and-settlement">Money movement: clearing and settlement<a class="heading-anchor" href="#money-movement-clearing-and-settlement" aria-label="Link to this section">#</a></h2>
+<p>Two concepts from the banking side shape the design:</p>
+<ul>
+<li><strong>Clearing</strong> calculates who owes whom how much (netting: if Bank A owes Bank B $100 and B owes A $500, B pays A a net $400).</li>
+<li><strong>Settlement</strong> is when real money moves between banks&rsquo; reserve accounts at a settlement bank.</li>
+</ul>
+<p>So &ldquo;payment succeeded&rdquo; from the PSP means the card was authorised and captured; the money actually reaches our bank account days later in a <strong>settlement</strong>, accompanied by a <strong>settlement file</strong>. Our records must match those files.</p>
+<h2 id="api-design">API design<a class="heading-anchor" href="#api-design" aria-label="Link to this section">#</a></h2>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-http" data-lang="http"><span class="line"><span class="cl"><span class="err">POST /v1/payments
+</span></span></span><span class="line"><span class="cl"><span class="err">Idempotency-Key: 8d2f0a8e-6c3b-4b8f-9b33-0b2c1f6a7e10
+</span></span></span><span class="line"><span class="cl"><span class="err">
+</span></span></span><span class="line"><span class="cl"><span class="err">{
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;checkoutId&#34;: &#34;chk_123&#34;,
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;buyerId&#34;: &#34;u_42&#34;,
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;currency&#34;: &#34;EUR&#34;,
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;orders&#34;: [
+</span></span></span><span class="line"><span class="cl"><span class="err">    { &#34;orderId&#34;: &#34;o_1&#34;, &#34;sellerId&#34;: &#34;s_7&#34;, &#34;amount&#34;: &#34;49.90&#34; },
+</span></span></span><span class="line"><span class="cl"><span class="err">    { &#34;orderId&#34;: &#34;o_2&#34;, &#34;sellerId&#34;: &#34;s_9&#34;, &#34;amount&#34;: &#34;15.00&#34; }
+</span></span></span><span class="line"><span class="cl"><span class="err">  ]
+</span></span></span><span class="line"><span class="cl"><span class="err">}
+</span></span></span><span class="line"><span class="cl"><span class="err">
+</span></span></span><span class="line"><span class="cl"><span class="err">202 Accepted   { &#34;paymentId&#34;: &#34;pay_789&#34;, &#34;status&#34;: &#34;PENDING&#34;, &#34;redirectUrl&#34;: &#34;https://psp.example/hosted/...&#34; }
+</span></span></span></code></pre></div><div class="highlight"><pre tabindex="0" class="chroma"><code class="language-http" data-lang="http"><span class="line"><span class="cl"><span class="err">GET /v1/payments/pay_789   →   { &#34;status&#34;: &#34;SUCCEEDED&#34;, &#34;orders&#34;: [ ... ] }
+</span></span></span><span class="line"><span class="cl"><span class="err">POST /v1/webhooks/psp      ←   PSP notifies the final outcome (signed)
+</span></span></span></code></pre></div><p>Amounts are decimals in strings (or integers in minor units), never floating point.</p>
+<h2 id="data-model">Data model<a class="heading-anchor" href="#data-model" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Table</th>
+      <th>Key columns</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>payment_event</code></td>
+      <td><code>checkout_id</code> (unique), <code>buyer_id</code>, <code>status</code>, <code>created_at</code></td>
+    </tr>
+    <tr>
+      <td><code>payment_order</code></td>
+      <td><code>payment_order_id</code>, <code>checkout_id</code>, <code>seller_id</code>, <code>amount</code>, <code>currency</code>, <code>status</code>, <strong><code>idempotency_key</code> (unique)</strong>, <code>psp_token</code>, <code>attempts</code>, <code>ledger_updated</code>, <code>wallet_updated</code></td>
+    </tr>
+    <tr>
+      <td><code>ledger_entry</code></td>
+      <td><code>entry_id</code>, <code>transaction_id</code>, <code>account</code>, <code>debit</code>, <code>credit</code>, <code>currency</code>, <code>created_at</code> (append-only)</td>
+    </tr>
+    <tr>
+      <td><code>wallet</code></td>
+      <td><code>seller_id</code>, <code>balance</code>, <code>version</code></td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><code>payment_order.status</code> moves through a <a href="https://samirsahoo.github.io/design-patterns-hub/design-patterns/behavioral/state/" rel="noopener">state machine</a>: <code>NOT_STARTED → EXECUTING → SUCCEEDED | FAILED</code> (with <code>UNKNOWN</code> for timeouts awaiting resolution).</p>
+<h2 id="high-level-architecture">High-level architecture<a class="heading-anchor" href="#high-level-architecture" aria-label="Link to this section">#</a></h2>
+<p class="interactive-diagram">
+  <a class="button" href="/system-design/diagrams/payment-system.html">Open the interactive diagram: Payment system pay-in flow</a>
+  <span class="interactive-diagram__note">Standalone page with zoom, light/dark themes and SVG/PNG export, generated with Archify.</span>
+</p>
+
+<figure class="diagram" aria-label="Payment system: pay-in flow"><figcaption class="diagram__title">Payment system: pay-in flow</figcaption>
+  <pre class="mermaid">flowchart LR
+    U((Buyer)) --&gt; CO[Checkout / order service]
+    CO -- &#34;payment event&#34; --&gt; PS[Payment service]
+    PS --&gt; DB[(Payments DB)]
+    PS --&gt; PE[Payment executor]
+    PE --&gt; PSP[PSP&lt;br/&gt;Stripe / Adyen]
+    PSP -. &#34;webhook: outcome&#34; .-&gt; PS
+    PS --&gt; W[Wallet service]
+    PS --&gt; L[Ledger service]
+    W --&gt; WDB[(Wallet DB)]
+    L --&gt; LDB[(Ledger DB&lt;br/&gt;append-only)]
+    BANK[(PSP / bank&lt;br/&gt;settlement files)] -. nightly .-&gt; R[Reconciliation]
+    R --&gt; LDB</pre>
+</figure>
+<h2 id="component-responsibilities">Component responsibilities<a class="heading-anchor" href="#component-responsibilities" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Payment service:</strong> accepts payment events, validates and risk-checks them, stores them, and orchestrates the steps (a saga orchestrator).</li>
+<li><strong>Payment executor:</strong> executes one payment order via the PSP; owns retries and idempotency toward the PSP.</li>
+<li><strong>PSP:</strong> moves money from the card; hosts the payment page so card data never touches our servers.</li>
+<li><strong>Wallet:</strong> sellers&rsquo; balances.</li>
+<li><strong>Ledger:</strong> the financial source of truth, recorded with <strong>double-entry bookkeeping</strong>.</li>
+<li><strong>Reconciliation:</strong> compares our records with PSP and bank settlement files.</li>
+</ul>
+<h2 id="data-flow-pay-in">Data flow (pay-in)<a class="heading-anchor" href="#data-flow-pay-in" aria-label="Link to this section">#</a></h2>
+<p>The pay-in sequence, step by step:</p>
+<ol>
+<li>The buyer clicks Buy; a <strong>payment event</strong> goes to the payment service.</li>
+<li>The payment service stores the event.</li>
+<li>One event can contain <strong>several payment orders</strong> (one per seller); the service calls the executor for each.</li>
+<li>The executor stores each payment order (<code>NOT_STARTED</code>).</li>
+<li>The executor calls the PSP (registering the order with our idempotency key; the buyer enters card details on the PSP&rsquo;s <strong>hosted payment page</strong>).</li>
+<li>On success, the payment service updates the seller&rsquo;s <strong>wallet</strong> balance.</li>
+<li>The wallet service stores the new balance (optimistic locking on <code>version</code>).</li>
+<li>The payment service calls the <strong>ledger</strong>.</li>
+<li>The ledger appends the entries.</li>
+<li>Nightly, the PSP and banks send <strong>settlement files</strong>, which reconciliation compares against the ledger.</li>
+</ol>
+<p>Steps 6–9 are driven from durable state (an outbox), so a crash between them resumes rather than skipping or repeating.</p>
+<h2 id="avoiding-double-charges-exactly-once">Avoiding double charges: exactly-once<a class="heading-anchor" href="#avoiding-double-charges-exactly-once" aria-label="Link to this section">#</a></h2>
+<p>The most serious failure is charging a customer twice. An operation is executed <strong>exactly once</strong> if it is executed <strong>at least once</strong> and <strong>at most once</strong> at the same time:</p>
+<ul>
+<li><strong>At least once — retries.</strong> Network errors and timeouts are retried with exponential backoff (and jitter), up to a limit, then the order goes to a dead-letter queue for investigation.</li>
+<li><strong>At most once — idempotency.</strong> Every request carries an <strong>idempotency key</strong> (a UUID generated by the client per payment attempt, sent as the <code>Idempotency-Key</code> header and stored with a unique constraint). A repeated request with the same key returns the stored result instead of charging again. The executor passes its own idempotency key to the PSP, which deduplicates too (Stripe and PayPal support this).</li>
+</ul>
+<figure class="diagram" aria-label="A retry after a timeout does not double charge"><figcaption class="diagram__title">A retry after a timeout does not double charge</figcaption>
+  <pre class="mermaid">sequenceDiagram
+    participant E as Payment executor
+    participant P as PSP
+    E-&gt;&gt;P: charge(order o_1, key K)
+    P-&gt;&gt;P: charge card ✔
+    P--xE: response lost (timeout)
+    Note over E: outcome UNKNOWN — retry with the same key
+    E-&gt;&gt;P: charge(order o_1, key K)
+    P--&gt;&gt;E: already processed: SUCCEEDED (no new charge)</pre>
+</figure>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">A timeout is not a failure</span></p>
+  <div class="callout__body"><p>When a call to the PSP times out, the charge may have happened. Mark the order <code>UNKNOWN</code>, then retry with the <strong>same</strong> idempotency key or query the PSP for the status. Never retry with a new key, and never report failure to the user until the outcome is known.</p></div>
+</aside><p>Within our own database, the idempotency key&rsquo;s <strong>unique constraint</strong> makes concurrent duplicate requests safe: the second insert fails, and the API returns the first request&rsquo;s result.</p>
+<h2 id="the-ledger-double-entry-bookkeeping">The ledger: double-entry bookkeeping<a class="heading-anchor" href="#the-ledger-double-entry-bookkeeping" aria-label="Link to this section">#</a></h2>
+<p>Every transaction is recorded as at least two entries whose debits and credits are equal, so the sum of all entries is always zero. Paying 100 EUR for an order:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Account</th>
+      <th>Debit</th>
+      <th>Credit</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Buyer (card via PSP)</td>
+      <td>100.00</td>
+      <td></td>
+    </tr>
+    <tr>
+      <td>Seller payable (s_7)</td>
+      <td></td>
+      <td>95.00</td>
+    </tr>
+    <tr>
+      <td>Platform fee revenue</td>
+      <td></td>
+      <td>5.00</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The ledger is <strong>append-only</strong>: corrections are new entries (a refund reverses with opposite entries), never updates. This gives an audit trail and makes errors detectable: if the books do not balance, something is wrong.</p>
+<h2 id="reconciliation">Reconciliation<a class="heading-anchor" href="#reconciliation" aria-label="Link to this section">#</a></h2>
+<p>Reconciliation compares records across systems to confirm amounts match: the order system ($200 purchase), the PSP&rsquo;s transaction record ($200), and the ledger (debit buyer $200, credit seller $200). It is often called the most painful part of payments. Typical problems and remedies:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Problem</th>
+      <th>Remedy</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Different data formats (<code>2022/01/01</code> vs <code>Jan 1, 2022</code>)</td>
+      <td>A normalisation layer transforming every source into one format</td>
+    </tr>
+    <tr>
+      <td>Massive data volume</td>
+      <td>Batch processing (end of day, Spark) or streaming (Flink) for near-real-time reconciliation</td>
+    </tr>
+    <tr>
+      <td><strong>Cut-off time differences</strong> (23:59:55 internally, 00:00:30 at the PSP)</td>
+      <td>Classify as a <strong>temporary break</strong>; re-run against the next day&rsquo;s file before raising it</td>
+    </tr>
+    <tr>
+      <td>Real discrepancies</td>
+      <td>Classify (fixable automatically, fixable manually, unknown) and route to finance operations</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Even with exactly-once processing inside our system, discrepancies arise from external systems, so reconciliation is always required.</p>
+<h2 id="pay-out">Pay-out<a class="heading-anchor" href="#pay-out" aria-label="Link to this section">#</a></h2>
+<p>On a schedule (daily or weekly), the system aggregates each seller&rsquo;s available balance, creates pay-out orders, and calls a pay-out provider or bank transfer API — with the same idempotency, state machine and ledger entries as pay-in. Cross-currency pay-outs go through <strong>foreign exchange</strong>: the provider sells one currency from a funding pool and pays out in the seller&rsquo;s currency, and the FX rate and fee become ledger entries.</p>
+<h2 id="deep-dive-the-states-a-payment-can-be-in-and-why-failed-is-the-dangerous-one">Deep dive: the states a payment can be in, and why &ldquo;failed&rdquo; is the dangerous one<a class="heading-anchor" href="#deep-dive-the-states-a-payment-can-be-in-and-why-failed-is-the-dangerous-one" aria-label="Link to this section">#</a></h2>
+<p>A payment is a state machine crossing a boundary you do not control. The states that cause incidents are the ambiguous ones.</p>
+<figure class="diagram" aria-label="Payment state machine, with the ambiguous state made explicit"><figcaption class="diagram__title">Payment state machine, with the ambiguous state made explicit</figcaption>
+  <pre class="mermaid">stateDiagram-v2
+    [*] --&gt; Created
+    Created --&gt; Authorising: submit to PSP
+    Authorising --&gt; Authorised: approved
+    Authorising --&gt; Declined: declined by issuer
+    Authorising --&gt; Unknown: timeout / no response
+    Unknown --&gt; Authorised: reconciliation finds it succeeded
+    Unknown --&gt; Declined: reconciliation finds it failed
+    Authorised --&gt; Captured: funds taken
+    Authorised --&gt; Expired: not captured in time
+    Captured --&gt; Refunding: refund requested
+    Refunding --&gt; Refunded
+    Captured --&gt; Disputed: chargeback raised
+    Disputed --&gt; Captured: dispute won
+    Disputed --&gt; Refunded: dispute lost
+    Declined --&gt; [*]
+    Refunded --&gt; [*]
+    Expired --&gt; [*]</pre>
+</figure>
+<p><strong><code>Unknown</code> is the state most designs omit, and it is the one that loses money.</strong> When a call to the payment provider times out, three things are possible: the request never arrived, it arrived and was declined, or it arrived and <strong>succeeded</strong> and the response was lost. The system cannot tell them apart, and treating a timeout as a failure is the single most expensive mistake available — it means a customer was charged and has no order.</p>
+<p>Three rules follow:</p>
+<ol>
+<li><strong>Write the attempt before making the call.</strong> The payment intent, with its idempotency key and the provider reference, is persisted <em>before</em> the request leaves. Otherwise a timeout leaves no record to reconcile against, and the money is unfindable.</li>
+<li><strong>A timeout transitions to <code>Unknown</code>, never to <code>Declined</code>.</strong> <code>Unknown</code> is a work item: query the provider for the status of that idempotency key, and resolve. Marking it failed closes the case on a payment that may have succeeded.</li>
+<li><strong>Retry with the same idempotency key.</strong> The provider recognises the duplicate and returns the original outcome rather than charging again. This is why providers offer idempotency keys at all, and why using a fresh key per retry is a double-charge waiting to happen.</li>
+</ol>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Timeout handling</th>
+      <th>Outcome if the charge actually succeeded</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Treat as declined, show an error</td>
+      <td>Customer charged, no order. Discovered by the customer, not by you</td>
+    </tr>
+    <tr>
+      <td>Retry with a new idempotency key</td>
+      <td><strong>Charged twice</strong></td>
+    </tr>
+    <tr>
+      <td>Retry with the same key</td>
+      <td>Provider returns the original result. Correct</td>
+    </tr>
+    <tr>
+      <td>Mark <code>Unknown</code>, reconcile by status query</td>
+      <td>Correct, and works even if the retry also times out</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--warning" role="note">
+  <p class="callout__title"><span class="callout__label">Warning</span><span class="callout__heading">The two divergences that must alert, not log</span></p>
+  <div class="callout__body"><p>A <strong>captured payment with no order</strong>, and an <strong>order marked paid with no captured payment</strong>. Both mean the system&rsquo;s view and the money&rsquo;s location disagree. Neither can be allowed to sit in a log file: each one is a customer who was charged for nothing or who received something for free, and the count of them should be a dashboard someone watches.</p></div>
+</aside><h2 id="deep-dive-idempotency-that-holds-under-concurrency">Deep dive: idempotency that holds under concurrency<a class="heading-anchor" href="#deep-dive-idempotency-that-holds-under-concurrency" aria-label="Link to this section">#</a></h2>
+<p>An idempotency key alone is not enough. The mechanism has to survive two requests with the same key arriving at the same instant, which is exactly what an impatient user double-clicking produces.</p>
+<p>The naive implementation checks for the key, finds nothing, and proceeds — and so does the concurrent twin. Two charges.</p>
+<p>The correct implementation makes the <strong>insert itself</strong> the mutual exclusion:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-sql" data-lang="sql"><span class="line"><span class="cl"><span class="k">BEGIN</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="k">INSERT</span><span class="w"> </span><span class="k">INTO</span><span class="w"> </span><span class="n">payment_attempt</span><span class="w"> </span><span class="p">(</span><span class="n">idempotency_key</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">,</span><span class="w"> </span><span class="n">request_fingerprint</span><span class="p">,</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                             </span><span class="n">amount</span><span class="p">,</span><span class="w"> </span><span class="n">currency</span><span class="p">,</span><span class="w"> </span><span class="n">created_at</span><span class="p">)</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="k">VALUES</span><span class="w"> </span><span class="p">(:</span><span class="k">key</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;IN_PROGRESS&#39;</span><span class="p">,</span><span class="w"> </span><span class="p">:</span><span class="n">fingerprint</span><span class="p">,</span><span class="w"> </span><span class="mi">2500</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;EUR&#39;</span><span class="p">,</span><span class="w"> </span><span class="n">now</span><span class="p">());</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c1">-- UNIQUE (idempotency_key): the losing request fails here, atomically
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="k">COMMIT</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c1">-- only the winner proceeds to call the provider
+</span></span></span></code></pre></div><p>Four cases must then be handled, and all four appear in production:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>State found for the key</th>
+      <th>Correct response</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>No row</td>
+      <td>Insert and proceed</td>
+    </tr>
+    <tr>
+      <td><code>IN_PROGRESS</code></td>
+      <td>Return &ldquo;in progress, retry shortly&rdquo; — <strong>do not</strong> start a second attempt</td>
+    </tr>
+    <tr>
+      <td>Terminal (<code>CAPTURED</code>, <code>DECLINED</code>)</td>
+      <td>Return the <strong>stored original response</strong>, byte for byte</td>
+    </tr>
+    <tr>
+      <td>Row exists, different request fingerprint</td>
+      <td>Reject with a distinct error: the key is being reused for a different request</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The fingerprint check is the one most often skipped. Without it, a client bug that reuses a key for a different amount silently returns the old result, so the second payment never happens and nobody notices until reconciliation.</p>
+<p><strong>Scope and lifetime.</strong> Keys are unique per merchant or API client, not globally, and retained long enough to cover any realistic retry window — at least 24 hours, and longer where a key is tied to a user action that might be retried the next day.</p>
+<h3 id="idempotency-is-needed-in-three-places-not-one">Idempotency is needed in three places, not one<a class="heading-anchor" href="#idempotency-is-needed-in-three-places-not-one" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Boundary</th>
+      <th>Key</th>
+      <th>Protects against</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Client to payment service</td>
+      <td>Client-generated <code>Idempotency-Key</code></td>
+      <td>A user double-clicking, or a mobile client retrying after a timeout</td>
+    </tr>
+    <tr>
+      <td>Payment service to provider</td>
+      <td>The same key passed through, or a derived one</td>
+      <td>The service retrying a timed-out provider call</td>
+    </tr>
+    <tr>
+      <td>Provider webhook to payment service</td>
+      <td>The provider&rsquo;s event id</td>
+      <td>The provider redelivering a webhook, which they all do</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Webhook idempotency is the one most commonly forgotten. Providers deliver notifications at least once and will redeliver on any non-2xx response, so a webhook handler that credits an order on every delivery will credit it several times. Record the provider&rsquo;s event id and make the handler a no-op on a repeat.</p>
+<h3 id="why-the-ledger-makes-all-of-this-verifiable">Why the ledger makes all of this verifiable<a class="heading-anchor" href="#why-the-ledger-makes-all-of-this-verifiable" aria-label="Link to this section">#</a></h3>
+<p>The double-entry ledger described above is what turns these rules from hopes into checks. Because every movement is two entries summing to zero, the system can continuously assert that <code>SUM(credits) - SUM(debits) = 0</code>, and that the settlement account&rsquo;s balance matches the provider&rsquo;s reported balance. A double charge, a lost capture or a missing refund shows up as a non-zero result in arithmetic rather than as a customer complaint — which is the entire argument for not storing a mutable balance.</p>
+<h2 id="database-selection">Database selection<a class="heading-anchor" href="#database-selection" aria-label="Link to this section">#</a></h2>
+<p>A <strong>relational database</strong> with ACID transactions, unique constraints, and serializable or carefully locked updates for wallets. Proven, auditable, and sufficient for the throughput. Ledger tables partitioned by time; backups and point-in-time recovery mandatory. See <a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/transactions-and-isolation/" rel="noopener">Transactions and Isolation Levels</a>.</p>
+<h2 id="scaling">Scaling<a class="heading-anchor" href="#scaling" aria-label="Link to this section">#</a></h2>
+<p>Scale is modest; prefer simplicity. Read replicas for reporting; partition ledger tables by month; separate the reconciliation workload (batch on replicas or a warehouse). Asynchronous processing between steps through a durable queue (Kafka) with idempotent consumers.</p>
+<h2 id="failure-handling">Failure handling<a class="heading-anchor" href="#failure-handling" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Failure</th>
+      <th>Handling</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>PSP timeout</td>
+      <td>Mark <code>UNKNOWN</code>; retry with the same idempotency key or query status; webhook confirms</td>
+    </tr>
+    <tr>
+      <td>PSP down</td>
+      <td>Circuit breaker; queue payment orders; optionally route to a backup PSP</td>
+    </tr>
+    <tr>
+      <td>Crash between wallet and ledger updates</td>
+      <td>Steps driven from the outbox and order flags (<code>wallet_updated</code>, <code>ledger_updated</code>); resumption is idempotent</td>
+    </tr>
+    <tr>
+      <td>Webhook delivered twice or out of order</td>
+      <td>Verify signature; deduplicate by event ID; apply state transitions only forward</td>
+    </tr>
+    <tr>
+      <td>Poison message</td>
+      <td>Dead-letter queue and manual review</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h2 id="security">Security<a class="heading-anchor" href="#security" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Hosted payment page / tokenisation:</strong> card details go directly to the PSP; we store only a token, which keeps us out of most PCI DSS scope.</li>
+<li>HTTPS everywhere, mTLS between internal services; <strong>signed webhooks</strong> (HMAC) verified on receipt (see <a href="/system-design/building-blocks/security-fundamentals/">Security Fundamentals</a>).</li>
+<li>Encryption at rest, strict access control and audit logs for the payments database.</li>
+<li>Fraud and risk checks before execution (velocity limits, device fingerprinting, 3-D Secure).</li>
+<li>Protection against request tampering: amounts computed server-side from orders, never trusted from the client.</li>
+</ul>
+<h2 id="observability">Observability<a class="heading-anchor" href="#observability" aria-label="Link to this section">#</a></h2>
+<p>Payment success rate per PSP and method, latency, count of orders in <code>UNKNOWN</code>, retry and DLQ volumes, reconciliation break counts and ageing, ledger balance checks (sum of entries = 0) as a continuous invariant check.</p>
+<h2 id="bottlenecks">Bottlenecks<a class="heading-anchor" href="#bottlenecks" aria-label="Link to this section">#</a></h2>
+<p>Hot wallet rows for very large sellers (serialise updates or shard balances into sub-accounts), and the PSP&rsquo;s rate limits.</p>
+<h2 id="design-alternatives">Design alternatives<a class="heading-anchor" href="#design-alternatives" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Synchronous charge in the checkout request</strong> — simpler, but timeouts leave the user and system in doubt; an asynchronous flow with webhooks is more robust.</li>
+<li><strong>Event-sourced ledger</strong> with a stream processor maintaining balances.</li>
+<li><strong>Choreographed saga</strong> instead of the orchestrating payment service; orchestration is clearer for money flows.</li>
+</ul>
+<h2 id="trade-offs">Trade-offs<a class="heading-anchor" href="#trade-offs" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Correctness over latency: payment confirmation may take seconds.</li>
+<li>Relational and simple over distributed and scalable, because volume is low and integrity is paramount.</li>
+<li>Asynchrony and reconciliation accept temporary inconsistency, resolved by explicit processes.</li>
+</ul>
+<h2 id="interview-follow-up-questions">Interview follow-up questions<a class="heading-anchor" href="#interview-follow-up-questions" aria-label="Link to this section">#</a></h2>
+<p><strong>How do you prevent a double charge if the user clicks Pay twice?</strong> The client sends the same idempotency key for the same checkout attempt; the unique constraint on the key and the PSP&rsquo;s idempotency return the first result.</p>
+<p><strong>What if the PSP charged the card but our database update failed?</strong> The webhook or a status query discovers the success; reconciliation catches anything still missing.</p>
+<p><strong>Why not store balances only, without a ledger?</strong> Balances alone cannot explain how they were reached, cannot be audited, and errors are undetectable; the ledger is the source of truth and balances are derived.</p>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>A call to the payment provider times out. What state does the payment move to, and why does it matter?</strong> <code>Unknown</code>, never <code>Declined</code>. A timeout means the charge may have succeeded with the response lost, so marking it failed leaves a customer charged with no order — and nobody finds out until the customer complains. <code>Unknown</code> is a work item resolved by querying the provider for that idempotency key.</p>
+<p><strong>Why must the payment attempt be written before the provider is called?</strong> Because a timeout with no persisted record leaves nothing to reconcile against: there is no idempotency key to query and no reference to match the money to. Persisting the intent first is what makes the ambiguous case recoverable.</p>
+<p><strong>Two requests with the same idempotency key arrive simultaneously. What stops both from charging?</strong> The insert itself: a unique constraint on the key means one request commits and the other fails atomically at that point. Checking for the key and then proceeding is a race, and a user double-clicking produces exactly that race.</p>
+<p><strong>What does the request fingerprint check catch?</strong> A client reusing an idempotency key for a <em>different</em> request. Without it, the second payment silently returns the first one&rsquo;s stored result, so the charge never happens and the discrepancy only appears at reconciliation.</p>
+<p><strong>Where are the three places idempotency is needed?</strong> Client to payment service (double-clicks and mobile retries), payment service to provider (retrying a timed-out call with the <em>same</em> key), and provider webhook to payment service (providers redeliver notifications, so the handler must be a no-op on a repeated event id).</p>
+<p><strong>Which two divergences must raise an alert rather than a log line?</strong> A captured payment with no order, and an order marked paid with no captured payment. Each one is a customer charged for nothing or given something for free, and the count belongs on a dashboard someone watches.</p>
+<p><strong>What does the double-entry ledger buy that a balance column cannot?</strong> A continuously checkable arithmetic invariant — every transaction&rsquo;s entries sum to zero, and each account&rsquo;s balance equals the sum of its entries. A double charge or a lost capture then appears as a non-zero result in a query rather than as a customer complaint.</p>
+<h2 id="summary">Summary<a class="heading-anchor" href="#summary" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Delegate card processing to a PSP with hosted pages; store tokens, not cards.</li>
+<li>Exactly-once = retries (at least once) + idempotency keys (at most once); a timeout means &ldquo;unknown&rdquo;.</li>
+<li>Record every movement in an append-only double-entry ledger.</li>
+<li>Reconcile with settlement files daily; discrepancies are normal and must be handled.</li>
+</ul>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/system-design/case-studies/order-management-system/">Designing an Order Management System</a></li>
+<li><a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Message Queues and Delivery Semantics</a></li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/transactions-and-isolation/" rel="noopener">Transactions and Isolation Levels</a></li>
+<li><a href="/system-design/building-blocks/security-fundamentals/">HTTPS, Password Storage and API Request Signing</a></li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Alex Xu. <em>ByteByteGo System Design Handbook</em>: design a payment system; avoid double charge; reconciliation; money movement; foreign exchange in payment; payment security.</li>
+<li>Alex Xu, Sahn Lam. <em>System Design Interview – An Insider&rsquo;s Guide, Volume 2</em>. Chapter: Payment system.</li>
+<li><a href="https://docs.stripe.com/api/idempotent_requests" rel="noopener">Stripe API: idempotent requests</a>.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/order-management-system/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Order Management System</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/security-fundamentals/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Security fundamentals</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/digital-wallet/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Digital wallet</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/hotel-reservation/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Hotel reservation</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/ad-click-aggregation/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Ad click aggregation</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/system-design/case-studies/rate-limiter/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Rate Limiter</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/system-design/case-studies/proximity-service/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Proximity Service</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#functional-requirements">Functional requirements</a></li>
+    <li><a href="#nonfunctional-requirements">Nonfunctional requirements</a></li>
+    <li><a href="#capacity-estimates">Capacity estimates</a></li>
+    <li><a href="#money-movement-clearing-and-settlement">Money movement: clearing and settlement</a></li>
+    <li><a href="#api-design">API design</a></li>
+    <li><a href="#data-model">Data model</a></li>
+    <li><a href="#high-level-architecture">High-level architecture</a></li>
+    <li><a href="#component-responsibilities">Component responsibilities</a></li>
+    <li><a href="#data-flow-pay-in">Data flow (pay-in)</a></li>
+    <li><a href="#avoiding-double-charges-exactly-once">Avoiding double charges: exactly-once</a></li>
+    <li><a href="#the-ledger-double-entry-bookkeeping">The ledger: double-entry bookkeeping</a></li>
+    <li><a href="#reconciliation">Reconciliation</a></li>
+    <li><a href="#pay-out">Pay-out</a></li>
+    <li><a href="#deep-dive-the-states-a-payment-can-be-in-and-why-failed-is-the-dangerous-one">Deep dive: the states a payment can be in, and why &ldquo;failed&rdquo; is the dangerous one</a></li>
+    <li><a href="#deep-dive-idempotency-that-holds-under-concurrency">Deep dive: idempotency that holds under concurrency</a>
+      <ul>
+        <li><a href="#idempotency-is-needed-in-three-places-not-one">Idempotency is needed in three places, not one</a></li>
+        <li><a href="#why-the-ledger-makes-all-of-this-verifiable">Why the ledger makes all of this verifiable</a></li>
+      </ul>
+    </li>
+    <li><a href="#database-selection">Database selection</a></li>
+    <li><a href="#scaling">Scaling</a></li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#security">Security</a></li>
+    <li><a href="#observability">Observability</a></li>
+    <li><a href="#bottlenecks">Bottlenecks</a></li>
+    <li><a href="#design-alternatives">Design alternatives</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">System Design Interview Knowledge Hub</p>
+      <p>Frame the problem. Size it. Defend the design.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/system-design/about/">About &amp; conventions</a></li><li><a href="/system-design/tags/">All tags</a></li>
+      <li><a href="/system-design/index.xml">RSS feed</a></li>
+      <li><a href="/system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/system-design/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+<script src="/system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,841 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Designing a Hotel Reservation System · System Design Interview Knowledge Hub</title>
+<meta name="description" content="A reservation system for 5,000 hotels: modelling inventory per room type per night, the exact race condition between availability and booking, why a conditional atomic decrement beats a lock, idempotent reservations, overbooking as a deliberate policy, and keeping search fast without lying about availability.">
+<link rel="canonical" href="https://samirsahoo.github.io/system-design/case-studies/hotel-reservation/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="System Design Interview Knowledge Hub">
+<meta property="og:title" content="Designing a Hotel Reservation System">
+<meta property="og:description" content="A reservation system for 5,000 hotels: modelling inventory per room type per night, the exact race condition between availability and booking, why a conditional atomic decrement beats a lock, idempotent reservations, overbooking as a deliberate policy, and keeping search fast without lying about availability.">
+<meta property="og:url" content="https://samirsahoo.github.io/system-design/case-studies/hotel-reservation/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Designing a Hotel Reservation System">
+<meta name="twitter:description" content="A reservation system for 5,000 hotels: modelling inventory per room type per night, the exact race condition between availability and booking, why a conditional atomic decrement beats a lock, idempotent reservations, overbooking as a deliberate policy, and keeping search fast without lying about availability.">
+<meta name="keywords" content="system-design, case-study, reservation, inventory, concurrency, idempotency">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"A reservation system for 5,000 hotels: modelling inventory per room type per night, the exact race condition between availability and booking, why a conditional atomic decrement beats a lock, idempotent reservations, overbooking as a deliberate policy, and keeping search fast without lying about availability.","headline":"Designing a Hotel Reservation System","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, case-study, reservation, inventory, concurrency, idempotency","proficiencyLevel":"Intermediate","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/case-studies/hotel-reservation/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/","name":"System Design Case Studies","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/hotel-reservation/","name":"Hotel reservation","position":3}]}
+</script>
+
+<link rel="icon" href="/system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/system-design/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-case-studies">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/system-design/" aria-label="System Design Interview Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/system-design/search/" method="get" data-index="/system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/system-design/learning-paths/">Learning paths</a>
+      <a href="/system-design/glossary/">Glossary</a>
+      <a href="/system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/learning-paths/">Learning Paths</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/learning-paths/system-design-interview/">System design interview</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/building-blocks/">System Design Building Blocks</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/back-of-the-envelope-estimation/">Back-of-the-envelope estimation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/scaling-from-zero-to-millions/">Scaling to millions of users</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/load-balancing/">Load balancing and proxies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/caching-strategies/">Caching strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/consistent-hashing/">Consistent hashing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/cap-theorem-and-pacelc/">CAP and PACELC</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/choosing-a-database/">Choosing a database</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/unique-id-generation/">Unique ID generation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Queues and delivery semantics</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/real-time-communication/">Real-time communication</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/deployment-strategies/">Deployment strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/security-fundamentals/">Security fundamentals</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/dns-and-web-request-lifecycle/">DNS and the request lifecycle</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/probabilistic-data-structures/">Probabilistic data structures</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/system-design/case-studies/">System Design Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/order-management-system/">Order Management System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/url-shortener/">URL Shortener</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/rate-limiter/">Rate Limiter</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/payment-system/">Payment System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/proximity-service/">Proximity Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/chat-system/">Chat System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/news-feed/">News Feed</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/notification-service/">Notification Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/video-streaming/">Video Streaming</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/web-crawler/">Web Crawler</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/search-autocomplete/">Search Autocomplete</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-key-value-store/">Distributed Key-Value Store</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/collaborative-editing/">Collaborative Editing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/stock-exchange/">Stock Exchange</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ride-sharing/">Ride Sharing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/metrics-monitoring/">Metrics and Alerting</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/flash-sale/">Flash Sale</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/file-storage-sync/">File Storage and Sync</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/gaming-leaderboard/">Gaming leaderboard</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/hotel-reservation/" aria-current="page">Hotel reservation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/nearby-friends/">Nearby friends</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/maps-and-routing/">Maps and routing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-message-queue/">Distributed message queue</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ad-click-aggregation/">Ad click aggregation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-email/">Distributed email</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/object-storage/">Object storage</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/digital-wallet/">Digital wallet</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/system-design/">Home</a></li>
+    <li><a href="/system-design/case-studies/">System Design Case Studies</a></li>
+    <li><span aria-current="page">Hotel reservation</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Designing a Hotel Reservation System</h1><p class="article__lede" itemprop="description">A reservation system for 5,000 hotels: modelling inventory per room type per night, the exact race condition between availability and booking, why a conditional atomic decrement beats a lock, idempotent reservations, overbooking as a deliberate policy, and keeping search fast without lying about availability.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--intermediate">Intermediate</span></li>
+  <li>24 min read</li>
+  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/case-study/">#Case-Study</a><a class="tag" href="/system-design/tags/reservation/">#Reservation</a><a class="tag" href="/system-design/tags/inventory/">#Inventory</a><a class="tag" href="/system-design/tags/concurrency/">#Concurrency</a><a class="tag" href="/system-design/tags/idempotency/">#Idempotency</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/system-design/introduction/">Introduction</a>, <a href="/system-design/building-blocks/choosing-a-database/">Choosing a database</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#functional-requirements">Functional requirements</a></li>
+    <li><a href="#nonfunctional-requirements">Nonfunctional requirements</a></li>
+    <li><a href="#traffic-and-capacity-estimates">Traffic and capacity estimates</a></li>
+    <li><a href="#api-design">API design</a></li>
+    <li><a href="#data-model">Data model</a></li>
+    <li><a href="#the-race-condition-precisely">The race condition, precisely</a>
+      <ul>
+        <li><a href="#a-pessimistic-locking--select--for-update">A. Pessimistic locking — <code>SELECT ... FOR UPDATE</code></a></li>
+        <li><a href="#b-optimistic-concurrency--a-version-column">B. Optimistic concurrency — a version column</a></li>
+        <li><a href="#c-conditional-atomic-decrement-chosen">C. Conditional atomic decrement (chosen)</a></li>
+        <li><a href="#d-redis-counters-with-a-lua-script">D. Redis counters with a Lua script</a></li>
+      </ul>
+    </li>
+    <li><a href="#high-level-architecture">High-level architecture</a></li>
+    <li><a href="#component-responsibilities">Component responsibilities</a></li>
+    <li><a href="#data-flow">Data flow</a></li>
+    <li><a href="#deep-dive-overbooking-as-a-policy-not-an-accident">Deep dive: overbooking as a policy, not an accident</a></li>
+    <li><a href="#deep-dive-honest-search-over-stale-availability">Deep dive: honest search over stale availability</a></li>
+    <li><a href="#scaling">Scaling</a></li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#security">Security</a></li>
+    <li><a href="#observability">Observability</a></li>
+    <li><a href="#bottlenecks">Bottlenecks</a></li>
+    <li><a href="#design-alternatives">Design alternatives</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="overview">Overview<a class="heading-anchor" href="#overview" aria-label="Link to this section">#</a></h2>
+<p>A hotel reservation system lets a guest search for a room, hold it, pay for it and cancel it. It is a smaller system than a chat or video platform — the traffic is modest — and it is a harder <em>correctness</em> problem than either. Two guests must never be sold the last room, a guest charged for a booking must have a booking, and a retry of a request must not produce two reservations.</p>
+<p>The interesting part is not scale. It is that <strong>availability is a shared, decrementable resource with a date dimension</strong>. A booking from 3 to 6 November consumes one unit of inventory on three separate nights, and either all three succeed or none should. That single fact produces most of the design.</p>
+<p>This design serves a chain of 5,000 hotels and follows the <a href="/system-design/introduction/">18-step framework</a>.</p>
+<h2 id="functional-requirements">Functional requirements<a class="heading-anchor" href="#functional-requirements" aria-label="Link to this section">#</a></h2>
+<ol>
+<li><strong>Search</strong> for available rooms by location, date range, occupancy and room type.</li>
+<li><strong>View</strong> a hotel and room-type detail page with price for the chosen dates.</li>
+<li><strong>Reserve</strong> a room for a date range, with payment.</li>
+<li><strong>View and cancel</strong> a reservation.</li>
+<li><strong>Hotel staff</strong> can manage inventory, prices and room types, and view arrivals.</li>
+</ol>
+<p>Out of scope: dynamic pricing algorithms, loyalty programmes, channel-manager integration with third-party travel sites, housekeeping and property management, and the payment provider itself (treated as an external dependency; see <a href="/system-design/case-studies/payment-system/">payment system</a>).</p>
+<h2 id="nonfunctional-requirements">Nonfunctional requirements<a class="heading-anchor" href="#nonfunctional-requirements" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>No double booking.</strong> This is a hard correctness requirement, not a target. Selling the same last room twice is a business failure, not a degraded experience.</li>
+<li><strong>High availability for search and browse:</strong> 99.99%. A guest who cannot search goes to a competitor.</li>
+<li><strong>Correctness over availability on the booking path.</strong> If the system cannot be sure a room is free, it must refuse rather than guess. Refusing a booking costs one sale; double-selling costs a guest&rsquo;s holiday.</li>
+<li><strong>Latency:</strong> search p99 under <strong>300 ms</strong>; booking p99 under <strong>1 s</strong> excluding the payment provider.</li>
+<li><strong>Idempotent reservation creation.</strong> A retried request returns the original reservation.</li>
+<li><strong>Consistency:</strong> reservations and inventory are <strong>strongly consistent</strong> with each other. Search results may be <strong>seconds stale</strong>, and the design must cope with that honestly.</li>
+</ul>
+<h2 id="traffic-and-capacity-estimates">Traffic and capacity estimates<a class="heading-anchor" href="#traffic-and-capacity-estimates" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Assumption</th>
+      <th>Value</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Hotels</td>
+      <td>5,000</td>
+    </tr>
+    <tr>
+      <td>Rooms per hotel (average)</td>
+      <td>200</td>
+    </tr>
+    <tr>
+      <td>Total rooms</td>
+      <td>1 million</td>
+    </tr>
+    <tr>
+      <td>Occupancy</td>
+      <td>70%</td>
+    </tr>
+    <tr>
+      <td>Average stay</td>
+      <td>3 nights</td>
+    </tr>
+    <tr>
+      <td>Search : detail : booking funnel</td>
+      <td>1,000 : 50 : 1</td>
+    </tr>
+    <tr>
+      <td>Booking horizon</td>
+      <td>2 years ahead</td>
+    </tr>
+    <tr>
+      <td>Retention of past reservations</td>
+      <td>7 years (tax and dispute)</td>
+    </tr>
+    <tr>
+      <td>Peak factor</td>
+      <td>5×</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Bookings.</strong> 1 M rooms × 70% ÷ 3 nights = <strong>233,000 reservations a day</strong>. Using one day ≈ 10⁵ s: <strong>2.3/s</strong> average, <strong>12/s</strong> at peak.</p>
+<p>That number is the headline of this design, and it is deliberately unimpressive. <strong>Twelve bookings a second does not need a distributed system.</strong> It needs a correct one. State this early in an interview: it redirects the conversation from sharding to concurrency control, which is where the real problem is.</p>
+<p><strong>Search.</strong> 233,000 × 1,000 = 233 million searches a day = <strong>2,300/s</strong> average, <strong>11,500/s</strong> at peak. Search is 1,000× the booking rate, and it is the only part of the system that needs scale.</p>
+<p><strong>Inventory rows.</strong> Room types per hotel ≈ 5. Inventory is one row per (hotel, room type, date):</p>
+<p>5,000 × 5 × 730 days = <strong>18 million rows</strong>. At ~50 bytes, <strong>under 1 GB</strong>. The entire two-year inventory of a 5,000-hotel chain fits in memory.</p>
+<p><strong>Reservations.</strong> 233,000/day × 365 × 7 years = <strong>595 million rows</strong>. At 500 bytes: <strong>300 GB</strong>. Large but ordinary — one partitioned relational database, or a shard per region.</p>
+<p><strong>Search index.</strong> 5,000 hotels × 2 KB of searchable attributes = <strong>10 MB</strong>. Trivially small; the dates and availability are the part that changes.</p>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">The number that redirects the design</span></p>
+  <div class="callout__body"><p>12 bookings a second against 11,500 searches a second. The booking path is a low-throughput, high-correctness problem — use a transactional database and do not be clever. The search path is a high-throughput, low-correctness problem — cache it heavily and accept staleness.</p></div>
+</aside><h2 id="api-design">API design<a class="heading-anchor" href="#api-design" aria-label="Link to this section">#</a></h2>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-http" data-lang="http"><span class="line"><span class="cl"><span class="err">GET /api/v1/search?lat=48.8566&amp;lon=2.3522&amp;radius=5km
+</span></span></span><span class="line"><span class="cl"><span class="err">    &amp;checkIn=2026-12-03&amp;checkOut=2026-12-06&amp;adults=2&amp;rooms=1
+</span></span></span><span class="line"><span class="cl"><span class="err">
+</span></span></span><span class="line"><span class="cl"><span class="err">200 OK
+</span></span></span><span class="line"><span class="cl"><span class="err">{
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;results&#34;: [
+</span></span></span><span class="line"><span class="cl"><span class="err">    { &#34;hotelId&#34;: &#34;h-4192&#34;, &#34;name&#34;: &#34;Rue Monge Hotel&#34;, &#34;distanceKm&#34;: 1.2,
+</span></span></span><span class="line"><span class="cl"><span class="err">      &#34;roomTypes&#34;: [
+</span></span></span><span class="line"><span class="cl"><span class="err">        { &#34;roomTypeId&#34;: &#34;rt-dbl&#34;, &#34;name&#34;: &#34;Double&#34;, &#34;nightlyPrice&#34;: 14200,
+</span></span></span><span class="line"><span class="cl"><span class="err">          &#34;currency&#34;: &#34;EUR&#34;, &#34;available&#34;: true, &#34;remaining&#34;: 3 }
+</span></span></span><span class="line"><span class="cl"><span class="err">      ] }
+</span></span></span><span class="line"><span class="cl"><span class="err">  ],
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;asOf&#34;: &#34;2026-11-28T09:14:02Z&#34;
+</span></span></span><span class="line"><span class="cl"><span class="err">}
+</span></span></span></code></pre></div><div class="highlight"><pre tabindex="0" class="chroma"><code class="language-http" data-lang="http"><span class="line"><span class="cl"><span class="err">POST /api/v1/reservations
+</span></span></span><span class="line"><span class="cl"><span class="err">Content-Type: application/json
+</span></span></span><span class="line"><span class="cl"><span class="err">Idempotency-Key: 7f21c9e4-5a3b-4c2d-9e18-0b7a6f3d2c11
+</span></span></span><span class="line"><span class="cl"><span class="err">
+</span></span></span><span class="line"><span class="cl"><span class="err">{
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;hotelId&#34;: &#34;h-4192&#34;,
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;roomTypeId&#34;: &#34;rt-dbl&#34;,
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;checkIn&#34;: &#34;2026-12-03&#34;,
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;checkOut&#34;: &#34;2026-12-06&#34;,
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;rooms&#34;: 1,
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;guest&#34;: { &#34;name&#34;: &#34;A. Mercier&#34;, &#34;email&#34;: &#34;...&#34; },
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;paymentMethodId&#34;: &#34;pm-8831&#34;
+</span></span></span><span class="line"><span class="cl"><span class="err">}
+</span></span></span><span class="line"><span class="cl"><span class="err">
+</span></span></span><span class="line"><span class="cl"><span class="err">201 Created
+</span></span></span><span class="line"><span class="cl"><span class="err">{
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;reservationId&#34;: &#34;r-99f2a1&#34;,
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;status&#34;: &#34;CONFIRMED&#34;,
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;nights&#34;: 3,
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;total&#34;: 42600,
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;currency&#34;: &#34;EUR&#34;
+</span></span></span><span class="line"><span class="cl"><span class="err">}
+</span></span></span></code></pre></div><div class="highlight"><pre tabindex="0" class="chroma"><code class="language-http" data-lang="http"><span class="line"><span class="cl"><span class="err">409 Conflict
+</span></span></span><span class="line"><span class="cl"><span class="err">{ &#34;type&#34;: &#34;https://example.com/problems/no-inventory&#34;,
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;title&#34;: &#34;No rooms available&#34;,
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;detail&#34;: &#34;Room type rt-dbl is unavailable on 2026-12-04&#34;,
+</span></span></span><span class="line"><span class="cl"><span class="err">  &#34;unavailableDates&#34;: [&#34;2026-12-04&#34;] }
+</span></span></span></code></pre></div><div class="highlight"><pre tabindex="0" class="chroma"><code class="language-http" data-lang="http"><span class="line"><span class="cl"><span class="err">DELETE /api/v1/reservations/r-99f2a1
+</span></span></span><span class="line"><span class="cl"><span class="err">200 OK
+</span></span></span><span class="line"><span class="cl"><span class="err">{ &#34;reservationId&#34;: &#34;r-99f2a1&#34;, &#34;status&#34;: &#34;CANCELLED&#34;, &#34;refund&#34;: 42600 }
+</span></span></span></code></pre></div><p>Three API decisions worth defending:</p>
+<ul>
+<li><strong><code>Idempotency-Key</code> is mandatory on reservation creation.</strong> A guest on a mobile connection will retry. Without it, a retry after a timeout — where the first request actually succeeded — produces a second booking and a second charge.</li>
+<li><strong>The 409 names the unavailable dates.</strong> A guest told &ldquo;unavailable&rdquo; for a six-night stay cannot act on it; a guest told &ldquo;the 4th is full&rdquo; can shift their dates. The date dimension must surface in the error.</li>
+<li><strong><code>remaining</code> in search results is advisory and labelled <code>asOf</code>.</strong> Search reads a cache. Reporting a count without the timestamp invites the client to treat it as a guarantee.</li>
+</ul>
+<h2 id="data-model">Data model<a class="heading-anchor" href="#data-model" aria-label="Link to this section">#</a></h2>
+<figure class="diagram" aria-label="Reservation data model"><figcaption class="diagram__title">Reservation data model</figcaption>
+  <pre class="mermaid">erDiagram
+    HOTEL ||--o{ ROOM_TYPE : offers
+    ROOM_TYPE ||--o{ ROOM : contains
+    ROOM_TYPE ||--o{ INVENTORY : has_per_night
+    RESERVATION }o--|| ROOM_TYPE : books
+    RESERVATION ||--o{ RESERVATION_NIGHT : spans
+    INVENTORY ||--o{ RESERVATION_NIGHT : consumes</pre>
+</figure>
+<p><strong><code>hotel</code></strong> — id, name, location (lat/lon), address, amenities, timezone, cancellation policy.</p>
+<p><strong><code>room_type</code></strong> — id, hotel id, name, occupancy, base price, total room count.</p>
+<p><strong><code>room</code></strong> — id, room type id, room number. Needed for check-in, <strong>not</strong> for booking: guests buy a <em>room type</em>, and a specific room is assigned on arrival. Conflating the two is the most common modelling error in this problem.</p>
+<p><strong><code>inventory</code></strong> — the heart of the design:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Column</th>
+      <th>Type</th>
+      <th>Note</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>hotel_id</code></td>
+      <td>bigint</td>
+      <td>Part of the primary key</td>
+    </tr>
+    <tr>
+      <td><code>room_type_id</code></td>
+      <td>bigint</td>
+      <td>Part of the primary key</td>
+    </tr>
+    <tr>
+      <td><code>date</code></td>
+      <td>date</td>
+      <td>Part of the primary key</td>
+    </tr>
+    <tr>
+      <td><code>total</code></td>
+      <td>smallint</td>
+      <td>Rooms of this type</td>
+    </tr>
+    <tr>
+      <td><code>reserved</code></td>
+      <td>smallint</td>
+      <td>Rooms booked for this night</td>
+    </tr>
+    <tr>
+      <td><code>blocked</code></td>
+      <td>smallint</td>
+      <td>Out of service, held for staff</td>
+    </tr>
+    <tr>
+      <td><code>overbook_limit</code></td>
+      <td>smallint</td>
+      <td>Deliberate overbooking allowance</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Primary key <code>(hotel_id, room_type_id, date)</code>. One row per night, pre-created for the two-year horizon by a nightly job that rolls the window forward.</p>
+<p><strong><code>reservation</code></strong> — id, idempotency key (unique), hotel id, room type id, check-in, check-out, rooms, guest, status (<code>PENDING</code>, <code>CONFIRMED</code>, <code>CANCELLED</code>, <code>NO_SHOW</code>), total, payment reference, timestamps.</p>
+<p><strong><code>reservation_night</code></strong> — reservation id, date. One row per night of the stay. This exists so that cancellation can decrement exactly the nights the reservation consumed, and so a stay spanning a month boundary is still one atomic unit.</p>
+<aside class="callout callout--tip" role="note">
+  <p class="callout__title"><span class="callout__label">Tip</span><span class="callout__heading">Why a row per night, not a date range</span></p>
+  <div class="callout__body"><p>A range is compact and makes the availability check a range query that must consider overlapping ranges — correct, but it requires either a serializable transaction or an exclusion constraint. A row per night turns the question into <em>N</em> independent point updates that a single transaction can apply conditionally. 730 rows per room type per two years is nothing; the simplicity is worth it.</p></div>
+</aside><h2 id="the-race-condition-precisely">The race condition, precisely<a class="heading-anchor" href="#the-race-condition-precisely" aria-label="Link to this section">#</a></h2>
+<p>This is the part an interviewer is actually testing. State it as a sequence, not as &ldquo;we need a lock&rdquo;.</p>
+<figure class="diagram" aria-label="The double-booking race"><figcaption class="diagram__title">The double-booking race</figcaption>
+  <pre class="mermaid">sequenceDiagram
+    participant A as Guest A
+    participant B as Guest B
+    participant S as Reservation service
+    participant D as Database
+    A-&gt;&gt;S: reserve 3-6 Dec, 1 room
+    B-&gt;&gt;S: reserve 3-6 Dec, 1 room
+    S-&gt;&gt;D: SELECT availability for A
+    D--&gt;&gt;S: 1 room left on each night
+    S-&gt;&gt;D: SELECT availability for B
+    D--&gt;&gt;S: 1 room left on each night
+    S-&gt;&gt;D: INSERT reservation A, reserved + 1
+    S-&gt;&gt;D: INSERT reservation B, reserved + 1
+    Note over D: reserved now exceeds total&lt;br/&gt;both guests hold the last room</pre>
+</figure>
+<p>The window is between the <strong>read</strong> of availability and the <strong>write</strong> of the reservation. Any design that checks availability and then books, as two separate steps, has this bug. Four ways to close it:</p>
+<h3 id="a-pessimistic-locking--select--for-update">A. Pessimistic locking — <code>SELECT ... FOR UPDATE</code><a class="heading-anchor" href="#a-pessimistic-locking--select--for-update" aria-label="Link to this section">#</a></h3>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-sql" data-lang="sql"><span class="line"><span class="cl"><span class="k">BEGIN</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="k">SELECT</span><span class="w"> </span><span class="n">total</span><span class="p">,</span><span class="w"> </span><span class="n">reserved</span><span class="p">,</span><span class="w"> </span><span class="n">blocked</span><span class="p">,</span><span class="w"> </span><span class="n">overbook_limit</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">inventory</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="n">hotel_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4192</span><span class="w"> </span><span class="k">AND</span><span class="w"> </span><span class="n">room_type_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">&#39;rt-dbl&#39;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">   </span><span class="k">AND</span><span class="w"> </span><span class="nb">date</span><span class="w"> </span><span class="k">IN</span><span class="w"> </span><span class="p">(</span><span class="s1">&#39;2026-12-03&#39;</span><span class="p">,</span><span class="s1">&#39;2026-12-04&#39;</span><span class="p">,</span><span class="s1">&#39;2026-12-05&#39;</span><span class="p">)</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w"> </span><span class="k">FOR</span><span class="w"> </span><span class="k">UPDATE</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c1">-- application checks each night
+</span></span></span><span class="line"><span class="cl"><span class="k">UPDATE</span><span class="w"> </span><span class="n">inventory</span><span class="w"> </span><span class="k">SET</span><span class="w"> </span><span class="n">reserved</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">reserved</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="k">INSERT</span><span class="w"> </span><span class="k">INTO</span><span class="w"> </span><span class="n">reservation</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="k">COMMIT</span><span class="p">;</span><span class="w">
+</span></span></span></code></pre></div><p>Correct, and simple to reason about. It holds row locks for the duration of the transaction, so concurrent bookings for the same room type and dates serialise. At 12 bookings a second across 25,000 room types, lock contention is negligible — <strong>this is a perfectly good answer</strong> and it is wrong to dismiss it.</p>
+<p>Its real cost appears under a burst on one popular hotel, where requests queue behind each other, and if the transaction ever waits on something slow (a payment call) while holding the locks. Which leads to the rule below.</p>
+<h3 id="b-optimistic-concurrency--a-version-column">B. Optimistic concurrency — a version column<a class="heading-anchor" href="#b-optimistic-concurrency--a-version-column" aria-label="Link to this section">#</a></h3>
+<p>Read inventory with a version, update with <code>WHERE version = :seen</code>, retry on zero rows affected. No locks held, good under low contention, and it degenerates into a retry storm under high contention on one key. Fine for a general-purpose system; for inventory, option C is strictly better because it needs no retry.</p>
+<h3 id="c-conditional-atomic-decrement-chosen">C. Conditional atomic decrement (chosen)<a class="heading-anchor" href="#c-conditional-atomic-decrement-chosen" aria-label="Link to this section">#</a></h3>
+<p>Push the check into the write. No read-then-write, so no window:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-sql" data-lang="sql"><span class="line"><span class="cl"><span class="k">BEGIN</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="k">INSERT</span><span class="w"> </span><span class="k">INTO</span><span class="w"> </span><span class="n">reservation</span><span class="w"> </span><span class="p">(</span><span class="n">id</span><span class="p">,</span><span class="w"> </span><span class="n">idempotency_key</span><span class="p">,</span><span class="w"> </span><span class="n">hotel_id</span><span class="p">,</span><span class="w"> </span><span class="n">room_type_id</span><span class="p">,</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                         </span><span class="n">check_in</span><span class="p">,</span><span class="w"> </span><span class="n">check_out</span><span class="p">,</span><span class="w"> </span><span class="n">rooms</span><span class="p">,</span><span class="w"> </span><span class="n">status</span><span class="p">,</span><span class="w"> </span><span class="n">total</span><span class="p">)</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="k">VALUES</span><span class="w"> </span><span class="p">(:</span><span class="n">id</span><span class="p">,</span><span class="w"> </span><span class="p">:</span><span class="k">key</span><span class="p">,</span><span class="w"> </span><span class="mi">4192</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;rt-dbl&#39;</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;2026-12-03&#39;</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;2026-12-06&#39;</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;PENDING&#39;</span><span class="p">,</span><span class="w"> </span><span class="mi">42600</span><span class="p">);</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c1">-- unique constraint on idempotency_key: a retry fails here and is handled
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="k">UPDATE</span><span class="w"> </span><span class="n">inventory</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">   </span><span class="k">SET</span><span class="w"> </span><span class="n">reserved</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">reserved</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="n">hotel_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4192</span><span class="w"> </span><span class="k">AND</span><span class="w"> </span><span class="n">room_type_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">&#39;rt-dbl&#39;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">   </span><span class="k">AND</span><span class="w"> </span><span class="nb">date</span><span class="w"> </span><span class="k">IN</span><span class="w"> </span><span class="p">(</span><span class="s1">&#39;2026-12-03&#39;</span><span class="p">,</span><span class="s1">&#39;2026-12-04&#39;</span><span class="p">,</span><span class="s1">&#39;2026-12-05&#39;</span><span class="p">)</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">   </span><span class="k">AND</span><span class="w"> </span><span class="n">reserved</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="n">total</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">blocked</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">overbook_limit</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c1">-- expect exactly 3 rows affected
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="k">INSERT</span><span class="w"> </span><span class="k">INTO</span><span class="w"> </span><span class="n">reservation_night</span><span class="w"> </span><span class="p">(</span><span class="n">reservation_id</span><span class="p">,</span><span class="w"> </span><span class="nb">date</span><span class="p">)</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="k">VALUES</span><span class="w"> </span><span class="p">(:</span><span class="n">id</span><span class="p">,</span><span class="s1">&#39;2026-12-03&#39;</span><span class="p">),</span><span class="w"> </span><span class="p">(:</span><span class="n">id</span><span class="p">,</span><span class="s1">&#39;2026-12-04&#39;</span><span class="p">),</span><span class="w"> </span><span class="p">(:</span><span class="n">id</span><span class="p">,</span><span class="s1">&#39;2026-12-05&#39;</span><span class="p">);</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="k">COMMIT</span><span class="p">;</span><span class="w">  </span><span class="c1">-- only if 3 rows were affected; otherwise ROLLBACK and return 409
+</span></span></span></code></pre></div><p>The predicate <code>reserved + 1 &lt;= total - blocked + overbook_limit</code> is the whole safety mechanism. The database evaluates it under the row lock it takes for the update, so two concurrent transactions cannot both satisfy it for the last room. Checking that the <strong>affected row count equals the number of nights</strong> is what makes a partially available stay fail as a unit.</p>
+<p>A <code>CHECK (reserved &lt;= total - blocked + overbook_limit)</code> constraint on the table is a cheap belt-and-braces addition: even a buggy code path cannot oversell.</p>
+<h3 id="d-redis-counters-with-a-lua-script">D. Redis counters with a Lua script<a class="heading-anchor" href="#d-redis-counters-with-a-lua-script" aria-label="Link to this section">#</a></h3>
+<p>Decrement per-night counters atomically in Redis, then persist. Fast, and it moves the system of record for inventory into a cache — which means a Redis failure can oversell or lose bookings. Appropriate for a <a href="/system-design/case-studies/flash-sale/">flash sale</a> at 100,000 requests a second. At 12 bookings a second it trades a real correctness guarantee for throughput nobody needs. Rejected.</p>
+<aside class="callout callout--warning" role="note">
+  <p class="callout__title"><span class="callout__label">Warning</span><span class="callout__heading">Never hold inventory locks across a payment call</span></p>
+  <div class="callout__body"><p>A payment authorisation takes 200 ms to several seconds and can time out. Holding database row locks for that long turns a popular hotel into a queue and risks lock-timeout cascades. The reservation is created <code>PENDING</code> with inventory already decremented, the transaction <strong>commits</strong>, and payment happens afterwards. See the two-phase flow below.</p></div>
+</aside><h2 id="high-level-architecture">High-level architecture<a class="heading-anchor" href="#high-level-architecture" aria-label="Link to this section">#</a></h2>
+<p class="interactive-diagram">
+  <a class="button" href="/system-design/diagrams/hotel-reservation.html">Open the interactive diagram: Hotel reservation architecture</a>
+  <span class="interactive-diagram__note">Standalone page with zoom, light/dark themes and SVG/PNG export, generated with Archify.</span>
+</p>
+
+<figure class="diagram" aria-label="Hotel reservation architecture"><figcaption class="diagram__title">Hotel reservation architecture</figcaption>
+  <pre class="mermaid">flowchart LR
+    C((Guests)) --&gt; CDN[CDN / edge]
+    CDN --&gt; GW[API gateway&lt;br/&gt;auth, rate limit]
+    GW --&gt; SS[Search service]
+    GW --&gt; HS[Hotel service]
+    GW --&gt; RS[Reservation service]
+    SS --&gt; SI[(Search index&lt;br/&gt;hotels + geo)]
+    SS --&gt; AC[(Availability cache&lt;br/&gt;Redis)]
+    HS --&gt; DB[(Hotel DB&lt;br/&gt;hotels, room types, prices)]
+    RS --&gt; RDB[(Reservation DB&lt;br/&gt;inventory, reservations&lt;br/&gt;strongly consistent)]
+    RS --&gt; PAY[Payment service]
+    RS -.-&gt;|events| K[(Kafka)]
+    K --&gt; AC
+    K --&gt; NOT[Notification service]
+    K --&gt; DW[(Analytics)]</pre>
+</figure>
+<h2 id="component-responsibilities">Component responsibilities<a class="heading-anchor" href="#component-responsibilities" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>API gateway</strong> — authentication, rate limiting, request validation. Public write endpoints are rate-limited per account and per IP.</li>
+<li><strong>Search service</strong> — reads only. Queries the search index for hotels matching location and filters, then the availability cache for each candidate&rsquo;s dates. Never touches the reservation database.</li>
+<li><strong>Hotel service</strong> — hotels, room types, prices, amenities, photos. Read-heavy and highly cacheable; content changes rarely.</li>
+<li><strong>Reservation service</strong> — the only writer of inventory and reservations. Owns the transaction above. Deliberately a single logical service so there is one code path that can decrement inventory.</li>
+<li><strong>Reservation database</strong> — strongly consistent, transactional. Holds <code>inventory</code>, <code>reservation</code>, <code>reservation_night</code>. The system of record.</li>
+<li><strong>Availability cache</strong> — a denormalised per-(hotel, room type, date) remaining count, updated from the event stream. Serves search; is never authoritative.</li>
+<li><strong>Payment service</strong> — authorises and captures. External provider behind it.</li>
+<li><strong>Kafka</strong> — reservation and inventory events, driving cache updates, notifications and analytics.</li>
+</ul>
+<h2 id="data-flow">Data flow<a class="heading-anchor" href="#data-flow" aria-label="Link to this section">#</a></h2>
+<p><strong>Search.</strong> Geo query against the index, then candidate hotel ids, then a batch read of the availability cache for the requested dates, then filter and rank, then respond with <code>asOf</code>. Entirely cache-served; a cold cache falls back to the reservation database read replica with a tight concurrency limit so search cannot overwhelm the booking path.</p>
+<p><strong>Booking — two phases, because payment is slow.</strong></p>
+<figure class="diagram" aria-label="Booking: hold then confirm"><figcaption class="diagram__title">Booking: hold then confirm</figcaption>
+  <pre class="mermaid">sequenceDiagram
+    participant G as Guest
+    participant R as Reservation service
+    participant D as Reservation DB
+    participant P as Payment service
+    G-&gt;&gt;R: POST /reservations with Idempotency-Key
+    R-&gt;&gt;D: begin, insert PENDING, conditional decrement of N nights, commit
+    alt fewer than N rows affected
+        D--&gt;&gt;R: rollback
+        R--&gt;&gt;G: 409 with unavailable dates
+    else N rows affected
+        D--&gt;&gt;R: committed, inventory held
+        R-&gt;&gt;P: authorise and capture
+        alt payment succeeds
+            R-&gt;&gt;D: status = CONFIRMED
+            R--&gt;&gt;G: 201 CONFIRMED
+        else payment fails or times out
+            R-&gt;&gt;D: status = CANCELLED, release the N nights
+            R--&gt;&gt;G: 402 payment failed
+        end
+    end</pre>
+</figure>
+<p>The hold is committed before payment, so inventory is never decremented inside a long-running transaction. A <code>PENDING</code> reservation that is never resolved — because the service crashed between the commit and the payment result — is cleaned up by a <strong>reaper</strong> job that cancels and releases anything <code>PENDING</code> for longer than the payment timeout plus a margin, say 15 minutes. The reaper is not optional: without it, crashes leak inventory permanently.</p>
+<p><strong>Cancellation.</strong> Load the reservation, apply the hotel&rsquo;s cancellation policy to compute the refund, then in one transaction set the status to <code>CANCELLED</code> and <code>UPDATE inventory SET reserved = reserved - 1</code> for exactly the dates in <code>reservation_night</code>. Refund asynchronously, because a refund failure must not block the inventory release — the room should go back on sale immediately.</p>
+<p><strong>Idempotent retry.</strong> The unique constraint on <code>idempotency_key</code> makes the retry fail at the first insert. The handler catches the violation, loads the existing reservation by key, and returns it with its current status and the original <code>201</code> body. The guest sees one booking and one charge.</p>
+<h2 id="deep-dive-overbooking-as-a-policy-not-an-accident">Deep dive: overbooking as a policy, not an accident<a class="heading-anchor" href="#deep-dive-overbooking-as-a-policy-not-an-accident" aria-label="Link to this section">#</a></h2>
+<p>Hotels overbook on purpose, because 5–10% of guests do not arrive. A design that treats <code>reserved &lt;= total</code> as inviolable is modelling the business incorrectly.</p>
+<p>The <code>overbook_limit</code> column makes it explicit and auditable:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Night type</th>
+      <th>Typical limit</th>
+      <th>Reason</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Ordinary weekday</td>
+      <td>5% of total</td>
+      <td>Historical no-show rate</td>
+    </tr>
+    <tr>
+      <td>Known high-demand (event, holiday)</td>
+      <td>0–2%</td>
+      <td>Walking a guest is expensive and reputationally costly</td>
+    </tr>
+    <tr>
+      <td>Non-refundable rate night</td>
+      <td>0%</td>
+      <td>Guests who prepaid turn up</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Two properties matter. First, the limit is <strong>per hotel per night</strong>, set by revenue management rather than by engineering, so it must be data rather than code. Second, overbooking creates an obligation: when more guests arrive than there are rooms, someone is <em>walked</em> — rebooked at a nearby property at the hotel&rsquo;s expense. The system should support that by flagging oversold nights on the arrivals report ahead of time, so staff can act before a guest is standing at the desk.</p>
+<p>Keeping this in the inventory predicate rather than in a separate code path means there is exactly one place where the oversell rule lives, and the <code>CHECK</code> constraint still protects against unbounded oversell.</p>
+<h2 id="deep-dive-honest-search-over-stale-availability">Deep dive: honest search over stale availability<a class="heading-anchor" href="#deep-dive-honest-search-over-stale-availability" aria-label="Link to this section">#</a></h2>
+<p>Search reads a cache that lags the reservation database by whatever Kafka and the consumer add — typically tens of milliseconds, occasionally seconds. So a guest can see a room, click, and be told 409. That is unavoidable; what matters is being honest and minimising it.</p>
+<ul>
+<li><strong>Report <code>asOf</code></strong> and treat <code>remaining</code> as advisory in the client. &ldquo;3 left&rdquo; with a timestamp is informative; &ldquo;3 left&rdquo; presented as a promise is a lie the system cannot keep.</li>
+<li><strong>Bias toward false negatives at the margin.</strong> When the cached remaining count is 1 or 2 for a popular hotel, the cost of showing a room that just went is a frustrated guest; the cost of hiding one is a lost sale. For the search page, showing it and handling the 409 gracefully is usually right — but the <em>detail page</em>, one click from booking, should re-read the database replica so the final price and availability shown are as fresh as possible.</li>
+<li><strong>Never let search write.</strong> A tempting optimisation is to decrement the cache when search shows a room, to avoid showing it twice. It introduces a second decrementer, which is how inventory bugs are born.</li>
+<li><strong>Recover from drift.</strong> The cache is rebuilt from the database periodically — a full refresh of 18 million inventory rows is a few seconds of pipelined writes — so a missed event self-heals rather than persisting.</li>
+</ul>
+<h2 id="scaling">Scaling<a class="heading-anchor" href="#scaling" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Search</strong> is the only tier needing scale: 11,500 peak QPS. Stateless services behind a load balancer, geo index replicated, availability cache in Redis with replicas. Roughly 20–30 servers across three zones.</li>
+<li><strong>Hotel content</strong> is cached at the CDN and in Redis with long TTLs and explicit invalidation on edit.</li>
+<li><strong>Reservation database</strong> takes 12 writes a second. A single primary with synchronous replication handles it with four orders of magnitude of headroom. Partition <code>reservation</code> by <code>check_in</code> month for retention management, and keep <code>inventory</code> unpartitioned — it is under 1 GB.</li>
+<li><strong>Read replicas</strong> serve the detail page and the reaper. Booking transactions go to the primary only.</li>
+<li><strong>If the chain grows 100x</strong> — 100 million rooms — shard the reservation database <strong>by hotel id</strong>. This works cleanly because a reservation never spans two hotels, so every booking transaction stays within one shard. Saying <em>why</em> the shard key is safe matters more than naming it.</li>
+</ul>
+<h2 id="failure-handling">Failure handling<a class="heading-anchor" href="#failure-handling" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Failure</th>
+      <th>Behaviour</th>
+      <th>Recovery</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Payment provider slow or down</td>
+      <td>Reservation stays <code>PENDING</code>, inventory held</td>
+      <td>Reaper cancels and releases after 15 min; guest told to retry. Never confirm without authorisation</td>
+    </tr>
+    <tr>
+      <td>Service crashes after commit, before payment</td>
+      <td>Inventory held by a <code>PENDING</code> row</td>
+      <td>Reaper, as above. This is the specific leak the reaper exists for</td>
+    </tr>
+    <tr>
+      <td>Payment succeeded, confirmation write failed</td>
+      <td>Guest charged, reservation <code>PENDING</code></td>
+      <td>The payment reference is written <em>before</em> the call; a reconciliation job queries the provider for <code>PENDING</code> reservations and either confirms or refunds. Must be automated — manual reconciliation does not scale past a few a day</td>
+    </tr>
+    <tr>
+      <td>Reservation DB primary lost</td>
+      <td>Bookings fail with <code>503</code>; search unaffected</td>
+      <td>Failover to the synchronous replica. Booking downtime is preferable to booking incorrectly</td>
+    </tr>
+    <tr>
+      <td>Availability cache down</td>
+      <td>Search falls back to a read replica under a concurrency cap; latency rises</td>
+      <td>Rebuild the cache from the database</td>
+    </tr>
+    <tr>
+      <td>Kafka down</td>
+      <td>Cache goes stale, notifications delayed</td>
+      <td>Bookings still correct, since the database is the record. Cache refreshed by the periodic full rebuild</td>
+    </tr>
+    <tr>
+      <td>Duplicate request after timeout</td>
+      <td>Unique idempotency key rejects the second insert</td>
+      <td>Return the existing reservation</td>
+    </tr>
+    <tr>
+      <td>Clock skew across services</td>
+      <td>Date boundaries misjudged near midnight</td>
+      <td>Dates are resolved in the <strong>hotel&rsquo;s</strong> timezone, stored as dates, never as instants</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--warning" role="note">
+  <p class="callout__title"><span class="callout__label">Warning</span><span class="callout__heading">The two-store divergence that actually hurts</span></p>
+  <div class="callout__body"><p>The dangerous state is &ldquo;payment captured, reservation not confirmed&rdquo; — the guest has been charged for nothing. Write the payment intent reference into the reservation row <em>before</em> calling the provider, so reconciliation can always find the money. A reservation that cannot be matched to a payment, or a payment that cannot be matched to a reservation, must raise an alert, not a log line.</p></div>
+</aside><h2 id="security">Security<a class="heading-anchor" href="#security" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Authorise every reservation read and cancel against the owning guest.</strong> A reservation id that is guessable and unauthorised is a privacy breach of travel plans — a sensitive category. Use opaque ids and check ownership.</li>
+<li><strong>Payment data never enters this system.</strong> The client tokenises card details with the provider; the reservation stores a token reference. This keeps the service out of PCI DSS scope for cardholder data.</li>
+<li><strong>Rate-limit booking attempts</strong> per account, per IP and per card token. Rapid sequential bookings are either a bot holding inventory or carding — both are abuse of the same endpoint.</li>
+<li><strong>Staff endpoints are separately authorised.</strong> Changing <code>total</code>, <code>blocked</code> or <code>overbook_limit</code> can oversell a hotel; these are privileged operations with an audit record of who changed what.</li>
+<li><strong>Personal data minimisation.</strong> Guest name and contact are needed for the stay; retain them per the stated policy and purge on schedule, while keeping the financial record required for tax, which needs no personal detail beyond an identifier.</li>
+<li><strong>Validate the date range</strong> at the boundary: check-out after check-in, within the booking horizon, stay length within policy. An unbounded range is a cheap way to lock 730 inventory rows.</li>
+</ul>
+<h2 id="observability">Observability<a class="heading-anchor" href="#observability" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Booking success rate, and the 409 rate as a share of attempts. A rising 409 rate means search is showing unavailable rooms — a cache-freshness signal, not a booking bug.</li>
+<li><code>PENDING</code> reservations older than five minutes, as a gauge. Should be near zero; a non-zero trend is the payment path failing.</li>
+<li>Reaper cancellations per hour, split by cause.</li>
+<li>Reconciliation mismatches: payment without reservation, reservation without payment. <strong>Alert on any.</strong></li>
+<li>Oversold nights per hotel per day, from the arrivals report, so revenue management sees the consequence of its limits.</li>
+<li>Inventory transaction latency and lock-wait time on the reservation database, at p99.</li>
+<li>Availability-cache staleness: the lag between an inventory event&rsquo;s commit time and its application to the cache.</li>
+</ul>
+<h2 id="bottlenecks">Bottlenecks<a class="heading-anchor" href="#bottlenecks" aria-label="Link to this section">#</a></h2>
+<p>The booking path&rsquo;s bottleneck is <strong>row-level contention on a single popular (hotel, room type, date)</strong> — a conference hotel on the conference week. Conditional decrement keeps each transaction short, so contention shows up as brief lock waits rather than failures, and the per-night row granularity means two stays on different dates never contend at all.</p>
+<p>The search path&rsquo;s bottleneck is the <strong>availability lookup fan-out</strong>: a result page of 50 hotels with 3 room types over 3 nights is 450 cache reads. Batch them with a pipeline or <code>MGET</code>, and denormalise to one cache entry per (hotel, room type, month) so a date range is one read instead of one per night. That single change turns 450 reads into 50.</p>
+<h2 id="design-alternatives">Design alternatives<a class="heading-anchor" href="#design-alternatives" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Range rows with an exclusion constraint.</strong> PostgreSQL&rsquo;s <code>daterange</code> plus <code>EXCLUDE USING gist</code> prevents overlapping bookings of a <em>specific room</em> declaratively. Elegant, and it only works if you book specific rooms rather than room types — which changes the product. Worth mentioning; rarely what a hotel wants.</li>
+<li><strong>Event-sourced inventory.</strong> Append reserve and release events, fold to a current count. Gives a perfect audit trail and makes &ldquo;why was this oversold?&rdquo; answerable, at the cost of needing a consistent read of the fold to make the booking decision — usually a snapshot plus a conditional append, which is the same concurrency problem one layer up.</li>
+<li><strong>Reserve a specific room at booking time.</strong> Simplifies check-in and badly reduces flexibility: a hotel can no longer shuffle assignments, and a maintenance issue in one room cancels a confirmed booking. Hotels deliberately sell the type, not the unit.</li>
+<li><strong>Hold-then-pay with a visible timer</strong> (&ldquo;this room is held for 10 minutes&rdquo;). The same two-phase flow with the hold exposed in the interface. Better for multi-room and package bookings; adds the question of how many simultaneous holds one guest may have.</li>
+</ul>
+<h2 id="trade-offs">Trade-offs<a class="heading-anchor" href="#trade-offs" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Conditional decrement over pessimistic locking.</strong> Both are correct. The conditional update holds locks for microseconds instead of a transaction&rsquo;s lifetime and needs no retry loop, at the cost of a less obvious invariant — the affected-row count check carries the correctness and must not be removed.</li>
+<li><strong>Committing the hold before payment</strong> avoids long-held locks and introduces <code>PENDING</code> state that requires a reaper and reconciliation. The alternative — locks held across a payment call — is worse in every way that matters operationally.</li>
+<li><strong>A row per night</strong> costs 18 million rows and buys atomic multi-night booking with plain SQL. A date range would be compact and would need serializable isolation or an exclusion constraint.</li>
+<li><strong>Stale search</strong> keeps search fast and independent and produces occasional 409s at the point of booking. Making search strongly consistent would put 11,500 QPS on the booking database to prevent an error that affects a fraction of a percent of attempts.</li>
+<li><strong>Overbooking in the predicate</strong> models the business honestly and means the system can deliberately sell rooms it does not have. That is correct, and it transfers an obligation to hotel staff that the arrivals report must surface early.</li>
+</ul>
+<h2 id="interview-follow-up-questions">Interview follow-up questions<a class="heading-anchor" href="#interview-follow-up-questions" aria-label="Link to this section">#</a></h2>
+<p><strong>&ldquo;Where exactly is the double-booking race, and what is the minimal fix?&rdquo;</strong> Between reading availability and writing the reservation. The minimal fix is to stop reading first: make the inventory update conditional on sufficient availability (<code>reserved + 1 &lt;= total - blocked + overbook_limit</code>) and treat an affected-row count below the number of nights as failure. The database evaluates the predicate under its own row lock, so two transactions cannot both pass it.</p>
+<p><strong>&ldquo;A guest books six nights and only four are available. What happens?&rdquo;</strong> The conditional update affects four rows instead of six, the service rolls back and returns 409 naming the two unavailable dates. All-or-nothing is the required semantic — a four-night stay the guest did not ask for is not a successful booking.</p>
+<p><strong>&ldquo;The payment succeeds but your service crashes before confirming. What does the guest see and what fixes it?&rdquo;</strong> They see a <code>PENDING</code> reservation and a charge. The payment reference was written before the provider call, so the reconciliation job finds the orphan, queries the provider, and confirms the reservation — or refunds if the hold has already been reaped. This path must be automated and alerted on.</p>
+<p><strong>&ldquo;Why not keep inventory in Redis for speed?&rdquo;</strong> Because at 12 bookings a second there is no speed problem to solve, and Redis would become the system of record for a correctness-critical counter without the durability and transactional guarantees the problem needs. For a <a href="/system-design/case-studies/flash-sale/">flash sale</a> at 100,000 attempts a second, the trade-off reverses.</p>
+<p><strong>&ldquo;How would you support group bookings of 20 rooms?&rdquo;</strong> The same transaction with <code>reserved + 20 &lt;= limit</code> on every night. The contention profile changes — a large booking is far more likely to conflict — so add a retry with jitter, and consider a longer explicit hold with a timer, since group bookings involve a human deciding.</p>
+<p><strong>&ldquo;Two years of inventory rows are pre-created. What happens on the first of the month?&rdquo;</strong> A nightly job extends the horizon by one day for every (hotel, room type), copying <code>total</code> and <code>overbook_limit</code> forward from the hotel&rsquo;s configuration. It is idempotent, and its failure is alerted on: silently stopping it means the far end of the booking window quietly becomes unsellable.</p>
+<p><strong>&ldquo;How do you handle a hotel that takes a floor out of service?&rdquo;</strong> Increase <code>blocked</code> for the affected room type across the affected dates. The predicate immediately stops new sales. Existing reservations on those nights are now potentially oversold and must be surfaced for staff to rebook — which is the same mechanism overbooking already needs.</p>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>Why book a room type rather than a specific room?</strong> Because hotels assign rooms at check-in, for housekeeping, maintenance and upgrades. Booking a specific unit makes a confirmed reservation fragile — a leaking pipe cancels a holiday — and removes the flexibility that lets a hotel fill itself.</p>
+<p><strong>What invariant actually prevents double booking, and where does it live?</strong> <code>reserved + rooms &lt;= total - blocked + overbook_limit</code>, evaluated inside the <code>UPDATE</code> statement&rsquo;s own row lock, with the transaction committing only if every night&rsquo;s row was affected. A <code>CHECK</code> constraint on the table backs it up so no code path can violate it.</p>
+<p><strong>Why is inventory decremented before payment rather than after?</strong> To avoid holding database row locks across a slow external call. The cost is a <code>PENDING</code> state that leaks inventory if the process dies, which is why the reaper and the payment reconciliation job are part of the design rather than operational extras.</p>
+<p><strong>Search says a room is available and booking returns 409. Is that a bug?</strong> No — search reads a cache that lags the system of record, so a race at the margin is expected. It becomes a bug when the 409 rate rises materially, which indicates cache staleness, or when the client presents the cached count as a guarantee rather than as an <code>asOf</code> snapshot.</p>
+<p><strong>Twelve bookings a second. Why is this still a hard problem?</strong> Because the difficulty is correctness under concurrency, not throughput: atomic multi-night inventory, idempotent creation, a slow external payment in the middle, deliberate overbooking, and two stores that must never disagree about whether a guest has a room.</p>
+<h2 id="summary">Summary<a class="heading-anchor" href="#summary" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Scale is not the problem.</strong> 12 bookings a second against 11,500 searches a second: a transactional booking path and a heavily cached search path.</li>
+<li>Inventory is <strong>one row per (hotel, room type, date)</strong>, which makes a multi-night stay a set of point updates one transaction can apply atomically.</li>
+<li>Close the race with a <strong>conditional atomic decrement</strong> and an affected-row-count check, not with a read followed by a write. Back it with a <code>CHECK</code> constraint.</li>
+<li><strong>Never hold inventory locks across a payment call.</strong> Commit the hold, then pay, then confirm — and run a reaper plus payment reconciliation, because that split creates orphans.</li>
+<li><strong>Idempotency keys are mandatory</strong> on reservation creation; a unique constraint turns a retry into a lookup.</li>
+<li><strong>Overbooking is a policy</strong> expressed as data in the predicate, with an obligation to surface oversold nights to staff before guests arrive.</li>
+<li>Search is <strong>honestly stale</strong>: report <code>asOf</code>, handle the 409 gracefully, and never let search write to inventory.</li>
+</ul>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/system-design/case-studies/flash-sale/">Designing a Flash Sale</a> — the same inventory problem at 10,000x the write rate</li>
+<li><a href="/system-design/case-studies/payment-system/">Designing a Payment System</a></li>
+<li><a href="/system-design/case-studies/order-management-system/">Designing an Order Management System</a></li>
+<li><a href="/system-design/building-blocks/choosing-a-database/">Choosing a Database</a></li>
+<li><a href="/system-design/building-blocks/caching-strategies/">Caching Strategies</a></li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Alex Xu and Sahn Lam. <em>System Design Interview — An Insider&rsquo;s Guide, Volume 2</em>. Chapter on a hotel reservation system.</li>
+<li>Martin Kleppmann. <em>Designing Data-Intensive Applications</em>, Chapter 7, on write skew and the read-then-write pattern this design avoids.</li>
+<li>PostgreSQL documentation: range types and <code>EXCLUDE</code> constraints, for the alternative modelling discussed above.</li>
+<li>Stripe engineering. <em>Idempotency keys</em> — the API contract this design follows for retried reservation creation.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/flash-sale/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Flash Sale</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/payment-system/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Payment System</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/order-management-system/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Order Management System</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/ad-click-aggregation/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Ad click aggregation</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/collaborative-editing/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Collaborative Editing</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/system-design/case-studies/gaming-leaderboard/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Gaming leaderboard</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/system-design/case-studies/nearby-friends/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Nearby friends</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#functional-requirements">Functional requirements</a></li>
+    <li><a href="#nonfunctional-requirements">Nonfunctional requirements</a></li>
+    <li><a href="#traffic-and-capacity-estimates">Traffic and capacity estimates</a></li>
+    <li><a href="#api-design">API design</a></li>
+    <li><a href="#data-model">Data model</a></li>
+    <li><a href="#the-race-condition-precisely">The race condition, precisely</a>
+      <ul>
+        <li><a href="#a-pessimistic-locking--select--for-update">A. Pessimistic locking — <code>SELECT ... FOR UPDATE</code></a></li>
+        <li><a href="#b-optimistic-concurrency--a-version-column">B. Optimistic concurrency — a version column</a></li>
+        <li><a href="#c-conditional-atomic-decrement-chosen">C. Conditional atomic decrement (chosen)</a></li>
+        <li><a href="#d-redis-counters-with-a-lua-script">D. Redis counters with a Lua script</a></li>
+      </ul>
+    </li>
+    <li><a href="#high-level-architecture">High-level architecture</a></li>
+    <li><a href="#component-responsibilities">Component responsibilities</a></li>
+    <li><a href="#data-flow">Data flow</a></li>
+    <li><a href="#deep-dive-overbooking-as-a-policy-not-an-accident">Deep dive: overbooking as a policy, not an accident</a></li>
+    <li><a href="#deep-dive-honest-search-over-stale-availability">Deep dive: honest search over stale availability</a></li>
+    <li><a href="#scaling">Scaling</a></li>
+    <li><a href="#failure-handling">Failure handling</a></li>
+    <li><a href="#security">Security</a></li>
+    <li><a href="#observability">Observability</a></li>
+    <li><a href="#bottlenecks">Bottlenecks</a></li>
+    <li><a href="#design-alternatives">Design alternatives</a></li>
+    <li><a href="#trade-offs">Trade-offs</a></li>
+    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">System Design Interview Knowledge Hub</p>
+      <p>Frame the problem. Size it. Defend the design.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/system-design/about/">About &amp; conventions</a></li><li><a href="/system-design/tags/">All tags</a></li>
+      <li><a href="/system-design/index.xml">RSS feed</a></li>
+      <li><a href="/system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/system-design/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+<script src="/system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>
