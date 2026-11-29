@@ -1,0 +1,609 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Bit Manipulation · Coding Interview Patterns Knowledge Hub</title>
+<meta name="description" content="XOR&#39;s self-cancelling property, the low-bit trick n &amp; (n-1), an integer as a set, and the signed-shift and precedence traps — with the operations worth memorising and the problems they turn from O(n) space into O(1).">
+<link rel="canonical" href="https://samirsahoo.github.io/coding-patterns/patterns/bit-manipulation/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="Coding Interview Patterns Knowledge Hub">
+<meta property="og:title" content="Bit Manipulation">
+<meta property="og:description" content="XOR&#39;s self-cancelling property, the low-bit trick n &amp; (n-1), an integer as a set, and the signed-shift and precedence traps — with the operations worth memorising and the problems they turn from O(n) space into O(1).">
+<meta property="og:url" content="https://samirsahoo.github.io/coding-patterns/patterns/bit-manipulation/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Bit Manipulation">
+<meta name="twitter:description" content="XOR&#39;s self-cancelling property, the low-bit trick n &amp; (n-1), an integer as a set, and the signed-shift and precedence traps — with the operations worth memorising and the problems they turn from O(n) space into O(1).">
+<meta name="keywords" content="pattern, bit-manipulation, xor, bitmask, two&#39;s-complement">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-29","description":"XOR's self-cancelling property, the low-bit trick n \u0026 (n-1), an integer as a set, and the signed-shift and precedence traps — with the operations worth memorising and the problems they turn from O(n) space into O(1).","headline":"Bit Manipulation","inLanguage":"en","isAccessibleForFree":true,"keywords":"pattern, bit-manipulation, xor, bitmask, two's-complement","proficiencyLevel":"Intermediate","publisher":{"@type":"Organization","name":"Coding Interview Patterns Knowledge Hub"},"url":"https://samirsahoo.github.io/coding-patterns/patterns/bit-manipulation/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/coding-patterns/","name":"Coding Interview Patterns Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/coding-patterns/patterns/","name":"Patterns","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/coding-patterns/patterns/bit-manipulation/","name":"Bit manipulation","position":3}]}
+</script>
+
+<link rel="icon" href="/coding-patterns/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/coding-patterns/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-patterns">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/coding-patterns/" aria-label="Coding Interview Patterns Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/coding-patterns/search/" method="get" data-index="/coding-patterns/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/coding-patterns/learning-paths/">Learning paths</a>
+      <a href="">Glossary</a>
+      <a href="/coding-patterns/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <a class="nav-tree__leaf" href="/coding-patterns/learning-paths/">Learning Paths</a>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/coding-patterns/patterns/">Patterns</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/two-pointers/">Two pointers</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/hash-maps-and-sets/">Hash maps and sets</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/linked-lists/">Linked lists</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/fast-and-slow-pointers/">Fast and slow pointers</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/sliding-windows/">Sliding windows</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/binary-search/">Binary search</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/stacks/">Stacks</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/heaps/">Heaps</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/intervals/">Intervals</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/prefix-sums/">Prefix sums</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/trees/">Trees</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/tries/">Tries</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/graphs/">Graphs</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/backtracking/">Backtracking</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/dynamic-programming/">Dynamic programming</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/greedy/">Greedy</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/sort-and-search/">Sort and search</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/bit-manipulation/" aria-current="page">Bit manipulation</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/math-and-geometry/">Math and geometry</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/coding-patterns/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/coding-patterns/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/coding-patterns/">Home</a></li>
+    <li><a href="/coding-patterns/patterns/">Patterns</a></li>
+    <li><span aria-current="page">Bit manipulation</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Bit Manipulation</h1><p class="article__lede" itemprop="description">XOR&#39;s self-cancelling property, the low-bit trick n &amp; (n-1), an integer as a set, and the signed-shift and precedence traps — with the operations worth memorising and the problems they turn from O(n) space into O(1).</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--intermediate">Intermediate</span></li>
+  <li>10 min read</li>
+  <li>Reviewed <time datetime="2026-11-29">November 29, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/coding-patterns/tags/pattern/">#Pattern</a><a class="tag" href="/coding-patterns/tags/bit-manipulation/">#Bit-Manipulation</a><a class="tag" href="/coding-patterns/tags/xor/">#Xor</a><a class="tag" href="/coding-patterns/tags/bitmask/">#Bitmask</a><a class="tag" href="/coding-patterns/tags/twos-complement/">#Two&#39;s-Complement</a>
+  </li>
+</ul>
+
+    </header>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#when-to-reach-for-it">When to reach for it</a></li>
+    <li><a href="#the-template">The template</a></li>
+    <li><a href="#the-operations-worth-memorising">The operations worth memorising</a></li>
+    <li><a href="#complexity">Complexity</a></li>
+    <li><a href="#worked-problems">Worked problems</a>
+      <ul>
+        <li><a href="#two-numbers-appear-once">Two numbers appear once</a></li>
+        <li><a href="#missing-number-from-0n">Missing number from 0..n</a></li>
+        <li><a href="#add-without-">Add without <code>+</code></a></li>
+        <li><a href="#reverse-bits-and-the-signed-shift-trap">Reverse bits, and the signed-shift trap</a></li>
+        <li><a href="#subsets-by-bitmask">Subsets by bitmask</a></li>
+        <li><a href="#count-set-bits-for-every-value-0n">Count set bits for every value 0..n</a></li>
+      </ul>
+    </li>
+    <li><a href="#twos-complement-briefly">Two&rsquo;s complement, briefly</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="simple-definition">Simple definition<a class="heading-anchor" href="#simple-definition" aria-label="Link to this section">#</a></h2>
+<p>Bit manipulation operates on the binary representation directly. Two facts carry most of the problems:</p>
+<ul>
+<li><strong><code>x ^ x == 0</code></strong> and <strong><code>x ^ 0 == x</code></strong> — XOR cancels pairs, so everything appearing twice vanishes.</li>
+<li><strong><code>n &amp; (n - 1)</code></strong> clears the <strong>lowest set bit</strong> — so looping on it counts set bits in as many steps as there are bits set.</li>
+</ul>
+<p>Everything else is composition of those two plus the shifts.</p>
+<h2 id="when-to-reach-for-it">When to reach for it<a class="heading-anchor" href="#when-to-reach-for-it" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Cue in the problem statement</th>
+      <th>Technique</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>&ldquo;Every element appears twice except one&rdquo;</td>
+      <td><strong>XOR everything</strong></td>
+    </tr>
+    <tr>
+      <td>&ldquo;Two elements appear once&rdquo;</td>
+      <td>XOR all, split on a differing bit</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Missing number from 0..n&rdquo;</td>
+      <td>XOR indices against values</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Count the 1 bits&rdquo;, &ldquo;Hamming weight&rdquo;</td>
+      <td><code>n &amp; (n - 1)</code> loop</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Is it a power of two?&rdquo;</td>
+      <td><code>n &gt; 0 &amp;&amp; (n &amp; (n - 1)) == 0</code></td>
+    </tr>
+    <tr>
+      <td>&ldquo;<strong>O(1) extra space</strong>&rdquo; on a duplicate/missing problem</td>
+      <td>This pattern</td>
+    </tr>
+    <tr>
+      <td>&ldquo;All subsets&rdquo; (and n ≤ ~20)</td>
+      <td><strong>Bitmask enumeration</strong></td>
+    </tr>
+    <tr>
+      <td>&ldquo;Without using + or -&rdquo;</td>
+      <td>Carry simulation</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Reverse the bits&rdquo;, &ldquo;swap bits&rdquo;</td>
+      <td>Shift and mask</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Maximum XOR pair&rdquo;</td>
+      <td>A binary <a href="/coding-patterns/patterns/tries/">trie</a></td>
+    </tr>
+    <tr>
+      <td>&ldquo;Set / clear / toggle / test a flag&rdquo;</td>
+      <td>Mask operations</td>
+    </tr>
+    <tr>
+      <td>&ldquo;DP over subsets&rdquo;, &ldquo;visited set in TSP&rdquo;</td>
+      <td>Bitmask as a set</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">The O(1)-space constraint is the signal</span></p>
+  <div class="callout__body"><p>&ldquo;Find the element appearing once&rdquo; is trivial with a <a href="/coding-patterns/patterns/hash-maps-and-sets/">hash map</a> — O(n) time, O(n) space. When a problem insists on <strong>O(1) extra space</strong>, it is asking for XOR specifically. That phrasing is the tell, exactly as it is for <a href="/coding-patterns/patterns/fast-and-slow-pointers/">fast and slow pointers</a>.</p></div>
+</aside><h2 id="the-template">The template<a class="heading-anchor" href="#the-template" aria-label="Link to this section">#</a></h2>
+<figure class="code-file">
+  <figcaption class="code-file__caption">
+    <span class="code-file__name">XOR cancels pairs</span>
+  </figcaption>
+  <div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="w">    </span><span class="cm">/**
+</span></span></span><span class="line"><span class="cl"><span class="cm">     * XOR cancels pairs. Every value appearing twice vanishes, leaving the one
+</span></span></span><span class="line"><span class="cl"><span class="cm">     * that appears once — in O(n) time and O(1) space, where a hash set would
+</span></span></span><span class="line"><span class="cl"><span class="cm">     * need O(n) space.
+</span></span></span><span class="line"><span class="cl"><span class="cm">     */</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kd">static</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">singleNumber</span><span class="p">(</span><span class="kt">int</span><span class="o">[]</span><span class="w"> </span><span class="n">nums</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="kt">int</span><span class="w"> </span><span class="n">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">0</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="n">nums</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="n">result</span><span class="w"> </span><span class="o">^=</span><span class="w"> </span><span class="n">n</span><span class="p">;</span><span class="w">          </span><span class="c1">// x ^ x == 0, and x ^ 0 == x</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">result</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="p">}</span></span></span></code></pre></div>
+</figure>
+
+<p>Four lines, O(n) time, <strong>O(1) space</strong>. XOR is commutative and associative, so the order does not matter — every value appearing an even number of times contributes nothing, and the one appearing once survives.</p>
+<h2 id="the-operations-worth-memorising">The operations worth memorising<a class="heading-anchor" href="#the-operations-worth-memorising" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Goal</th>
+      <th>Expression</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Test bit <code>i</code></td>
+      <td><code>(n &gt;&gt; i) &amp; 1</code></td>
+    </tr>
+    <tr>
+      <td>Set bit <code>i</code></td>
+      <td><code>n | (1 &lt;&lt; i)</code></td>
+    </tr>
+    <tr>
+      <td>Clear bit <code>i</code></td>
+      <td><code>n &amp; ~(1 &lt;&lt; i)</code></td>
+    </tr>
+    <tr>
+      <td>Toggle bit <code>i</code></td>
+      <td><code>n ^ (1 &lt;&lt; i)</code></td>
+    </tr>
+    <tr>
+      <td><strong>Clear the lowest set bit</strong></td>
+      <td><code>n &amp; (n - 1)</code></td>
+    </tr>
+    <tr>
+      <td><strong>Isolate the lowest set bit</strong></td>
+      <td><code>n &amp; -n</code></td>
+    </tr>
+    <tr>
+      <td>Clear all bits below <code>i</code></td>
+      <td><code>n &amp; ~((1 &lt;&lt; i) - 1)</code></td>
+    </tr>
+    <tr>
+      <td>Is a power of two</td>
+      <td><code>n &gt; 0 &amp;&amp; (n &amp; (n - 1)) == 0</code></td>
+    </tr>
+    <tr>
+      <td>Count set bits</td>
+      <td>loop <code>n &amp;= n - 1</code>, or <code>Integer.bitCount(n)</code></td>
+    </tr>
+    <tr>
+      <td>Multiply / divide by 2^k</td>
+      <td><code>n &lt;&lt; k</code> / <code>n &gt;&gt; k</code> (signed)</td>
+    </tr>
+    <tr>
+      <td>Lowest set bit&rsquo;s index</td>
+      <td><code>Integer.numberOfTrailingZeros(n)</code></td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Why <code>n &amp; (n - 1)</code> clears the lowest set bit: subtracting one flips that bit to 0 and everything below it to 1, so the AND keeps the higher bits and clears from the lowest set bit down.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">n       = 1011 0100
+</span></span><span class="line"><span class="cl">n - 1   = 1011 0011
+</span></span><span class="line"><span class="cl">n&amp;(n-1) = 1011 0000        the lowest set bit is gone
+</span></span></code></pre></div><p>And <code>n &amp; -n</code> isolates it, because two&rsquo;s complement negation is <code>~n + 1</code>:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">n   = 0000 1100  (12)
+</span></span><span class="line"><span class="cl">-n  = 1111 0100
+</span></span><span class="line"><span class="cl">n&amp;-n= 0000 0100  (4)       only the lowest set bit survives
+</span></span></code></pre></div><h2 id="complexity">Complexity<a class="heading-anchor" href="#complexity" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Problem</th>
+      <th>Time</th>
+      <th>Space</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Single number (XOR)</td>
+      <td>O(n)</td>
+      <td><strong>O(1)</strong></td>
+    </tr>
+    <tr>
+      <td>Two single numbers</td>
+      <td>O(n)</td>
+      <td><strong>O(1)</strong></td>
+    </tr>
+    <tr>
+      <td>Missing number</td>
+      <td>O(n)</td>
+      <td><strong>O(1)</strong></td>
+    </tr>
+    <tr>
+      <td>Count set bits, one value</td>
+      <td>O(bits set)</td>
+      <td>O(1)</td>
+    </tr>
+    <tr>
+      <td>Count set bits, 0..n</td>
+      <td>O(n)</td>
+      <td>O(n) output</td>
+    </tr>
+    <tr>
+      <td>Reverse bits</td>
+      <td>O(32)</td>
+      <td>O(1)</td>
+    </tr>
+    <tr>
+      <td>Subsets by bitmask</td>
+      <td>O(2ⁿ × n)</td>
+      <td>O(1) beyond output</td>
+    </tr>
+    <tr>
+      <td>Add without <code>+</code></td>
+      <td>O(bits)</td>
+      <td>O(1)</td>
+    </tr>
+    <tr>
+      <td>Maximum XOR pair, binary trie</td>
+      <td>O(32n)</td>
+      <td>O(32n)</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Every row&rsquo;s space column is the point. The hash-map equivalents are O(n).</p>
+<h2 id="worked-problems">Worked problems<a class="heading-anchor" href="#worked-problems" aria-label="Link to this section">#</a></h2>
+<h3 id="two-numbers-appear-once">Two numbers appear once<a class="heading-anchor" href="#two-numbers-appear-once" aria-label="Link to this section">#</a></h3>
+<p>XOR everything and you get <code>a ^ b</code> — non-zero, since <code>a != b</code>. Any set bit in it is a bit where <code>a</code> and <code>b</code> <strong>differ</strong>, so it partitions the input:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">[1, 2, 1, 3, 2, 5]
+</span></span><span class="line"><span class="cl">xorAll = 3 ^ 5 = 6 = 0110
+</span></span><span class="line"><span class="cl">lowest set bit = 2 = 0010
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">bit set:    2, 3, 2        -&gt; XOR = 3
+</span></span><span class="line"><span class="cl">bit clear:  1, 1, 5        -&gt; XOR = 5
+</span></span></code></pre></div><p>Each group contains exactly one of the singletons and all its pairs, so a second XOR per group isolates them. Two passes, O(1) space — and the cleverest use of the pattern.</p>
+<h3 id="missing-number-from-0n">Missing number from 0..n<a class="heading-anchor" href="#missing-number-from-0n" aria-label="Link to this section">#</a></h3>
+<p>XOR the indices against the values. Every present number appears twice — once as a value, once as the index it should occupy — and cancels; the missing one has no partner.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="kt">int</span><span class="w"> </span><span class="n">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">nums</span><span class="p">.</span><span class="na">length</span><span class="p">;</span><span class="w">             </span><span class="c1">// the index n, which has no slot</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">nums</span><span class="p">.</span><span class="na">length</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="n">result</span><span class="w"> </span><span class="o">^=</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">^</span><span class="w"> </span><span class="n">nums</span><span class="o">[</span><span class="n">i</span><span class="o">]</span><span class="p">;</span><span class="w">
+</span></span></span></code></pre></div><p>The sum formula <code>n(n+1)/2 − Σnums</code> also works and can overflow for large n; XOR cannot.</p>
+<h3 id="add-without-">Add without <code>+</code><a class="heading-anchor" href="#add-without-" aria-label="Link to this section">#</a></h3>
+<p>Separate the sum from the carry, then repeat:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">y</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">carry</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">x</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">y</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">1</span><span class="p">;</span><span class="w">   </span><span class="c1">// positions where BOTH bits are 1</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">^</span><span class="w"> </span><span class="n">y</span><span class="p">;</span><span class="w">                  </span><span class="c1">// sum ignoring carries</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="n">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">carry</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="p">}</span><span class="w">
+</span></span></span></code></pre></div><p><code>x ^ y</code> is addition without carry, <code>x &amp; y</code> finds where a carry is generated, and the shift moves it to the next position. It terminates because each round pushes carries leftwards until none remain, and it works for <strong>negative numbers too</strong> — two&rsquo;s complement makes subtraction fall out of the same loop.</p>
+<h3 id="reverse-bits-and-the-signed-shift-trap">Reverse bits, and the signed-shift trap<a class="heading-anchor" href="#reverse-bits-and-the-signed-shift-trap" aria-label="Link to this section">#</a></h3>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="n">v</span><span class="w"> </span><span class="o">&gt;&gt;&gt;=</span><span class="w"> </span><span class="n">1</span><span class="p">;</span><span class="w">   </span><span class="c1">// UNSIGNED right shift</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="n">v</span><span class="w"> </span><span class="o">&gt;&gt;=</span><span class="w"> </span><span class="n">1</span><span class="p">;</span><span class="w">    </span><span class="c1">// signed: propagates the sign bit — infinite loop on a negative value</span><span class="w">
+</span></span></span></code></pre></div><p>Java&rsquo;s <code>&gt;&gt;</code> is arithmetic: it copies the sign bit, so a negative value shifted right forever stays negative and the loop never ends. <code>&gt;&gt;&gt;</code> fills with zero. <strong>Any bit-level loop over a possibly-negative value needs <code>&gt;&gt;&gt;</code>.</strong></p>
+<p>Java has no unsigned types, which makes this the most common bit-manipulation bug in the language.</p>
+<h3 id="subsets-by-bitmask">Subsets by bitmask<a class="heading-anchor" href="#subsets-by-bitmask" aria-label="Link to this section">#</a></h3>
+<p>For <code>n</code> elements, the integers <code>0</code> to <code>2ⁿ − 1</code> enumerate every subset — bit <code>i</code> means &ldquo;include element <code>i</code>&rdquo;:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">n = 3
+</span></span><span class="line"><span class="cl">mask 000 -&gt; {}        mask 100 -&gt; {c}
+</span></span><span class="line"><span class="cl">mask 001 -&gt; {a}       mask 101 -&gt; {a,c}
+</span></span><span class="line"><span class="cl">mask 010 -&gt; {b}       mask 110 -&gt; {b,c}
+</span></span><span class="line"><span class="cl">mask 011 -&gt; {a,b}     mask 111 -&gt; {a,b,c}
+</span></span></code></pre></div><p>No recursion, no backtracking, no path to copy. It is the iterative alternative to the <a href="/coding-patterns/patterns/backtracking/">backtracking</a> version and is often clearer — with the hard limit that <code>n</code> must be at most about 30 for the mask to fit an <code>int</code>, or 62 for a <code>long</code>.</p>
+<p>The same encoding is what makes <strong>bitmask DP</strong> possible: a subset becomes an array index, so &ldquo;the best route visiting exactly this set of cities&rdquo; is <code>dp[mask][current]</code>.</p>
+<h3 id="count-set-bits-for-every-value-0n">Count set bits for every value 0..n<a class="heading-anchor" href="#count-set-bits-for-every-value-0n" aria-label="Link to this section">#</a></h3>
+<p>A one-line DP on bits:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="n">counts</span><span class="o">[</span><span class="n">i</span><span class="o">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">counts</span><span class="o">[</span><span class="n">i</span><span class="w"> </span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">1</span><span class="o">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">1</span><span class="p">);</span><span class="w">
+</span></span></span></code></pre></div><p><code>i &gt;&gt; 1</code> is <code>i</code> with the last bit removed — a value already computed — and <code>i &amp; 1</code> adds that bit back. O(n) total, rather than O(n log n) for counting each value independently.</p>
+<h2 id="twos-complement-briefly">Two&rsquo;s complement, briefly<a class="heading-anchor" href="#twos-complement-briefly" aria-label="Link to this section">#</a></h2>
+<p>Negative numbers are <code>~n + 1</code>, which is why <code>n &amp; -n</code> works and why <code>&gt;&gt;</code> propagates the sign:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl"> 5 = 0000 0101
+</span></span><span class="line"><span class="cl">-5 = 1111 1011        (~5 + 1)
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">Integer.MIN_VALUE = 1000 0000 ... 0000
+</span></span><span class="line"><span class="cl">-Integer.MIN_VALUE = itself   &lt;- negation overflows; there is no positive counterpart
+</span></span></code></pre></div><p>That last line is a real edge case: <code>Math.abs(Integer.MIN_VALUE)</code> is negative. Any bit code taking absolute values needs to consider it.</p>
+<h2 id="common-mistakes">Common mistakes<a class="heading-anchor" href="#common-mistakes" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Mistake</th>
+      <th>Consequence</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong><code>&gt;&gt;</code> instead of <code>&gt;&gt;&gt;</code></strong> on a negative value</td>
+      <td>Sign propagates; infinite loop</td>
+    </tr>
+    <tr>
+      <td><code>1 &lt;&lt; 31</code> into an <code>int</code></td>
+      <td>That is <code>Integer.MIN_VALUE</code>; use <code>1L &lt;&lt; 31</code> if a positive value is wanted</td>
+    </tr>
+    <tr>
+      <td>Shifting by 32 or more</td>
+      <td>In Java the shift count is taken mod 32 for <code>int</code> — <code>x &lt;&lt; 32</code> is <code>x</code></td>
+    </tr>
+    <tr>
+      <td>Forgetting operator precedence</td>
+      <td><code>&amp;</code> and <code>|</code> bind <strong>looser than</strong> <code>==</code>; parenthesise</td>
+    </tr>
+    <tr>
+      <td><code>n &amp; (n - 1) == 0</code> without a <code>n &gt; 0</code> guard</td>
+      <td>Reports 0 as a power of two</td>
+    </tr>
+    <tr>
+      <td>Bitmask subsets with n &gt; 30</td>
+      <td>Overflows an <code>int</code>; use <code>long</code>, or n &gt; 62 is infeasible</td>
+    </tr>
+    <tr>
+      <td><code>Math.abs(Integer.MIN_VALUE)</code></td>
+      <td>Returns a negative number</td>
+    </tr>
+    <tr>
+      <td>Using XOR where values may repeat an odd number of times</td>
+      <td>XOR only cancels <strong>pairs</strong></td>
+    </tr>
+    <tr>
+      <td>Hand-rolling a bit count</td>
+      <td><code>Integer.bitCount</code> compiles to a single CPU instruction</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--mistake" role="note">
+  <p class="callout__title"><span class="callout__label">Common mistake</span><span class="callout__heading">Precedence catches everyone</span></p>
+  <div class="callout__body"><p><code>if (n &amp; 1 == 0)</code> does not compile in Java and is a bug in C, because <code>==</code> binds tighter than <code>&amp;</code> — it parses as <code>n &amp; (1 == 0)</code>. Write <code>if ((n &amp; 1) == 0)</code>. Always parenthesise bitwise operations inside a comparison.</p></div>
+</aside><h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>State the two facts that carry this pattern.</strong> <code>x ^ x == 0</code> with <code>x ^ 0 == x</code>, so XOR cancels pairs; and <code>n &amp; (n − 1)</code> clears the lowest set bit, so a loop on it runs once per set bit.</p>
+<p><strong>Why does <code>n &amp; (n − 1)</code> clear the lowest set bit?</strong> Subtracting one turns that bit to 0 and every bit below it to 1. ANDing with the original keeps the bits above it unchanged and clears from the lowest set bit down.</p>
+<p><strong>How do you find two numbers that each appear once?</strong> XOR everything to get <code>a ^ b</code>, which is non-zero. Any set bit in it is a bit where they differ, so use it to split the input into two groups — each containing one singleton and only pairs — and XOR each group.</p>
+<p><strong>Why does <code>&gt;&gt;</code> break a bit-reversal loop?</strong> Because Java&rsquo;s <code>&gt;&gt;</code> is arithmetic and propagates the sign bit, so a negative value never reaches zero and the loop never terminates. <code>&gt;&gt;&gt;</code> shifts in zeros and is required for any bit loop over possibly-negative values.</p>
+<p><strong>Give the precedence trap.</strong> <code>n &amp; 1 == 0</code> parses as <code>n &amp; (1 == 0)</code>, because <code>==</code> binds tighter than <code>&amp;</code>. It is a compile error in Java and a silent bug in C. Always write <code>(n &amp; 1) == 0</code>.</p>
+<p><strong>How does a bitmask enumerate subsets, and what is the limit?</strong> The integers 0 to 2ⁿ − 1 each encode a subset, with bit <code>i</code> meaning element <code>i</code> is included. The limit is n ≈ 30 for an <code>int</code> and 62 for a <code>long</code>, and 2ⁿ time regardless.</p>
+<p><strong>Explain addition without <code>+</code>.</strong> <code>x ^ y</code> is the sum ignoring carries, <code>(x &amp; y) &lt;&lt; 1</code> is the carry, and repeating until the carry is zero completes the addition. It works for negatives too, because two&rsquo;s complement makes subtraction the same operation.</p>
+<p><strong>What is special about <code>Integer.MIN_VALUE</code>?</strong> It has no positive counterpart, so negating it overflows and <code>Math.abs</code> returns it unchanged — still negative. Any bit-level code taking absolute values has to handle it explicitly.</p>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/coding-patterns/patterns/hash-maps-and-sets/">Hash Maps and Sets</a> — the O(n)-space alternative these tricks replace</li>
+<li><a href="/coding-patterns/patterns/backtracking/">Backtracking</a> — bitmask enumeration as the iterative alternative</li>
+<li><a href="/coding-patterns/patterns/tries/">Tries</a> — binary tries for maximum-XOR queries</li>
+<li><a href="/coding-patterns/patterns/dynamic-programming/">Dynamic Programming</a> — bitmask DP, where a subset is an array index</li>
+<li><a href="/coding-patterns/patterns/math-and-geometry/">Math and Geometry</a> — overflow and two&rsquo;s complement in general</li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Henry S. Warren Jr. <em>Hacker&rsquo;s Delight</em>, 2nd edition — the reference work on bit-level tricks and their proofs.</li>
+<li>Sean Eron Anderson. <em>Bit Twiddling Hacks</em> (Stanford) — the standard online collection.</li>
+<li>Donald Knuth. <em>The Art of Computer Programming</em>, Volume 4A, section 7.1 — bitwise tricks and techniques.</li>
+<li>The Java Language Specification, sections 15.19 and 15.22, on shift semantics and bitwise operator precedence.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/hash-maps-and-sets/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Hash maps and sets</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/backtracking/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Backtracking</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/math-and-geometry/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Math and geometry</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/binary-search/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Binary search</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/dynamic-programming/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Dynamic programming</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/coding-patterns/patterns/sort-and-search/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Sort and search</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/coding-patterns/patterns/math-and-geometry/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Math and geometry</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#when-to-reach-for-it">When to reach for it</a></li>
+    <li><a href="#the-template">The template</a></li>
+    <li><a href="#the-operations-worth-memorising">The operations worth memorising</a></li>
+    <li><a href="#complexity">Complexity</a></li>
+    <li><a href="#worked-problems">Worked problems</a>
+      <ul>
+        <li><a href="#two-numbers-appear-once">Two numbers appear once</a></li>
+        <li><a href="#missing-number-from-0n">Missing number from 0..n</a></li>
+        <li><a href="#add-without-">Add without <code>+</code></a></li>
+        <li><a href="#reverse-bits-and-the-signed-shift-trap">Reverse bits, and the signed-shift trap</a></li>
+        <li><a href="#subsets-by-bitmask">Subsets by bitmask</a></li>
+        <li><a href="#count-set-bits-for-every-value-0n">Count set bits for every value 0..n</a></li>
+      </ul>
+    </li>
+    <li><a href="#twos-complement-briefly">Two&rsquo;s complement, briefly</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">Coding Interview Patterns Knowledge Hub</p>
+      <p>Recognise the pattern. Reach for the template. Know the cost.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/coding-patterns/about/">About &amp; conventions</a></li><li><a href="/coding-patterns/tags/">All tags</a></li>
+      <li><a href="/coding-patterns/index.xml">RSS feed</a></li>
+      <li><a href="/coding-patterns/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/coding-patterns/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

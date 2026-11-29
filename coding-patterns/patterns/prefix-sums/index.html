@@ -1,0 +1,590 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Prefix Sums · Coding Interview Patterns Knowledge Hub</title>
+<meta name="description" content="Precompute cumulative totals so a range query becomes a subtraction: the n&#43;1 convention that removes boundary cases, the 2-D integral image, the difference array that inverts the pattern for range updates, and prefix sums in a hash map for counting subarrays.">
+<link rel="canonical" href="https://samirsahoo.github.io/coding-patterns/patterns/prefix-sums/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="Coding Interview Patterns Knowledge Hub">
+<meta property="og:title" content="Prefix Sums">
+<meta property="og:description" content="Precompute cumulative totals so a range query becomes a subtraction: the n&#43;1 convention that removes boundary cases, the 2-D integral image, the difference array that inverts the pattern for range updates, and prefix sums in a hash map for counting subarrays.">
+<meta property="og:url" content="https://samirsahoo.github.io/coding-patterns/patterns/prefix-sums/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Prefix Sums">
+<meta name="twitter:description" content="Precompute cumulative totals so a range query becomes a subtraction: the n&#43;1 convention that removes boundary cases, the 2-D integral image, the difference array that inverts the pattern for range updates, and prefix sums in a hash map for counting subarrays.">
+<meta name="keywords" content="pattern, arrays, preprocessing, difference-array">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-29","description":"Precompute cumulative totals so a range query becomes a subtraction: the n+1 convention that removes boundary cases, the 2-D integral image, the difference array that inverts the pattern for range updates, and prefix sums in a hash map for counting subarrays.","headline":"Prefix Sums","inLanguage":"en","isAccessibleForFree":true,"keywords":"pattern, arrays, preprocessing, difference-array","proficiencyLevel":"Intermediate","publisher":{"@type":"Organization","name":"Coding Interview Patterns Knowledge Hub"},"url":"https://samirsahoo.github.io/coding-patterns/patterns/prefix-sums/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/coding-patterns/","name":"Coding Interview Patterns Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/coding-patterns/patterns/","name":"Patterns","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/coding-patterns/patterns/prefix-sums/","name":"Prefix sums","position":3}]}
+</script>
+
+<link rel="icon" href="/coding-patterns/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/coding-patterns/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-patterns">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/coding-patterns/" aria-label="Coding Interview Patterns Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/coding-patterns/search/" method="get" data-index="/coding-patterns/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/coding-patterns/learning-paths/">Learning paths</a>
+      <a href="">Glossary</a>
+      <a href="/coding-patterns/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <a class="nav-tree__leaf" href="/coding-patterns/learning-paths/">Learning Paths</a>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/coding-patterns/patterns/">Patterns</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/two-pointers/">Two pointers</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/hash-maps-and-sets/">Hash maps and sets</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/linked-lists/">Linked lists</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/fast-and-slow-pointers/">Fast and slow pointers</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/sliding-windows/">Sliding windows</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/binary-search/">Binary search</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/stacks/">Stacks</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/heaps/">Heaps</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/intervals/">Intervals</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/prefix-sums/" aria-current="page">Prefix sums</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/trees/">Trees</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/tries/">Tries</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/graphs/">Graphs</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/backtracking/">Backtracking</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/dynamic-programming/">Dynamic programming</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/greedy/">Greedy</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/sort-and-search/">Sort and search</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/bit-manipulation/">Bit manipulation</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/math-and-geometry/">Math and geometry</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/coding-patterns/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/coding-patterns/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/coding-patterns/">Home</a></li>
+    <li><a href="/coding-patterns/patterns/">Patterns</a></li>
+    <li><span aria-current="page">Prefix sums</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Prefix Sums</h1><p class="article__lede" itemprop="description">Precompute cumulative totals so a range query becomes a subtraction: the n&#43;1 convention that removes boundary cases, the 2-D integral image, the difference array that inverts the pattern for range updates, and prefix sums in a hash map for counting subarrays.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--intermediate">Intermediate</span></li>
+  <li>9 min read</li>
+  <li>Reviewed <time datetime="2026-11-29">November 29, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/coding-patterns/tags/pattern/">#Pattern</a><a class="tag" href="/coding-patterns/tags/arrays/">#Arrays</a><a class="tag" href="/coding-patterns/tags/preprocessing/">#Preprocessing</a><a class="tag" href="/coding-patterns/tags/difference-array/">#Difference-Array</a>
+  </li>
+</ul>
+
+    </header>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#when-to-reach-for-it">When to reach for it</a></li>
+    <li><a href="#the-template">The template</a></li>
+    <li><a href="#complexity">Complexity</a></li>
+    <li><a href="#worked-problems">Worked problems</a>
+      <ul>
+        <li><a href="#count-subarrays-summing-to-k">Count subarrays summing to k</a></li>
+        <li><a href="#longest-subarray-summing-to-k">Longest subarray summing to k</a></li>
+        <li><a href="#equal-numbers-of-zeros-and-ones">Equal numbers of zeros and ones</a></li>
+        <li><a href="#product-of-all-elements-except-self">Product of all elements except self</a></li>
+        <li><a href="#2-d-prefix-sums">2-D prefix sums</a></li>
+        <li><a href="#the-difference-array-inverting-the-pattern">The difference array: inverting the pattern</a></li>
+      </ul>
+    </li>
+    <li><a href="#beyond-addition">Beyond addition</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="simple-definition">Simple definition<a class="heading-anchor" href="#simple-definition" aria-label="Link to this section">#</a></h2>
+<p>Precompute the cumulative total up to each position. Any range sum is then the difference of two precomputed values:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">sum(i..j) = prefix[j + 1] - prefix[i]
+</span></span></code></pre></div><p>O(n) preprocessing converts O(n)-per-query range sums into O(1). The pattern generalises in three directions: to two dimensions, to operations other than addition, and — inverted — to making range <em>updates</em> O(1) instead of range <em>queries</em>.</p>
+<h2 id="when-to-reach-for-it">When to reach for it<a class="heading-anchor" href="#when-to-reach-for-it" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Cue in the problem statement</th>
+      <th>Variant</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>&ldquo;<strong>Many</strong> range sum queries&rdquo;</td>
+      <td>1-D prefix array</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Sum of a submatrix&rdquo;, &ldquo;rectangle sum&rdquo;</td>
+      <td>2-D integral image</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Count subarrays with sum <strong>k</strong>&rdquo;</td>
+      <td>Prefix sums in a hash map</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Longest subarray with sum k&rdquo;</td>
+      <td>Prefix sums in a map, storing the <strong>first</strong> index</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Equal number of 0s and 1s&rdquo;</td>
+      <td>Map 0 → −1, then find a zero-sum subarray</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Product of all elements except self&rdquo;</td>
+      <td>Prefix and suffix passes</td>
+    </tr>
+    <tr>
+      <td>&ldquo;<strong>Many range updates</strong>, then read the array&rdquo;</td>
+      <td><strong>Difference array</strong></td>
+    </tr>
+    <tr>
+      <td>&ldquo;Add k to every element in [i, j]&rdquo;</td>
+      <td>Difference array</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Pivot index&rdquo;, &ldquo;equilibrium point&rdquo;</td>
+      <td>Prefix compared against total − prefix</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Running total&rdquo;, &ldquo;cumulative&rdquo;</td>
+      <td>The pattern, stated directly</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">Queries or updates — the pattern inverts</span></p>
+  <div class="callout__body"><p><strong>Many queries, no updates:</strong> prefix sums. O(n) build, O(1) query.
+<strong>Many updates, read once at the end:</strong> difference array. O(1) update, O(n) materialise.
+<strong>Both frequent:</strong> neither works — you need a Fenwick tree or segment tree, O(log n) for each. Recognising which of the three situations you are in is the actual decision.</p></div>
+</aside><h2 id="the-template">The template<a class="heading-anchor" href="#the-template" aria-label="Link to this section">#</a></h2>
+<figure class="code-file">
+  <figcaption class="code-file__caption">
+    <span class="code-file__name">1-D prefix sums</span>
+  </figcaption>
+  <div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="w">    </span><span class="cm">/**
+</span></span></span><span class="line"><span class="cl"><span class="cm">     * The 1-D prefix array. Note the length n+1 and the leading zero: that
+</span></span></span><span class="line"><span class="cl"><span class="cm">     * convention removes every boundary special case, because the sum of
+</span></span></span><span class="line"><span class="cl"><span class="cm">     * [i, j] is always {@code prefix[j + 1] - prefix[i]}.
+</span></span></span><span class="line"><span class="cl"><span class="cm">     */</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kd">static</span><span class="w"> </span><span class="kd">final</span><span class="w"> </span><span class="kd">class</span> <span class="nc">RangeSum</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="kd">private</span><span class="w"> </span><span class="kd">final</span><span class="w"> </span><span class="kt">long</span><span class="o">[]</span><span class="w"> </span><span class="n">prefix</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="n">RangeSum</span><span class="p">(</span><span class="kt">int</span><span class="o">[]</span><span class="w"> </span><span class="n">nums</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="n">prefix</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="kt">long</span><span class="o">[</span><span class="n">nums</span><span class="p">.</span><span class="na">length</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">1</span><span class="o">]</span><span class="p">;</span><span class="w">           </span><span class="c1">// n+1, prefix[0] = 0</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">nums</span><span class="p">.</span><span class="na">length</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                </span><span class="n">prefix</span><span class="o">[</span><span class="n">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">1</span><span class="o">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">prefix</span><span class="o">[</span><span class="n">i</span><span class="o">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">nums</span><span class="o">[</span><span class="n">i</span><span class="o">]</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="cm">/** Inclusive sum of nums[i..j]. */</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="kt">long</span><span class="w"> </span><span class="nf">sum</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">j</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="n">prefix</span><span class="o">[</span><span class="n">j</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">1</span><span class="o">]</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">prefix</span><span class="o">[</span><span class="n">i</span><span class="o">]</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="p">}</span></span></span></code></pre></div>
+</figure>
+
+<p><strong>The length is n + 1 and <code>prefix[0]</code> is 0.</strong> This convention is the whole reason the pattern is bug-free:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">nums      3  1  4  1  5
+</span></span><span class="line"><span class="cl">prefix  0  3  4  8  9  14
+</span></span><span class="line"><span class="cl">index   0  1  2  3  4   5
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">sum(0..4) = prefix[5] - prefix[0] = 14 - 0  = 14
+</span></span><span class="line"><span class="cl">sum(2..4) = prefix[5] - prefix[2] = 14 - 4  = 10
+</span></span><span class="line"><span class="cl">sum(1..1) = prefix[2] - prefix[1] =  4 - 3  =  1
+</span></span></code></pre></div><p>Every query is the same expression, including ones that start at index 0. The alternative — an n-length array with a special case for <code>i == 0</code> — is the source of nearly every prefix-sum bug.</p>
+<p><strong>Use <code>long</code> for the accumulator.</strong> The sum of n ints overflows an <code>int</code> for large inputs, and the failure is silent.</p>
+<h2 id="complexity">Complexity<a class="heading-anchor" href="#complexity" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Variant</th>
+      <th>Build</th>
+      <th>Query</th>
+      <th>Update</th>
+      <th>Space</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>1-D prefix sums</td>
+      <td>O(n)</td>
+      <td><strong>O(1)</strong></td>
+      <td>O(n) — rebuild</td>
+      <td>O(n)</td>
+    </tr>
+    <tr>
+      <td>2-D prefix sums</td>
+      <td>O(rc)</td>
+      <td><strong>O(1)</strong></td>
+      <td>O(rc)</td>
+      <td>O(rc)</td>
+    </tr>
+    <tr>
+      <td>Difference array</td>
+      <td>O(n)</td>
+      <td>O(n) — materialise</td>
+      <td><strong>O(1)</strong></td>
+      <td>O(n)</td>
+    </tr>
+    <tr>
+      <td>Prefix sums in a map</td>
+      <td>O(n)</td>
+      <td>—</td>
+      <td>—</td>
+      <td>O(n)</td>
+    </tr>
+    <tr>
+      <td>Fenwick / segment tree</td>
+      <td>O(n)</td>
+      <td>O(log n)</td>
+      <td><strong>O(log n)</strong></td>
+      <td>O(n)</td>
+    </tr>
+    <tr>
+      <td>Naive, no preprocessing</td>
+      <td>—</td>
+      <td>O(n)</td>
+      <td>O(1)</td>
+      <td>O(1)</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h2 id="worked-problems">Worked problems<a class="heading-anchor" href="#worked-problems" aria-label="Link to this section">#</a></h2>
+<h3 id="count-subarrays-summing-to-k">Count subarrays summing to k<a class="heading-anchor" href="#count-subarrays-summing-to-k" aria-label="Link to this section">#</a></h3>
+<p>The bridge between this pattern and <a href="/coding-patterns/patterns/hash-maps-and-sets/">hash maps</a>. If <code>prefix[j] − prefix[i] = k</code>, the subarray <code>(i, j]</code> sums to k — so at each position, ask how many earlier prefixes equal <code>prefix − k</code>.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">nums = [1, 2, 3, 0, 5],  k = 5
+</span></span><span class="line"><span class="cl">running  counts{0:1}
+</span></span><span class="line"><span class="cl">  1      counts has 1-5=-4? no.        counts{0:1, 1:1}
+</span></span><span class="line"><span class="cl">  3      counts has 3-5=-2? no.        counts{0:1, 1:1, 3:1}
+</span></span><span class="line"><span class="cl">  6      counts has 6-5=1?  yes (1).   total 1     [2,3]
+</span></span><span class="line"><span class="cl">  6      counts has 1?      yes (1).   total 2     [2,3,0]
+</span></span><span class="line"><span class="cl"> 11      counts has 6?      yes (2).   total 4     [5], [0,5]
+</span></span></code></pre></div><p><strong><code>counts.put(0, 1)</code> before the loop is mandatory.</strong> It is what counts subarrays beginning at index 0 — without it, the <code>[2,3]</code> match above never fires, and the bug only appears when the answer includes a prefix that itself sums to k.</p>
+<p>This handles <strong>negative numbers</strong>, which is exactly where a <a href="/coding-patterns/patterns/sliding-windows/">sliding window</a> cannot go.</p>
+<h3 id="longest-subarray-summing-to-k">Longest subarray summing to k<a class="heading-anchor" href="#longest-subarray-summing-to-k" aria-label="Link to this section">#</a></h3>
+<p>Same map, different value: store the <strong>first</strong> index at which each prefix occurred, with <code>putIfAbsent</code>. A later occurrence of the same prefix would give a shorter subarray, so keeping the earliest is what maximises the length.</p>
+<p>Seed with <code>{0 → −1}</code> rather than <code>{0 → 1}</code>: the value is now an index, and <code>−1</code> is the position &ldquo;before the array&rdquo;, so a subarray starting at 0 has length <code>i − (−1) = i + 1</code>.</p>
+<h3 id="equal-numbers-of-zeros-and-ones">Equal numbers of zeros and ones<a class="heading-anchor" href="#equal-numbers-of-zeros-and-ones" aria-label="Link to this section">#</a></h3>
+<p>A reframing rather than a new algorithm: map each <code>0</code> to <code>−1</code>, and &ldquo;equal counts&rdquo; becomes &ldquo;sums to zero&rdquo;. Then it is the previous problem with <code>k = 0</code>.</p>
+<p>Reductions like this are worth looking for before writing anything — the problem that looks new is usually one already solved under a transformation.</p>
+<h3 id="product-of-all-elements-except-self">Product of all elements except self<a class="heading-anchor" href="#product-of-all-elements-except-self" aria-label="Link to this section">#</a></h3>
+<p>Prefix and suffix passes, with the output array doing double duty:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">nums              1   2   3   4
+</span></span><span class="line"><span class="cl">prefix products   1   1   2   6      (product of everything to the left)
+</span></span><span class="line"><span class="cl">suffix, folded in 24  12  8   6      (x product of everything to the right)
+</span></span></code></pre></div><p>The first loop writes left-products into <code>out</code>; the second walks backwards multiplying by a running right-product. <strong>No division</strong>, which matters because division fails when any element is zero.</p>
+<h3 id="2-d-prefix-sums">2-D prefix sums<a class="heading-anchor" href="#2-d-prefix-sums" aria-label="Link to this section">#</a></h3>
+<p>The integral image. Each cell holds the sum of the rectangle from the origin to it:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">prefix[r+1][c+1] = grid[r][c] + prefix[r][c+1] + prefix[r+1][c] - prefix[r][c]
+</span></span></code></pre></div><p>That last term is inclusion–exclusion: the two rectangles being added overlap in the top-left region, which would otherwise be counted twice.</p>
+<p>Querying is the same idea in reverse — four corners:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">sum(r1,c1 .. r2,c2) = prefix[r2+1][c2+1]
+</span></span><span class="line"><span class="cl">                    - prefix[r1][c2+1]      (strip above)
+</span></span><span class="line"><span class="cl">                    - prefix[r2+1][c1]      (strip left)
+</span></span><span class="line"><span class="cl">                    + prefix[r1][c1]        (that corner was subtracted twice)
+</span></span></code></pre></div><p>Four array reads for any rectangle, regardless of size. This is the technique behind Haar-feature face detection and summed-area tables in graphics.</p>
+<h3 id="the-difference-array-inverting-the-pattern">The difference array: inverting the pattern<a class="heading-anchor" href="#the-difference-array-inverting-the-pattern" aria-label="Link to this section">#</a></h3>
+<p>For many range <strong>updates</strong> and one read at the end, invert everything. Record only the <em>changes</em> at the boundaries:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">length 6, updates: +2 on [1,3], +3 on [2,5], +7 on [0,0]
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">diff   +7  +2  +3   0  -2  0  -3      (index 6 absorbs the last cancel)
+</span></span><span class="line"><span class="cl">        0   1   2   3   4  5   6
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">prefix-sum the diff array to materialise:
+</span></span><span class="line"><span class="cl">result  7   2   5   5   3  3
+</span></span></code></pre></div><p>Each update is two writes — <code>diff[start] += v</code> and <code>diff[end + 1] -= v</code> — so O(1), and one final prefix pass recovers the values. The <code>end + 1</code> is why the array has length <code>n + 1</code>: an update covering the last element needs somewhere to cancel.</p>
+<p>This is the same mechanism as the sweep line in <a href="/coding-patterns/patterns/intervals/">intervals</a> — a difference array <em>is</em> a sweep over range updates.</p>
+<h2 id="beyond-addition">Beyond addition<a class="heading-anchor" href="#beyond-addition" aria-label="Link to this section">#</a></h2>
+<p>The pattern works for any operation with an inverse:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Operation</th>
+      <th>Prefix</th>
+      <th>Range query</th>
+      <th>Works?</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Sum</td>
+      <td>cumulative sum</td>
+      <td>subtract</td>
+      <td><strong>Yes</strong></td>
+    </tr>
+    <tr>
+      <td>XOR</td>
+      <td>cumulative XOR</td>
+      <td>XOR (self-inverse)</td>
+      <td><strong>Yes</strong></td>
+    </tr>
+    <tr>
+      <td>Product</td>
+      <td>cumulative product</td>
+      <td>divide</td>
+      <td>Only without zeros</td>
+    </tr>
+    <tr>
+      <td>Count of a property</td>
+      <td>cumulative count</td>
+      <td>subtract</td>
+      <td><strong>Yes</strong></td>
+    </tr>
+    <tr>
+      <td><strong>Minimum / maximum</strong></td>
+      <td>—</td>
+      <td>—</td>
+      <td><strong>No</strong> — no inverse</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The last row is the limitation: range minimum cannot be done by subtraction, because you cannot &ldquo;remove&rdquo; a minimum. That needs a sparse table (O(1) query, no updates) or a segment tree (O(log n) with updates).</p>
+<h2 id="common-mistakes">Common mistakes<a class="heading-anchor" href="#common-mistakes" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Mistake</th>
+      <th>Consequence</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Length n instead of n + 1</td>
+      <td>A special case for <code>i == 0</code>, usually wrong</td>
+    </tr>
+    <tr>
+      <td>Forgetting <code>{0 → 1}</code> in the counting map</td>
+      <td>Misses subarrays starting at index 0</td>
+    </tr>
+    <tr>
+      <td><code>put</code> instead of <code>putIfAbsent</code> for longest-subarray</td>
+      <td>Keeps the latest index; returns a shorter answer</td>
+    </tr>
+    <tr>
+      <td>Seeding the index map with <code>{0 → 0}</code></td>
+      <td>Off-by-one in the length</td>
+    </tr>
+    <tr>
+      <td><code>int</code> accumulator</td>
+      <td>Silent overflow on large inputs</td>
+    </tr>
+    <tr>
+      <td>Omitting the <code>−prefix[r][c]</code> term in 2-D</td>
+      <td>The overlap is double-counted</td>
+    </tr>
+    <tr>
+      <td><code>diff[end]</code> instead of <code>diff[end + 1]</code></td>
+      <td>The update is one element short</td>
+    </tr>
+    <tr>
+      <td>Prefix sums for range minimum</td>
+      <td>There is no inverse; it does not work</td>
+    </tr>
+    <tr>
+      <td>Using a prefix array when the input changes</td>
+      <td>Every update invalidates the whole array</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--mistake" role="note">
+  <p class="callout__title"><span class="callout__label">Common mistake</span><span class="callout__heading">The two seeds are different</span></p>
+  <div class="callout__body"><p>For <strong>counting</strong> subarrays the map is prefix → count and seeds with <code>{0 → 1}</code>. For the <strong>longest</strong> subarray it is prefix → first index and seeds with <code>{0 → −1}</code>. Mixing them up gives an off-by-one that passes most tests and fails on subarrays starting at index 0.</p></div>
+</aside><h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>Why is the prefix array length n + 1 with a leading zero?</strong> So that <code>sum(i..j) = prefix[j+1] − prefix[i]</code> holds for every range including those starting at index 0. The n-length alternative needs a special case for <code>i == 0</code>, which is where nearly all prefix-sum bugs come from.</p>
+<p><strong>Give the hash-map formulation for counting subarrays with sum k.</strong> At each position, the running prefix minus k is the prefix value that would complete a valid subarray, so look up its count. Seed the map with <code>{0 → 1}</code> to count subarrays starting at index 0.</p>
+<p><strong>Why does this beat a sliding window?</strong> Because it works with negative numbers. A window assumes the running sum moves monotonically as the window grows or shrinks, which negatives break; prefix differences make no such assumption.</p>
+<p><strong>Write the 2-D build recurrence and say what the last term is for.</strong> <code>prefix[r+1][c+1] = grid[r][c] + prefix[r][c+1] + prefix[r+1][c] − prefix[r][c]</code>. The subtraction is inclusion–exclusion: the two added rectangles overlap in the top-left region, which would otherwise be counted twice.</p>
+<p><strong>When do you use a difference array instead?</strong> When there are many range <strong>updates</strong> and the values are read once at the end. Each update is two writes — <code>+v</code> at the start, <code>−v</code> at <code>end + 1</code> — making it O(1), with a single prefix pass to materialise.</p>
+<p><strong>Why does the difference array have length n + 1?</strong> Because an update covering the last element needs an index at <code>end + 1</code> to cancel at. Without it, that update would never be terminated.</p>
+<p><strong>Which operations does this pattern not support, and what replaces it?</strong> Minimum and maximum, because they have no inverse — you cannot subtract a minimum out of a range. Use a sparse table for O(1) queries without updates, or a segment tree for O(log n) with updates.</p>
+<p><strong>Both queries and updates are frequent. Now what?</strong> Neither prefix sums nor a difference array: a Fenwick tree or segment tree, giving O(log n) for both rather than O(1) for one and O(n) for the other.</p>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/coding-patterns/patterns/hash-maps-and-sets/">Hash Maps and Sets</a> — the map that makes subarray counting work</li>
+<li><a href="/coding-patterns/patterns/sliding-windows/">Sliding Windows</a> — the alternative, and why negatives rule it out</li>
+<li><a href="/coding-patterns/patterns/intervals/">Intervals</a> — the sweep line, which is a difference array over events</li>
+<li><a href="/coding-patterns/patterns/math-and-geometry/">Math and Geometry</a> — inclusion–exclusion in general</li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Jon Bentley. <em>Programming Pearls</em>, 2nd edition, column 8 — cumulative sums and the maximum-subarray problem.</li>
+<li>Franklin Crow. <em>Summed-Area Tables for Texture Mapping</em> (SIGGRAPH 1984) — the 2-D integral image.</li>
+<li>Paul Viola and Michael Jones. <em>Rapid Object Detection using a Boosted Cascade of Simple Features</em> (CVPR 2001) — integral images used for constant-time rectangle features.</li>
+<li>Peter Fenwick. <em>A New Data Structure for Cumulative Frequency Tables</em> (1994) — the structure for when both queries and updates are frequent.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/hash-maps-and-sets/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Hash maps and sets</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/sliding-windows/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Sliding windows</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/intervals/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Intervals</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/two-pointers/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Two pointers</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/backtracking/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Backtracking</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/coding-patterns/patterns/intervals/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Intervals</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/coding-patterns/patterns/trees/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Trees</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#when-to-reach-for-it">When to reach for it</a></li>
+    <li><a href="#the-template">The template</a></li>
+    <li><a href="#complexity">Complexity</a></li>
+    <li><a href="#worked-problems">Worked problems</a>
+      <ul>
+        <li><a href="#count-subarrays-summing-to-k">Count subarrays summing to k</a></li>
+        <li><a href="#longest-subarray-summing-to-k">Longest subarray summing to k</a></li>
+        <li><a href="#equal-numbers-of-zeros-and-ones">Equal numbers of zeros and ones</a></li>
+        <li><a href="#product-of-all-elements-except-self">Product of all elements except self</a></li>
+        <li><a href="#2-d-prefix-sums">2-D prefix sums</a></li>
+        <li><a href="#the-difference-array-inverting-the-pattern">The difference array: inverting the pattern</a></li>
+      </ul>
+    </li>
+    <li><a href="#beyond-addition">Beyond addition</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">Coding Interview Patterns Knowledge Hub</p>
+      <p>Recognise the pattern. Reach for the template. Know the cost.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/coding-patterns/about/">About &amp; conventions</a></li><li><a href="/coding-patterns/tags/">All tags</a></li>
+      <li><a href="/coding-patterns/index.xml">RSS feed</a></li>
+      <li><a href="/coding-patterns/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/coding-patterns/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,576 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Linked Lists · Coding Interview Patterns Knowledge Hub</title>
+<meta name="description" content="Pointer rewiring: the three-pointer reversal shuffle, why a dummy head node removes most linked-list bugs, one-pass removal from the end, and the operations a linked list is actually better at than an array.">
+<link rel="canonical" href="https://samirsahoo.github.io/coding-patterns/patterns/linked-lists/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="Coding Interview Patterns Knowledge Hub">
+<meta property="og:title" content="Linked Lists">
+<meta property="og:description" content="Pointer rewiring: the three-pointer reversal shuffle, why a dummy head node removes most linked-list bugs, one-pass removal from the end, and the operations a linked list is actually better at than an array.">
+<meta property="og:url" content="https://samirsahoo.github.io/coding-patterns/patterns/linked-lists/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Linked Lists">
+<meta name="twitter:description" content="Pointer rewiring: the three-pointer reversal shuffle, why a dummy head node removes most linked-list bugs, one-pass removal from the end, and the operations a linked list is actually better at than an array.">
+<meta name="keywords" content="pattern, linked-lists, pointers, in-place">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-29","description":"Pointer rewiring: the three-pointer reversal shuffle, why a dummy head node removes most linked-list bugs, one-pass removal from the end, and the operations a linked list is actually better at than an array.","headline":"Linked Lists","inLanguage":"en","isAccessibleForFree":true,"keywords":"pattern, linked-lists, pointers, in-place","proficiencyLevel":"Beginner","publisher":{"@type":"Organization","name":"Coding Interview Patterns Knowledge Hub"},"url":"https://samirsahoo.github.io/coding-patterns/patterns/linked-lists/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/coding-patterns/","name":"Coding Interview Patterns Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/coding-patterns/patterns/","name":"Patterns","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/coding-patterns/patterns/linked-lists/","name":"Linked lists","position":3}]}
+</script>
+
+<link rel="icon" href="/coding-patterns/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/coding-patterns/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-patterns">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/coding-patterns/" aria-label="Coding Interview Patterns Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/coding-patterns/search/" method="get" data-index="/coding-patterns/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/coding-patterns/learning-paths/">Learning paths</a>
+      <a href="">Glossary</a>
+      <a href="/coding-patterns/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <a class="nav-tree__leaf" href="/coding-patterns/learning-paths/">Learning Paths</a>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/coding-patterns/patterns/">Patterns</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/two-pointers/">Two pointers</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/hash-maps-and-sets/">Hash maps and sets</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/linked-lists/" aria-current="page">Linked lists</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/fast-and-slow-pointers/">Fast and slow pointers</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/sliding-windows/">Sliding windows</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/binary-search/">Binary search</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/stacks/">Stacks</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/heaps/">Heaps</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/intervals/">Intervals</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/prefix-sums/">Prefix sums</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/trees/">Trees</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/tries/">Tries</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/graphs/">Graphs</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/backtracking/">Backtracking</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/dynamic-programming/">Dynamic programming</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/greedy/">Greedy</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/sort-and-search/">Sort and search</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/bit-manipulation/">Bit manipulation</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/math-and-geometry/">Math and geometry</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/coding-patterns/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/coding-patterns/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/coding-patterns/">Home</a></li>
+    <li><a href="/coding-patterns/patterns/">Patterns</a></li>
+    <li><span aria-current="page">Linked lists</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Linked Lists</h1><p class="article__lede" itemprop="description">Pointer rewiring: the three-pointer reversal shuffle, why a dummy head node removes most linked-list bugs, one-pass removal from the end, and the operations a linked list is actually better at than an array.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--beginner">Beginner</span></li>
+  <li>8 min read</li>
+  <li>Reviewed <time datetime="2026-11-29">November 29, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/coding-patterns/tags/pattern/">#Pattern</a><a class="tag" href="/coding-patterns/tags/linked-lists/">#Linked-Lists</a><a class="tag" href="/coding-patterns/tags/pointers/">#Pointers</a><a class="tag" href="/coding-patterns/tags/in-place/">#In-Place</a>
+  </li>
+</ul>
+
+    </header>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#when-to-reach-for-it">When to reach for it</a></li>
+    <li><a href="#the-template">The template</a></li>
+    <li><a href="#complexity">Complexity</a></li>
+    <li><a href="#worked-problems">Worked problems</a>
+      <ul>
+        <li><a href="#merge-two-sorted-lists">Merge two sorted lists</a></li>
+        <li><a href="#remove-the-nth-node-from-the-end-in-one-pass">Remove the nth node from the end, in one pass</a></li>
+        <li><a href="#remove-all-nodes-with-a-given-value">Remove all nodes with a given value</a></li>
+        <li><a href="#reverse-the-first-k-nodes">Reverse the first k nodes</a></li>
+        <li><a href="#add-two-numbers-stored-least-significant-digit-first">Add two numbers stored least-significant-digit first</a></li>
+      </ul>
+    </li>
+    <li><a href="#recursion-versus-iteration">Recursion versus iteration</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="simple-definition">Simple definition<a class="heading-anchor" href="#simple-definition" aria-label="Link to this section">#</a></h2>
+<p>A linked list is a chain of nodes, each holding a value and a reference to the next. Almost every linked-list problem is one of three operations — <strong>reverse</strong>, <strong>merge</strong>, <strong>remove</strong> — and almost every bug is a lost reference or an unhandled head.</p>
+<p>The pattern is not an algorithm. It is a discipline: save before you overwrite, and use a dummy head so the first node is not a special case.</p>
+<h2 id="when-to-reach-for-it">When to reach for it<a class="heading-anchor" href="#when-to-reach-for-it" aria-label="Link to this section">#</a></h2>
+<p>Linked lists appear in interviews because they test pointer discipline, not because they are usually the right data structure. Where they genuinely win:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Operation</th>
+      <th>Linked list</th>
+      <th>Array / ArrayList</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Insert or remove at a known position</td>
+      <td><strong>O(1)</strong></td>
+      <td>O(n) — shifts everything after</td>
+    </tr>
+    <tr>
+      <td>Insert or remove at the head</td>
+      <td><strong>O(1)</strong></td>
+      <td>O(n)</td>
+    </tr>
+    <tr>
+      <td>Append at the tail (with a tail pointer)</td>
+      <td><strong>O(1)</strong></td>
+      <td>O(1) amortised</td>
+    </tr>
+    <tr>
+      <td>Index access</td>
+      <td>O(n)</td>
+      <td><strong>O(1)</strong></td>
+    </tr>
+    <tr>
+      <td>Memory per element</td>
+      <td>Higher — a reference per node</td>
+      <td>Lower, contiguous</td>
+    </tr>
+    <tr>
+      <td>Cache behaviour</td>
+      <td><strong>Poor</strong> — nodes scattered in memory</td>
+      <td><strong>Excellent</strong></td>
+    </tr>
+    <tr>
+      <td>Splice two lists together</td>
+      <td><strong>O(1)</strong></td>
+      <td>O(n)</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The honest summary: a linked list wins when you hold a reference to the position and are inserting or removing there, and it loses almost everywhere else — often badly, because of cache locality. The real-world uses are LRU caches (where a node reference is held in a map), adjacency lists, and intrusive lists in systems code.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Cue in the problem statement</th>
+      <th>Technique</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>&ldquo;Reverse the list&rdquo;, &ldquo;reverse in groups of k&rdquo;</td>
+      <td>Three-pointer reversal</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Merge two sorted lists&rdquo;</td>
+      <td>Dummy head + one pointer per list</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Remove the nth node from the end&rdquo;</td>
+      <td>Two pointers, n apart</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Remove all nodes with value x&rdquo;</td>
+      <td>Dummy head + a trailing pointer</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Detect a cycle&rdquo;, &ldquo;find the middle&rdquo;</td>
+      <td><a href="/coding-patterns/patterns/fast-and-slow-pointers/">Fast and slow pointers</a></td>
+    </tr>
+    <tr>
+      <td>&ldquo;Add two numbers&rdquo;, &ldquo;sum digit lists&rdquo;</td>
+      <td>Carry propagation with a dummy head</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Reorder&rdquo;, &ldquo;odd-even split&rdquo;, &ldquo;partition&rdquo;</td>
+      <td>Build two lists, then splice</td>
+    </tr>
+    <tr>
+      <td>&ldquo;In place&rdquo;, &ldquo;O(1) extra space&rdquo;</td>
+      <td>Rewiring, not copying</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h2 id="the-template">The template<a class="heading-anchor" href="#the-template" aria-label="Link to this section">#</a></h2>
+<figure class="code-file">
+  <figcaption class="code-file__caption">
+    <span class="code-file__name">Iterative reversal</span>
+  </figcaption>
+  <div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="w">    </span><span class="cm">/**
+</span></span></span><span class="line"><span class="cl"><span class="cm">     * Iterative reversal: the three-pointer shuffle. Hold the previous node,
+</span></span></span><span class="line"><span class="cl"><span class="cm">     * save the next node before overwriting the link, then advance both.
+</span></span></span><span class="line"><span class="cl"><span class="cm">     */</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kd">static</span><span class="w"> </span><span class="n">Node</span><span class="w"> </span><span class="nf">reverse</span><span class="p">(</span><span class="n">Node</span><span class="w"> </span><span class="n">head</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="n">Node</span><span class="w"> </span><span class="n">prev</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="n">Node</span><span class="w"> </span><span class="n">curr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">head</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">curr</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="kc">null</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="n">Node</span><span class="w"> </span><span class="n">next</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">curr</span><span class="p">.</span><span class="na">next</span><span class="p">;</span><span class="w">   </span><span class="c1">// save before overwriting</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="n">curr</span><span class="p">.</span><span class="na">next</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">prev</span><span class="p">;</span><span class="w">        </span><span class="c1">// rewire backwards</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="n">prev</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">curr</span><span class="p">;</span><span class="w">             </span><span class="c1">// advance prev</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="n">curr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">next</span><span class="p">;</span><span class="w">             </span><span class="c1">// advance curr</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">prev</span><span class="p">;</span><span class="w">                 </span><span class="c1">// prev is the new head</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="p">}</span></span></span></code></pre></div>
+</figure>
+
+<p>Three pointers, four lines, and the order is not negotiable:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">prev = null   curr = 1 -&gt; 2 -&gt; 3 -&gt; null
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">iteration 1:  next = 2;  1.next = null;   prev = 1;  curr = 2
+</span></span><span class="line"><span class="cl">              null &lt;- 1       2 -&gt; 3 -&gt; null
+</span></span><span class="line"><span class="cl">iteration 2:  next = 3;  2.next = 1;      prev = 2;  curr = 3
+</span></span><span class="line"><span class="cl">              null &lt;- 1 &lt;- 2       3 -&gt; null
+</span></span><span class="line"><span class="cl">iteration 3:  next = null; 3.next = 2;    prev = 3;  curr = null
+</span></span><span class="line"><span class="cl">              null &lt;- 1 &lt;- 2 &lt;- 3
+</span></span><span class="line"><span class="cl">return prev = 3
+</span></span></code></pre></div><p><strong>Saving <code>next</code> first is the whole discipline.</strong> Overwriting <code>curr.next</code> before reading it loses the rest of the list irrecoverably — and because <code>prev</code> starts as <code>null</code>, the old head correctly becomes the new tail with no special case.</p>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">The dummy head node</span></p>
+  <div class="callout__body"><p>Allocate a throwaway node in front of the list and return <code>dummy.next</code>. Every &ldquo;is this the first node?&rdquo; branch disappears, because there is always a node before the one being modified. Removing the actual head becomes identical to removing any other node. This single trick eliminates most linked-list bugs, and it costs one allocation.</p></div>
+</aside><h2 id="complexity">Complexity<a class="heading-anchor" href="#complexity" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Operation</th>
+      <th>Time</th>
+      <th>Space</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Reverse</td>
+      <td>O(n)</td>
+      <td><strong>O(1)</strong> iterative, O(n) stack recursive</td>
+    </tr>
+    <tr>
+      <td>Merge two sorted lists</td>
+      <td>O(n + m)</td>
+      <td>O(1) — rewiring, not copying</td>
+    </tr>
+    <tr>
+      <td>Remove nth from end</td>
+      <td>O(n), <strong>one pass</strong></td>
+      <td>O(1)</td>
+    </tr>
+    <tr>
+      <td>Remove all matching</td>
+      <td>O(n)</td>
+      <td>O(1)</td>
+    </tr>
+    <tr>
+      <td>Reverse in groups of k</td>
+      <td>O(n)</td>
+      <td>O(1)</td>
+    </tr>
+    <tr>
+      <td>Add two digit lists</td>
+      <td>O(max(n, m))</td>
+      <td>O(1) beyond the output</td>
+    </tr>
+    <tr>
+      <td>Find the middle / detect a cycle</td>
+      <td>O(n)</td>
+      <td>O(1)</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The recursive reversal is O(n) stack space and will overflow on a list of a million nodes. The iterative version is strictly better and no harder to write.</p>
+<h2 id="worked-problems">Worked problems<a class="heading-anchor" href="#worked-problems" aria-label="Link to this section">#</a></h2>
+<h3 id="merge-two-sorted-lists">Merge two sorted lists<a class="heading-anchor" href="#merge-two-sorted-lists" aria-label="Link to this section">#</a></h3>
+<p>The dummy head earns its keep immediately: without it, the first comparison needs a special case to establish the head, and that branch is where the bug lives.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="n">tail</span><span class="p">.</span><span class="na">next</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="kc">null</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="n">b</span><span class="p">;</span><span class="w">   </span><span class="c1">// attach whatever remains</span><span class="w">
+</span></span></span></code></pre></div><p>That one line replaces two drain loops, because the remaining nodes are <strong>already linked</strong> — unlike arrays, where each element must be copied. This is the clearest example of a linked list being genuinely better than an array.</p>
+<h3 id="remove-the-nth-node-from-the-end-in-one-pass">Remove the nth node from the end, in one pass<a class="heading-anchor" href="#remove-the-nth-node-from-the-end-in-one-pass" aria-label="Link to this section">#</a></h3>
+<p>Two pointers, <code>n</code> apart. Advance the lead pointer <code>n</code> steps, then move both until the lead reaches the last node; the trailing pointer is now just before the target.</p>
+<p>The dummy head is what makes removing the <em>head</em> work. With <code>n</code> equal to the list length, the trailing pointer ends up on the dummy, and <code>trail.next = trail.next.next</code> correctly drops the real head. Without a dummy, that case needs its own branch.</p>
+<h3 id="remove-all-nodes-with-a-given-value">Remove all nodes with a given value<a class="heading-anchor" href="#remove-all-nodes-with-a-given-value" aria-label="Link to this section">#</a></h3>
+<p>The trap is the pointer advance:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">prev</span><span class="p">.</span><span class="na">next</span><span class="p">.</span><span class="na">value</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">value</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="n">prev</span><span class="p">.</span><span class="na">next</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">prev</span><span class="p">.</span><span class="na">next</span><span class="p">.</span><span class="na">next</span><span class="p">;</span><span class="w">   </span><span class="c1">// do NOT advance prev</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="n">prev</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">prev</span><span class="p">.</span><span class="na">next</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="p">}</span><span class="w">
+</span></span></span></code></pre></div><p>Advancing <code>prev</code> unconditionally skips the node that just moved into position, so consecutive matches survive. <code>2 -&gt; 2</code> with value 2 returns <code>2</code> instead of empty — and only a test with <em>adjacent</em> duplicates catches it.</p>
+<h3 id="reverse-the-first-k-nodes">Reverse the first k nodes<a class="heading-anchor" href="#reverse-the-first-k-nodes" aria-label="Link to this section">#</a></h3>
+<p>Reversal with a counter, plus one line that is easy to miss:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="n">head</span><span class="p">.</span><span class="na">next</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">curr</span><span class="p">;</span><span class="w">   </span><span class="c1">// the old head is now the tail of the reversed part</span><span class="w">
+</span></span></span></code></pre></div><p>After reversing k nodes, the original head is the tail of that segment and must point at the remainder. Omitting this truncates the list at node k, which looks correct for k equal to the length and wrong otherwise.</p>
+<h3 id="add-two-numbers-stored-least-significant-digit-first">Add two numbers stored least-significant-digit first<a class="heading-anchor" href="#add-two-numbers-stored-least-significant-digit-first" aria-label="Link to this section">#</a></h3>
+<p>Carry propagation, with the loop condition doing the work:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">a</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="kc">null</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="kc">null</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="n">carry</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">0</span><span class="p">)</span><span class="w">
+</span></span></span></code></pre></div><p>All three clauses are needed. <code>carry != 0</code> is what produces the leading digit of <code>99 + 1</code>; dropping it loses the most significant digit of exactly the inputs most likely to be tested.</p>
+<h2 id="recursion-versus-iteration">Recursion versus iteration<a class="heading-anchor" href="#recursion-versus-iteration" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      <th>Iterative</th>
+      <th>Recursive</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Space</td>
+      <td><strong>O(1)</strong></td>
+      <td>O(n) stack</td>
+    </tr>
+    <tr>
+      <td>Reversal</td>
+      <td>Clear once the shuffle is known</td>
+      <td>Elegant and harder to reason about</td>
+    </tr>
+    <tr>
+      <td>Merge</td>
+      <td>Clear</td>
+      <td>Slightly shorter</td>
+    </tr>
+    <tr>
+      <td>Overflow risk</td>
+      <td>None</td>
+      <td><strong>Stack overflow on long lists</strong></td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Recursion reads well for merge and reversal and is the wrong default: linked lists are often long, and O(n) stack depth is a real failure mode rather than a theoretical one. Write the iterative version, and mention that the recursive one exists.</p>
+<h2 id="common-mistakes">Common mistakes<a class="heading-anchor" href="#common-mistakes" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Mistake</th>
+      <th>Consequence</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Overwriting <code>curr.next</code> before saving it</td>
+      <td>The rest of the list is lost</td>
+    </tr>
+    <tr>
+      <td>No dummy head</td>
+      <td>Head insertion and removal need special cases, and they are usually wrong</td>
+    </tr>
+    <tr>
+      <td>Advancing the previous pointer after a removal</td>
+      <td>Consecutive matches survive</td>
+    </tr>
+    <tr>
+      <td>Forgetting <code>head.next = curr</code> after a partial reversal</td>
+      <td>The list is truncated</td>
+    </tr>
+    <tr>
+      <td>Dropping <code>carry != 0</code> from the addition loop</td>
+      <td>The leading digit is lost</td>
+    </tr>
+    <tr>
+      <td>Not null-checking before <code>.next.next</code></td>
+      <td>NullPointerException on short lists</td>
+    </tr>
+    <tr>
+      <td>Recursive reversal on a long list</td>
+      <td>Stack overflow</td>
+    </tr>
+    <tr>
+      <td>Returning <code>head</code> instead of <code>prev</code> from a reversal</td>
+      <td>Returns the new tail</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--mistake" role="note">
+  <p class="callout__title"><span class="callout__label">Common mistake</span><span class="callout__heading">The test case that catches most of these</span></p>
+  <div class="callout__body"><p>A two-element list where both elements match, and a single-element list. <code>removeAll(2 -&gt; 2, 2)</code> must return empty; <code>removeNthFromEnd(1, n = 1)</code> must return empty. Both are one line of test code and both catch bugs that pass on longer inputs.</p></div>
+</aside><h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>Write the reversal invariant in one sentence.</strong> <code>prev</code> points at the already-reversed prefix, <code>curr</code> at the first unprocessed node; each step saves <code>curr.next</code>, points <code>curr</code> backwards at <code>prev</code>, then advances both — so <code>prev</code> is the new head when <code>curr</code> becomes null.</p>
+<p><strong>What does a dummy head node remove?</strong> The &ldquo;is this the first node?&rdquo; special case. There is always a node before the one being modified, so removing or inserting at the head is identical to doing it anywhere else. Return <code>dummy.next</code>.</p>
+<p><strong>Why is removing the nth node from the end one pass rather than two?</strong> Advance a lead pointer n steps first, then move both pointers together. When the lead reaches the end, the trailing pointer is n nodes behind — the gap does the counting that a second pass otherwise would.</p>
+<p><strong>In &ldquo;remove all matching&rdquo;, why must you not advance the previous pointer after a removal?</strong> Because the next node has just moved into the position you were about to skip past. Advancing unconditionally means consecutive matching nodes survive, which only shows up with adjacent duplicates.</p>
+<p><strong>Which clause of the addition loop condition is forgotten, and what breaks?</strong> <code>carry != 0</code>. Without it, <code>99 + 1</code> produces <code>00</code> rather than <code>001</code> — the final carry never becomes a node, so the most significant digit is lost.</p>
+<p><strong>When is a linked list genuinely better than an array?</strong> When you already hold a reference to the position and are inserting, removing or splicing there — all O(1), against O(n) for an array. It loses on index access and badly on cache locality, which is why real uses pair it with a map holding node references.</p>
+<p><strong>Why prefer iterative reversal over recursive?</strong> O(1) space against O(n) stack. Linked lists in practice are long enough that recursive depth is a real overflow risk, and the iterative version is no harder once the three-pointer shuffle is known.</p>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/coding-patterns/patterns/fast-and-slow-pointers/">Fast and Slow Pointers</a> — cycles and midpoints on the same structure</li>
+<li><a href="/coding-patterns/patterns/two-pointers/">Two Pointers</a> — the array equivalent</li>
+<li><a href="/coding-patterns/patterns/stacks/">Stacks</a> — the usual way to traverse a singly-linked list backwards</li>
+<li><a href="/coding-patterns/patterns/heaps/">Heaps</a> — merging k sorted lists rather than two</li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Thomas H. Cormen et al. <em>Introduction to Algorithms</em>, 4th edition, section 10.2 on linked lists and the sentinel technique.</li>
+<li>Donald Knuth. <em>The Art of Computer Programming</em>, Volume 1, section 2.2 — the original treatment of list manipulation.</li>
+<li>Ulrich Drepper. <em>What Every Programmer Should Know About Memory</em> (2007) — why pointer chasing is slow in practice.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/fast-and-slow-pointers/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Fast and slow pointers</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/two-pointers/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Two pointers</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/stacks/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Stacks</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/backtracking/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Backtracking</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/binary-search/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Binary search</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/coding-patterns/patterns/hash-maps-and-sets/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Hash maps and sets</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/coding-patterns/patterns/fast-and-slow-pointers/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Fast and slow pointers</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#when-to-reach-for-it">When to reach for it</a></li>
+    <li><a href="#the-template">The template</a></li>
+    <li><a href="#complexity">Complexity</a></li>
+    <li><a href="#worked-problems">Worked problems</a>
+      <ul>
+        <li><a href="#merge-two-sorted-lists">Merge two sorted lists</a></li>
+        <li><a href="#remove-the-nth-node-from-the-end-in-one-pass">Remove the nth node from the end, in one pass</a></li>
+        <li><a href="#remove-all-nodes-with-a-given-value">Remove all nodes with a given value</a></li>
+        <li><a href="#reverse-the-first-k-nodes">Reverse the first k nodes</a></li>
+        <li><a href="#add-two-numbers-stored-least-significant-digit-first">Add two numbers stored least-significant-digit first</a></li>
+      </ul>
+    </li>
+    <li><a href="#recursion-versus-iteration">Recursion versus iteration</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">Coding Interview Patterns Knowledge Hub</p>
+      <p>Recognise the pattern. Reach for the template. Know the cost.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/coding-patterns/about/">About &amp; conventions</a></li><li><a href="/coding-patterns/tags/">All tags</a></li>
+      <li><a href="/coding-patterns/index.xml">RSS feed</a></li>
+      <li><a href="/coding-patterns/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/coding-patterns/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

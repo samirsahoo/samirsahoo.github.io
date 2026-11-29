@@ -1,0 +1,737 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Two Pointers · Coding Interview Patterns Knowledge Hub</title>
+<meta name="description" content="Replace two nested loops with two indices: the converging, read/write and one-per-sequence shapes, why sorted input is the usual precondition, the exchange-argument proof that converging pointers are correct, and the problems the pattern solves in O(n) instead of O(n squared).">
+<link rel="canonical" href="https://samirsahoo.github.io/coding-patterns/patterns/two-pointers/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="Coding Interview Patterns Knowledge Hub">
+<meta property="og:title" content="Two Pointers">
+<meta property="og:description" content="Replace two nested loops with two indices: the converging, read/write and one-per-sequence shapes, why sorted input is the usual precondition, the exchange-argument proof that converging pointers are correct, and the problems the pattern solves in O(n) instead of O(n squared).">
+<meta property="og:url" content="https://samirsahoo.github.io/coding-patterns/patterns/two-pointers/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Two Pointers">
+<meta name="twitter:description" content="Replace two nested loops with two indices: the converging, read/write and one-per-sequence shapes, why sorted input is the usual precondition, the exchange-argument proof that converging pointers are correct, and the problems the pattern solves in O(n) instead of O(n squared).">
+<meta name="keywords" content="pattern, arrays, strings, sorting, linear-scan">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-29","description":"Replace two nested loops with two indices: the converging, read/write and one-per-sequence shapes, why sorted input is the usual precondition, the exchange-argument proof that converging pointers are correct, and the problems the pattern solves in O(n) instead of O(n squared).","headline":"Two Pointers","inLanguage":"en","isAccessibleForFree":true,"keywords":"pattern, arrays, strings, sorting, linear-scan","proficiencyLevel":"Beginner","publisher":{"@type":"Organization","name":"Coding Interview Patterns Knowledge Hub"},"url":"https://samirsahoo.github.io/coding-patterns/patterns/two-pointers/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/coding-patterns/","name":"Coding Interview Patterns Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/coding-patterns/patterns/","name":"Patterns","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/coding-patterns/patterns/two-pointers/","name":"Two pointers","position":3}]}
+</script>
+
+<link rel="icon" href="/coding-patterns/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/coding-patterns/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-patterns">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/coding-patterns/" aria-label="Coding Interview Patterns Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/coding-patterns/search/" method="get" data-index="/coding-patterns/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/coding-patterns/learning-paths/">Learning paths</a>
+      <a href="">Glossary</a>
+      <a href="/coding-patterns/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <a class="nav-tree__leaf" href="/coding-patterns/learning-paths/">Learning Paths</a>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/coding-patterns/patterns/">Patterns</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/two-pointers/" aria-current="page">Two pointers</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/hash-maps-and-sets/">Hash maps and sets</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/linked-lists/">Linked lists</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/fast-and-slow-pointers/">Fast and slow pointers</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/sliding-windows/">Sliding windows</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/binary-search/">Binary search</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/stacks/">Stacks</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/heaps/">Heaps</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/intervals/">Intervals</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/prefix-sums/">Prefix sums</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/trees/">Trees</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/tries/">Tries</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/graphs/">Graphs</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/backtracking/">Backtracking</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/dynamic-programming/">Dynamic programming</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/greedy/">Greedy</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/sort-and-search/">Sort and search</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/bit-manipulation/">Bit manipulation</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/math-and-geometry/">Math and geometry</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/coding-patterns/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/coding-patterns/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/coding-patterns/">Home</a></li>
+    <li><a href="/coding-patterns/patterns/">Patterns</a></li>
+    <li><span aria-current="page">Two pointers</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Two Pointers</h1><p class="article__lede" itemprop="description">Replace two nested loops with two indices: the converging, read/write and one-per-sequence shapes, why sorted input is the usual precondition, the exchange-argument proof that converging pointers are correct, and the problems the pattern solves in O(n) instead of O(n squared).</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--beginner">Beginner</span></li>
+  <li>13 min read</li>
+  <li>Reviewed <time datetime="2026-11-29">November 29, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/coding-patterns/tags/pattern/">#Pattern</a><a class="tag" href="/coding-patterns/tags/arrays/">#Arrays</a><a class="tag" href="/coding-patterns/tags/strings/">#Strings</a><a class="tag" href="/coding-patterns/tags/sorting/">#Sorting</a><a class="tag" href="/coding-patterns/tags/linear-scan/">#Linear-Scan</a>
+  </li>
+</ul>
+
+    </header>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#when-to-reach-for-it">When to reach for it</a></li>
+    <li><a href="#the-template">The template</a>
+      <ul>
+        <li><a href="#why-discarding-is-safe--the-exchange-argument">Why discarding is safe — the exchange argument</a></li>
+      </ul>
+    </li>
+    <li><a href="#complexity">Complexity</a></li>
+    <li><a href="#worked-problems">Worked problems</a>
+      <ul>
+        <li><a href="#two-sum-on-a-sorted-array">Two sum on a sorted array</a></li>
+        <li><a href="#container-with-most-water">Container with most water</a></li>
+        <li><a href="#three-sum">Three sum</a></li>
+        <li><a href="#remove-duplicates-in-place-keeping-at-most-two">Remove duplicates in place, keeping at most two</a></li>
+        <li><a href="#merge-two-sorted-arrays">Merge two sorted arrays</a></li>
+        <li><a href="#valid-palindrome-ignoring-non-alphanumerics">Valid palindrome, ignoring non-alphanumerics</a></li>
+      </ul>
+    </li>
+    <li><a href="#full-source">Full source</a></li>
+    <li><a href="#two-pointers-or-a-sliding-window">Two pointers or a sliding window?</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="simple-definition">Simple definition<a class="heading-anchor" href="#simple-definition" aria-label="Link to this section">#</a></h2>
+<p><strong>Two pointers</strong> means walking a sequence with two indices rather than one, so that work a pair of nested loops would do in O(n²) is done in a single O(n) pass.</p>
+<p>The two indices can converge from the ends, chase each other in the same direction, or advance independently through two different sequences. Those three shapes cover almost every use of the pattern.</p>
+<h2 id="when-to-reach-for-it">When to reach for it<a class="heading-anchor" href="#when-to-reach-for-it" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Cue in the problem statement</th>
+      <th>Likely shape</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>&ldquo;<strong>Sorted</strong> array&rdquo; and a pair, triple or sum</td>
+      <td><strong>Converging</strong> from both ends</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Find a pair that sums to <em>k</em>&rdquo;</td>
+      <td>Converging</td>
+    </tr>
+    <tr>
+      <td>&ldquo;<strong>In place</strong>&rdquo;, &ldquo;without extra space&rdquo;, &ldquo;return the new length&rdquo;</td>
+      <td><strong>Read/write</strong> pointers</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Remove / compact / partition the array&rdquo;</td>
+      <td>Read/write</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Palindrome&rdquo;</td>
+      <td>Converging</td>
+    </tr>
+    <tr>
+      <td>&ldquo;<strong>Merge</strong> two sorted sequences&rdquo;</td>
+      <td><strong>One pointer per sequence</strong></td>
+    </tr>
+    <tr>
+      <td>&ldquo;Intersection of two sorted arrays&rdquo;</td>
+      <td>One per sequence</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Reverse&rdquo;, &ldquo;swap from the outside in&rdquo;</td>
+      <td>Converging</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Closest pair&rdquo;, &ldquo;smallest difference&rdquo;</td>
+      <td>Converging</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">The precondition is almost always order</span></p>
+  <div class="callout__body"><p>Converging pointers work because moving one index tells you something definite about every candidate you skipped. That inference needs <strong>sorted</strong> input. If the input is unsorted and you are allowed to sort it, sorting in O(n log n) and then scanning in O(n) is usually still better than an O(n²) scan — and if order must be preserved, reach for a <a href="/coding-patterns/patterns/hash-maps-and-sets/">hash map</a> instead.</p></div>
+</aside><h2 id="the-template">The template<a class="heading-anchor" href="#the-template" aria-label="Link to this section">#</a></h2>
+<p>The converging form, which is the one to be able to write without thinking:</p>
+<figure class="code-file">
+  <figcaption class="code-file__caption">
+    <span class="code-file__name">Converging two pointers</span>
+  </figcaption>
+  <div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="w">    </span><span class="cm">/**
+</span></span></span><span class="line"><span class="cl"><span class="cm">     * Converging pointers: the canonical shape for sorted input. Each step
+</span></span></span><span class="line"><span class="cl"><span class="cm">     * discards one candidate, so the whole array is covered in O(n).
+</span></span></span><span class="line"><span class="cl"><span class="cm">     */</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kd">static</span><span class="w"> </span><span class="kt">int</span><span class="o">[]</span><span class="w"> </span><span class="nf">twoSumSorted</span><span class="p">(</span><span class="kt">int</span><span class="o">[]</span><span class="w"> </span><span class="n">sorted</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">target</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="kt">int</span><span class="w"> </span><span class="n">lo</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">0</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="kt">int</span><span class="w"> </span><span class="n">hi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">sorted</span><span class="p">.</span><span class="na">length</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">1</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">lo</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">hi</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="kt">int</span><span class="w"> </span><span class="n">sum</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">sorted</span><span class="o">[</span><span class="n">lo</span><span class="o">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">sorted</span><span class="o">[</span><span class="n">hi</span><span class="o">]</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">sum</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">target</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                </span><span class="k">return</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="kt">int</span><span class="o">[]</span><span class="w"> </span><span class="p">{</span><span class="n">lo</span><span class="p">,</span><span class="w"> </span><span class="n">hi</span><span class="p">};</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">sum</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">target</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                </span><span class="n">lo</span><span class="o">++</span><span class="p">;</span><span class="w">              </span><span class="c1">// need a larger sum</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                </span><span class="n">hi</span><span class="o">--</span><span class="p">;</span><span class="w">              </span><span class="c1">// need a smaller sum</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="kt">int</span><span class="o">[]</span><span class="w"> </span><span class="p">{</span><span class="o">-</span><span class="n">1</span><span class="p">,</span><span class="w"> </span><span class="o">-</span><span class="n">1</span><span class="p">};</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="p">}</span></span></span></code></pre></div>
+</figure>
+
+<p>The loop invariant is what makes it correct, and it is worth being able to state: <strong>every pair not yet examined lies strictly between <code>lo</code> and <code>hi</code>.</strong> Each iteration either finds the answer or eliminates one index from further consideration, so the loop runs at most <em>n</em> times.</p>
+<h3 id="why-discarding-is-safe--the-exchange-argument">Why discarding is safe — the exchange argument<a class="heading-anchor" href="#why-discarding-is-safe--the-exchange-argument" aria-label="Link to this section">#</a></h3>
+<p>When <code>sorted[lo] + sorted[hi] &lt; target</code>, incrementing <code>lo</code> is correct because <code>sorted[hi]</code> is the <strong>largest remaining value</strong>. Any pair involving <code>sorted[lo]</code> and some element at or below <code>hi</code> is at most <code>sorted[lo] + sorted[hi]</code>, which is already too small. So no pair containing <code>sorted[lo]</code> can reach the target, and <code>lo</code> can be discarded entirely.</p>
+<p>That is the whole proof, and the same argument justifies every converging-pointer variant — including the container problem below, where the discarded candidate is the shorter wall.</p>
+<h2 id="complexity">Complexity<a class="heading-anchor" href="#complexity" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Shape</th>
+      <th>Time</th>
+      <th>Space</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Converging on sorted input</td>
+      <td>O(n)</td>
+      <td>O(1)</td>
+    </tr>
+    <tr>
+      <td>Converging, sorting first</td>
+      <td>O(n log n)</td>
+      <td>O(1) or O(n), depending on the sort</td>
+    </tr>
+    <tr>
+      <td>Read/write compaction</td>
+      <td>O(n)</td>
+      <td>O(1)</td>
+    </tr>
+    <tr>
+      <td>One pointer per sequence</td>
+      <td>O(n + m)</td>
+      <td>O(1), or O(n + m) if a new array is returned</td>
+    </tr>
+    <tr>
+      <td>Fix one element + converging (three sum)</td>
+      <td><strong>O(n²)</strong></td>
+      <td>O(1) beyond the output</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The last row is the one people get wrong: three sum is O(n²), not O(n), because the converging scan runs once per anchor. It is still a large improvement on the O(n³) triple loop.</p>
+<h2 id="worked-problems">Worked problems<a class="heading-anchor" href="#worked-problems" aria-label="Link to this section">#</a></h2>
+<h3 id="two-sum-on-a-sorted-array">Two sum on a sorted array<a class="heading-anchor" href="#two-sum-on-a-sorted-array" aria-label="Link to this section">#</a></h3>
+<p>Given a sorted array and a target, return the indices of two values summing to the target.</p>
+<p>The brute force is O(n²). Converging pointers make it O(n) with no extra memory, and the template above is the complete solution. <strong>The hash-map alternative is O(n) too</strong> and uses O(n) space — so on <em>sorted</em> input two pointers wins, and on unsorted input where order matters, the hash map wins. Knowing which to use is the actual skill.</p>
+<h3 id="container-with-most-water">Container with most water<a class="heading-anchor" href="#container-with-most-water" aria-label="Link to this section">#</a></h3>
+<p>Given wall heights, pick two walls maximising <code>min(height) × distance</code>.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">heights  1  8  6  2  5  4  8  3  7
+</span></span><span class="line"><span class="cl">         ^                       ^     area = min(1,7) x 8 = 8
+</span></span><span class="line"><span class="cl">            ^                    ^     area = min(8,7) x 7 = 49
+</span></span></code></pre></div><p>The insight: <strong>move the shorter wall</strong>. Moving the taller one cannot help, because the width strictly decreases and the limiting height — the shorter wall — cannot increase. So the taller wall&rsquo;s best possible partner has already been considered, and it can be discarded. Same exchange argument, different quantity.</p>
+<h3 id="three-sum">Three sum<a class="heading-anchor" href="#three-sum" aria-label="Link to this section">#</a></h3>
+<p>Find all distinct triples summing to zero.</p>
+<p>Two decisions carry it. <strong>Sort first</strong>, which makes the inner scan linear and makes duplicates adjacent. Then <strong>fix the first element and converge on the remainder</strong> — reducing a triple problem to the pair problem already solved.</p>
+<p>Deduplication is where implementations break. Three distinct skips are needed:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">0</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">sorted</span><span class="o">[</span><span class="n">i</span><span class="o">]</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">sorted</span><span class="o">[</span><span class="n">i</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">1</span><span class="o">]</span><span class="p">)</span><span class="w"> </span><span class="k">continue</span><span class="p">;</span><span class="w">              </span><span class="c1">// duplicate anchors</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">lo</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">hi</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">sorted</span><span class="o">[</span><span class="n">lo</span><span class="o">]</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">sorted</span><span class="o">[</span><span class="n">lo</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">1</span><span class="o">]</span><span class="p">)</span><span class="w"> </span><span class="n">lo</span><span class="o">++</span><span class="p">;</span><span class="w">           </span><span class="c1">// duplicate seconds</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">lo</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">hi</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">sorted</span><span class="o">[</span><span class="n">hi</span><span class="o">]</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">sorted</span><span class="o">[</span><span class="n">hi</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">1</span><span class="o">]</span><span class="p">)</span><span class="w"> </span><span class="n">hi</span><span class="o">--</span><span class="p">;</span><span class="w">           </span><span class="c1">// duplicate thirds</span><span class="w">
+</span></span></span></code></pre></div><p>Skipping only the anchor produces duplicate triples; skipping inside the loop without the <code>lo &lt; hi</code> guard runs off the end.</p>
+<h3 id="remove-duplicates-in-place-keeping-at-most-two">Remove duplicates in place, keeping at most two<a class="heading-anchor" href="#remove-duplicates-in-place-keeping-at-most-two" aria-label="Link to this section">#</a></h3>
+<p>The read/write shape. <code>write</code> is where the next kept element goes; <code>read</code> scans ahead. The test compares against <code>nums[write - 2]</code> — the element two positions back <strong>in the output</strong>, not in the input, which is the subtlety:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">input   1  1  1  2  2  3
+</span></span><span class="line"><span class="cl">read                              write
+</span></span><span class="line"><span class="cl">  1     keep (write &lt; 2)            1
+</span></span><span class="line"><span class="cl">  1     keep (write &lt; 2)            2
+</span></span><span class="line"><span class="cl">  1     nums[0]==1, skip            2
+</span></span><span class="line"><span class="cl">  2     nums[0]==1 != 2, keep       3
+</span></span><span class="line"><span class="cl">  2     nums[1]==1 != 2, keep       4
+</span></span><span class="line"><span class="cl">  3     nums[2]==2 != 3, keep       5
+</span></span><span class="line"><span class="cl">output  1  1  2  2  3   (length 5)
+</span></span></code></pre></div><p>Generalising the <code>2</code> to a parameter <em>k</em> gives &ldquo;keep at most <em>k</em> duplicates&rdquo; for free, which is a common follow-up.</p>
+<h3 id="merge-two-sorted-arrays">Merge two sorted arrays<a class="heading-anchor" href="#merge-two-sorted-arrays" aria-label="Link to this section">#</a></h3>
+<p>One pointer per sequence, taking the smaller head each step, then draining whatever remains. The two trailing <code>while</code> loops are not optional and are the most commonly forgotten part — exactly one of them runs.</p>
+<p><strong>The in-place variant</strong> (merge <code>b</code> into <code>a</code>, which has room at the end) is worth knowing: fill <strong>from the back</strong>, largest first. Filling from the front would overwrite elements of <code>a</code> that have not been read yet.</p>
+<h3 id="valid-palindrome-ignoring-non-alphanumerics">Valid palindrome, ignoring non-alphanumerics<a class="heading-anchor" href="#valid-palindrome-ignoring-non-alphanumerics" aria-label="Link to this section">#</a></h3>
+<p>Converging pointers with a skip loop on each side. Two details decide correctness: the inner skip loops need the <code>lo &lt; hi</code> guard, or a string of only punctuation runs off the end; and the comparison must be case-folded.</p>
+<h2 id="full-source">Full source<a class="heading-anchor" href="#full-source" aria-label="Link to this section">#</a></h2>
+<figure class="code-file">
+  <figcaption class="code-file__caption">
+    <span class="code-file__name">TwoPointersDemo.java</span>
+  </figcaption>
+  <div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="kn">package</span><span class="w"> </span><span class="nn">hub.patterns.twopointers</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="kn">import</span><span class="w"> </span><span class="nn">java.util.ArrayList</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="kn">import</span><span class="w"> </span><span class="nn">java.util.Arrays</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="kn">import</span><span class="w"> </span><span class="nn">java.util.List</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="cm">/**
+</span></span></span><span class="line"><span class="cl"><span class="cm"> * The two-pointers pattern: walk a sequence with two indices instead of two
+</span></span></span><span class="line"><span class="cl"><span class="cm"> * nested loops, turning an O(n^2) scan into O(n).
+</span></span></span><span class="line"><span class="cl"><span class="cm"> *
+</span></span></span><span class="line"><span class="cl"><span class="cm"> * &lt;p&gt;Three shapes appear here, and they are the three worth recognising:
+</span></span></span><span class="line"><span class="cl"><span class="cm"> * converging pointers on sorted input, a read/write pair for in-place
+</span></span></span><span class="line"><span class="cl"><span class="cm"> * compaction, and a pointer per sequence for merging.
+</span></span></span><span class="line"><span class="cl"><span class="cm"> */</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="kd">public</span><span class="w"> </span><span class="kd">final</span><span class="w"> </span><span class="kd">class</span> <span class="nc">TwoPointersDemo</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kd">private</span><span class="w"> </span><span class="nf">TwoPointersDemo</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="cm">/**
+</span></span></span><span class="line"><span class="cl"><span class="cm">     * Converging pointers: the canonical shape for sorted input. Each step
+</span></span></span><span class="line"><span class="cl"><span class="cm">     * discards one candidate, so the whole array is covered in O(n).
+</span></span></span><span class="line"><span class="cl"><span class="cm">     */</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kd">static</span><span class="w"> </span><span class="kt">int</span><span class="o">[]</span><span class="w"> </span><span class="nf">twoSumSorted</span><span class="p">(</span><span class="kt">int</span><span class="o">[]</span><span class="w"> </span><span class="n">sorted</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">target</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="kt">int</span><span class="w"> </span><span class="n">lo</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">0</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="kt">int</span><span class="w"> </span><span class="n">hi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">sorted</span><span class="p">.</span><span class="na">length</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">1</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">lo</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">hi</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="kt">int</span><span class="w"> </span><span class="n">sum</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">sorted</span><span class="o">[</span><span class="n">lo</span><span class="o">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">sorted</span><span class="o">[</span><span class="n">hi</span><span class="o">]</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">sum</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">target</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                </span><span class="k">return</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="kt">int</span><span class="o">[]</span><span class="w"> </span><span class="p">{</span><span class="n">lo</span><span class="p">,</span><span class="w"> </span><span class="n">hi</span><span class="p">};</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">sum</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">target</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                </span><span class="n">lo</span><span class="o">++</span><span class="p">;</span><span class="w">              </span><span class="c1">// need a larger sum</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                </span><span class="n">hi</span><span class="o">--</span><span class="p">;</span><span class="w">              </span><span class="c1">// need a smaller sum</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="kt">int</span><span class="o">[]</span><span class="w"> </span><span class="p">{</span><span class="o">-</span><span class="n">1</span><span class="p">,</span><span class="w"> </span><span class="o">-</span><span class="n">1</span><span class="p">};</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="cm">/**
+</span></span></span><span class="line"><span class="cl"><span class="cm">     * Read/write pointers: compact in place, keeping at most two of each value.
+</span></span></span><span class="line"><span class="cl"><span class="cm">     * {@code write} marks where the next kept element goes; {@code read} scans.
+</span></span></span><span class="line"><span class="cl"><span class="cm">     */</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kd">static</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">removeDuplicatesKeepingTwo</span><span class="p">(</span><span class="kt">int</span><span class="o">[]</span><span class="w"> </span><span class="n">nums</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="kt">int</span><span class="w"> </span><span class="n">write</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">0</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">read</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">0</span><span class="p">;</span><span class="w"> </span><span class="n">read</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">nums</span><span class="p">.</span><span class="na">length</span><span class="p">;</span><span class="w"> </span><span class="n">read</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">write</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">2</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="n">nums</span><span class="o">[</span><span class="n">read</span><span class="o">]</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">nums</span><span class="o">[</span><span class="n">write</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">2</span><span class="o">]</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                </span><span class="n">nums</span><span class="o">[</span><span class="n">write</span><span class="o">++]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">nums</span><span class="o">[</span><span class="n">read</span><span class="o">]</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">write</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="cm">/** Converging pointers where the move is chosen by the shorter wall. */</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kd">static</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">maxWaterContainer</span><span class="p">(</span><span class="kt">int</span><span class="o">[]</span><span class="w"> </span><span class="n">heights</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="kt">int</span><span class="w"> </span><span class="n">lo</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">0</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="kt">int</span><span class="w"> </span><span class="n">hi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">heights</span><span class="p">.</span><span class="na">length</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">1</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="kt">int</span><span class="w"> </span><span class="n">best</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">0</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">lo</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">hi</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="kt">int</span><span class="w"> </span><span class="n">height</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Math</span><span class="p">.</span><span class="na">min</span><span class="p">(</span><span class="n">heights</span><span class="o">[</span><span class="n">lo</span><span class="o">]</span><span class="p">,</span><span class="w"> </span><span class="n">heights</span><span class="o">[</span><span class="n">hi</span><span class="o">]</span><span class="p">);</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="n">best</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Math</span><span class="p">.</span><span class="na">max</span><span class="p">(</span><span class="n">best</span><span class="p">,</span><span class="w"> </span><span class="n">height</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="p">(</span><span class="n">hi</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">lo</span><span class="p">));</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="c1">// Moving the taller wall can never help: width shrinks and the</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="c1">// limiting height cannot rise.</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">heights</span><span class="o">[</span><span class="n">lo</span><span class="o">]</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">heights</span><span class="o">[</span><span class="n">hi</span><span class="o">]</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                </span><span class="n">lo</span><span class="o">++</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                </span><span class="n">hi</span><span class="o">--</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">best</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="cm">/**
+</span></span></span><span class="line"><span class="cl"><span class="cm">     * Three sum: fix one element, then use converging pointers on the rest.
+</span></span></span><span class="line"><span class="cl"><span class="cm">     * Sorting first is what makes the inner scan linear.
+</span></span></span><span class="line"><span class="cl"><span class="cm">     */</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kd">static</span><span class="w"> </span><span class="n">List</span><span class="o">&lt;</span><span class="n">List</span><span class="o">&lt;</span><span class="n">Integer</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="nf">threeSumZero</span><span class="p">(</span><span class="kt">int</span><span class="o">[]</span><span class="w"> </span><span class="n">nums</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="kt">int</span><span class="o">[]</span><span class="w"> </span><span class="n">sorted</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">nums</span><span class="p">.</span><span class="na">clone</span><span class="p">();</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="n">Arrays</span><span class="p">.</span><span class="na">sort</span><span class="p">(</span><span class="n">sorted</span><span class="p">);</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="n">List</span><span class="o">&lt;</span><span class="n">List</span><span class="o">&lt;</span><span class="n">Integer</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">out</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">ArrayList</span><span class="o">&lt;&gt;</span><span class="p">();</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">sorted</span><span class="p">.</span><span class="na">length</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">2</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">0</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">sorted</span><span class="o">[</span><span class="n">i</span><span class="o">]</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">sorted</span><span class="o">[</span><span class="n">i</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">1</span><span class="o">]</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                </span><span class="k">continue</span><span class="p">;</span><span class="w">                      </span><span class="c1">// skip duplicate anchors</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="kt">int</span><span class="w"> </span><span class="n">lo</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">1</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="kt">int</span><span class="w"> </span><span class="n">hi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">sorted</span><span class="p">.</span><span class="na">length</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">1</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">lo</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">hi</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                </span><span class="kt">int</span><span class="w"> </span><span class="n">sum</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">sorted</span><span class="o">[</span><span class="n">i</span><span class="o">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">sorted</span><span class="o">[</span><span class="n">lo</span><span class="o">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">sorted</span><span class="o">[</span><span class="n">hi</span><span class="o">]</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">sum</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                    </span><span class="n">out</span><span class="p">.</span><span class="na">add</span><span class="p">(</span><span class="n">List</span><span class="p">.</span><span class="na">of</span><span class="p">(</span><span class="n">sorted</span><span class="o">[</span><span class="n">i</span><span class="o">]</span><span class="p">,</span><span class="w"> </span><span class="n">sorted</span><span class="o">[</span><span class="n">lo</span><span class="o">]</span><span class="p">,</span><span class="w"> </span><span class="n">sorted</span><span class="o">[</span><span class="n">hi</span><span class="o">]</span><span class="p">));</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">lo</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">hi</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">sorted</span><span class="o">[</span><span class="n">lo</span><span class="o">]</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">sorted</span><span class="o">[</span><span class="n">lo</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">1</span><span class="o">]</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                        </span><span class="n">lo</span><span class="o">++</span><span class="p">;</span><span class="w">                  </span><span class="c1">// skip duplicate seconds</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                    </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">lo</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">hi</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">sorted</span><span class="o">[</span><span class="n">hi</span><span class="o">]</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">sorted</span><span class="o">[</span><span class="n">hi</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">1</span><span class="o">]</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                        </span><span class="n">hi</span><span class="o">--</span><span class="p">;</span><span class="w">                  </span><span class="c1">// skip duplicate thirds</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                    </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                    </span><span class="n">lo</span><span class="o">++</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                    </span><span class="n">hi</span><span class="o">--</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">sum</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                    </span><span class="n">lo</span><span class="o">++</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                    </span><span class="n">hi</span><span class="o">--</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">out</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="cm">/** One pointer per sequence: merge two sorted arrays in linear time. */</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kd">static</span><span class="w"> </span><span class="kt">int</span><span class="o">[]</span><span class="w"> </span><span class="nf">mergeSorted</span><span class="p">(</span><span class="kt">int</span><span class="o">[]</span><span class="w"> </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="o">[]</span><span class="w"> </span><span class="n">b</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="kt">int</span><span class="o">[]</span><span class="w"> </span><span class="n">out</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="kt">int</span><span class="o">[</span><span class="n">a</span><span class="p">.</span><span class="na">length</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="na">length</span><span class="o">]</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">0</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="kt">int</span><span class="w"> </span><span class="n">j</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">0</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="kt">int</span><span class="w"> </span><span class="n">k</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">0</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="na">length</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">j</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="na">length</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="n">out</span><span class="o">[</span><span class="n">k</span><span class="o">++]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="o">[</span><span class="n">i</span><span class="o">]</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="n">b</span><span class="o">[</span><span class="n">j</span><span class="o">]</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">a</span><span class="o">[</span><span class="n">i</span><span class="o">++]</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="n">b</span><span class="o">[</span><span class="n">j</span><span class="o">++]</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="na">length</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="n">out</span><span class="o">[</span><span class="n">k</span><span class="o">++]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="o">[</span><span class="n">i</span><span class="o">++]</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">j</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="na">length</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="n">out</span><span class="o">[</span><span class="n">k</span><span class="o">++]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="o">[</span><span class="n">j</span><span class="o">++]</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">out</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="cm">/** Palindrome check, skipping anything that is not a letter or digit. */</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kd">static</span><span class="w"> </span><span class="kt">boolean</span><span class="w"> </span><span class="nf">isPalindrome</span><span class="p">(</span><span class="n">String</span><span class="w"> </span><span class="n">s</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="kt">int</span><span class="w"> </span><span class="n">lo</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">0</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="kt">int</span><span class="w"> </span><span class="n">hi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="na">length</span><span class="p">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">1</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">lo</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">hi</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">lo</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">hi</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="o">!</span><span class="n">Character</span><span class="p">.</span><span class="na">isLetterOrDigit</span><span class="p">(</span><span class="n">s</span><span class="p">.</span><span class="na">charAt</span><span class="p">(</span><span class="n">lo</span><span class="p">)))</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                </span><span class="n">lo</span><span class="o">++</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">lo</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">hi</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="o">!</span><span class="n">Character</span><span class="p">.</span><span class="na">isLetterOrDigit</span><span class="p">(</span><span class="n">s</span><span class="p">.</span><span class="na">charAt</span><span class="p">(</span><span class="n">hi</span><span class="p">)))</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                </span><span class="n">hi</span><span class="o">--</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">Character</span><span class="p">.</span><span class="na">toLowerCase</span><span class="p">(</span><span class="n">s</span><span class="p">.</span><span class="na">charAt</span><span class="p">(</span><span class="n">lo</span><span class="p">))</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">Character</span><span class="p">.</span><span class="na">toLowerCase</span><span class="p">(</span><span class="n">s</span><span class="p">.</span><span class="na">charAt</span><span class="p">(</span><span class="n">hi</span><span class="p">)))</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                </span><span class="k">return</span><span class="w"> </span><span class="kc">false</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="n">lo</span><span class="o">++</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="n">hi</span><span class="o">--</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kd">public</span><span class="w"> </span><span class="kd">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="n">String</span><span class="o">[]</span><span class="w"> </span><span class="n">args</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="kt">int</span><span class="o">[]</span><span class="w"> </span><span class="n">sorted</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="n">2</span><span class="p">,</span><span class="w"> </span><span class="n">7</span><span class="p">,</span><span class="w"> </span><span class="n">11</span><span class="p">,</span><span class="w"> </span><span class="n">15</span><span class="p">,</span><span class="w"> </span><span class="n">19</span><span class="p">};</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="n">System</span><span class="p">.</span><span class="na">out</span><span class="p">.</span><span class="na">println</span><span class="p">(</span><span class="s">&#34;twoSumSorted(target 26)   = &#34;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                </span><span class="o">+</span><span class="w"> </span><span class="n">Arrays</span><span class="p">.</span><span class="na">toString</span><span class="p">(</span><span class="n">twoSumSorted</span><span class="p">(</span><span class="n">sorted</span><span class="p">,</span><span class="w"> </span><span class="n">26</span><span class="p">)));</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="n">System</span><span class="p">.</span><span class="na">out</span><span class="p">.</span><span class="na">println</span><span class="p">(</span><span class="s">&#34;twoSumSorted(target 3)    = &#34;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                </span><span class="o">+</span><span class="w"> </span><span class="n">Arrays</span><span class="p">.</span><span class="na">toString</span><span class="p">(</span><span class="n">twoSumSorted</span><span class="p">(</span><span class="n">sorted</span><span class="p">,</span><span class="w"> </span><span class="n">3</span><span class="p">)));</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="kt">int</span><span class="o">[]</span><span class="w"> </span><span class="n">dupes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="n">1</span><span class="p">,</span><span class="w"> </span><span class="n">1</span><span class="p">,</span><span class="w"> </span><span class="n">1</span><span class="p">,</span><span class="w"> </span><span class="n">2</span><span class="p">,</span><span class="w"> </span><span class="n">2</span><span class="p">,</span><span class="w"> </span><span class="n">3</span><span class="p">};</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="kt">int</span><span class="w"> </span><span class="n">kept</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">removeDuplicatesKeepingTwo</span><span class="p">(</span><span class="n">dupes</span><span class="p">);</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="n">System</span><span class="p">.</span><span class="na">out</span><span class="p">.</span><span class="na">println</span><span class="p">(</span><span class="s">&#34;removeDuplicatesKeepingTwo = &#34;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                </span><span class="o">+</span><span class="w"> </span><span class="n">Arrays</span><span class="p">.</span><span class="na">toString</span><span class="p">(</span><span class="n">Arrays</span><span class="p">.</span><span class="na">copyOf</span><span class="p">(</span><span class="n">dupes</span><span class="p">,</span><span class="w"> </span><span class="n">kept</span><span class="p">))</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s">&#34; (length &#34;</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">kept</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s">&#34;)&#34;</span><span class="p">);</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="n">System</span><span class="p">.</span><span class="na">out</span><span class="p">.</span><span class="na">println</span><span class="p">(</span><span class="s">&#34;maxWaterContainer         = &#34;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                </span><span class="o">+</span><span class="w"> </span><span class="n">maxWaterContainer</span><span class="p">(</span><span class="k">new</span><span class="w"> </span><span class="kt">int</span><span class="o">[]</span><span class="w"> </span><span class="p">{</span><span class="n">1</span><span class="p">,</span><span class="w"> </span><span class="n">8</span><span class="p">,</span><span class="w"> </span><span class="n">6</span><span class="p">,</span><span class="w"> </span><span class="n">2</span><span class="p">,</span><span class="w"> </span><span class="n">5</span><span class="p">,</span><span class="w"> </span><span class="n">4</span><span class="p">,</span><span class="w"> </span><span class="n">8</span><span class="p">,</span><span class="w"> </span><span class="n">3</span><span class="p">,</span><span class="w"> </span><span class="n">7</span><span class="p">}));</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="n">System</span><span class="p">.</span><span class="na">out</span><span class="p">.</span><span class="na">println</span><span class="p">(</span><span class="s">&#34;threeSumZero              = &#34;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                </span><span class="o">+</span><span class="w"> </span><span class="n">threeSumZero</span><span class="p">(</span><span class="k">new</span><span class="w"> </span><span class="kt">int</span><span class="o">[]</span><span class="w"> </span><span class="p">{</span><span class="o">-</span><span class="n">1</span><span class="p">,</span><span class="w"> </span><span class="n">0</span><span class="p">,</span><span class="w"> </span><span class="n">1</span><span class="p">,</span><span class="w"> </span><span class="n">2</span><span class="p">,</span><span class="w"> </span><span class="o">-</span><span class="n">1</span><span class="p">,</span><span class="w"> </span><span class="o">-</span><span class="n">4</span><span class="p">}));</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="n">System</span><span class="p">.</span><span class="na">out</span><span class="p">.</span><span class="na">println</span><span class="p">(</span><span class="s">&#34;mergeSorted               = &#34;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                </span><span class="o">+</span><span class="w"> </span><span class="n">Arrays</span><span class="p">.</span><span class="na">toString</span><span class="p">(</span><span class="n">mergeSorted</span><span class="p">(</span><span class="k">new</span><span class="w"> </span><span class="kt">int</span><span class="o">[]</span><span class="w"> </span><span class="p">{</span><span class="n">1</span><span class="p">,</span><span class="w"> </span><span class="n">4</span><span class="p">,</span><span class="w"> </span><span class="n">9</span><span class="p">},</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="kt">int</span><span class="o">[]</span><span class="w"> </span><span class="p">{</span><span class="n">2</span><span class="p">,</span><span class="w"> </span><span class="n">3</span><span class="p">,</span><span class="w"> </span><span class="n">10</span><span class="p">,</span><span class="w"> </span><span class="n">11</span><span class="p">})));</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="n">System</span><span class="p">.</span><span class="na">out</span><span class="p">.</span><span class="na">println</span><span class="p">(</span><span class="s">&#34;isPalindrome(\&#34;A man, a plan, a canal: Panama\&#34;) = &#34;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                </span><span class="o">+</span><span class="w"> </span><span class="n">isPalindrome</span><span class="p">(</span><span class="s">&#34;A man, a plan, a canal: Panama&#34;</span><span class="p">));</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="n">System</span><span class="p">.</span><span class="na">out</span><span class="p">.</span><span class="na">println</span><span class="p">(</span><span class="s">&#34;isPalindrome(\&#34;race a car\&#34;)                     = &#34;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                </span><span class="o">+</span><span class="w"> </span><span class="n">isPalindrome</span><span class="p">(</span><span class="s">&#34;race a car&#34;</span><span class="p">));</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="p">}</span></span></span></code></pre></div>
+</figure>
+
+<p>Expected output, verified on every build:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">twoSumSorted(target 26)   = [1, 4]
+</span></span><span class="line"><span class="cl">twoSumSorted(target 3)    = [-1, -1]
+</span></span><span class="line"><span class="cl">removeDuplicatesKeepingTwo = [1, 1, 2, 2, 3] (length 5)
+</span></span><span class="line"><span class="cl">maxWaterContainer         = 49
+</span></span><span class="line"><span class="cl">threeSumZero              = [[-1, -1, 2], [-1, 0, 1]]
+</span></span><span class="line"><span class="cl">mergeSorted               = [1, 2, 3, 4, 9, 10, 11]
+</span></span><span class="line"><span class="cl">isPalindrome(&#34;A man, a plan, a canal: Panama&#34;) = true
+</span></span><span class="line"><span class="cl">isPalindrome(&#34;race a car&#34;)                     = false
+</span></span></code></pre></div><h2 id="two-pointers-or-a-sliding-window">Two pointers or a sliding window?<a class="heading-anchor" href="#two-pointers-or-a-sliding-window" aria-label="Link to this section">#</a></h2>
+<p>They look similar and answer different questions.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      <th>Two pointers</th>
+      <th><a href="/coding-patterns/patterns/sliding-windows/">Sliding window</a></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Pointers move</td>
+      <td>Often <strong>toward</strong> each other</td>
+      <td>Always in the <strong>same</strong> direction</td>
+    </tr>
+    <tr>
+      <td>What matters</td>
+      <td>The <strong>pair</strong> at the pointers</td>
+      <td>The <strong>contents between</strong> them</td>
+    </tr>
+    <tr>
+      <td>Typical question</td>
+      <td>&ldquo;Is there a pair that…&rdquo;</td>
+      <td>&ldquo;What is the best subarray that…&rdquo;</td>
+    </tr>
+    <tr>
+      <td>Needs sorted input</td>
+      <td>Usually yes</td>
+      <td>No</td>
+    </tr>
+    <tr>
+      <td>State carried</td>
+      <td>None</td>
+      <td>A running sum, count or frequency map</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>A window is a special case of two same-direction pointers where you maintain state about the span between them. If the problem asks about a contiguous range, it is a window; if it asks about two elements, it is two pointers.</p>
+<h2 id="common-mistakes">Common mistakes<a class="heading-anchor" href="#common-mistakes" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Mistake</th>
+      <th>Consequence</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>while (lo &lt;= hi)</code> in the converging form</td>
+      <td>Pairs an element with itself</td>
+    </tr>
+    <tr>
+      <td>Forgetting to sort when the problem needs order</td>
+      <td>Wrong answers that look plausible on small inputs</td>
+    </tr>
+    <tr>
+      <td>Sorting when index order must be preserved</td>
+      <td>Returns indices into the sorted array, not the original</td>
+    </tr>
+    <tr>
+      <td>Only skipping duplicate anchors in three sum</td>
+      <td>Duplicate triples in the output</td>
+    </tr>
+    <tr>
+      <td>Skip loops without a <code>lo &lt; hi</code> guard</td>
+      <td>Index out of bounds on degenerate input</td>
+    </tr>
+    <tr>
+      <td>Omitting the drain loops in a merge</td>
+      <td>Tail elements silently lost</td>
+    </tr>
+    <tr>
+      <td>Merging in place front-to-back</td>
+      <td>Overwrites unread elements</td>
+    </tr>
+    <tr>
+      <td>Comparing against the input in read/write compaction</td>
+      <td>Should compare against the <strong>output</strong> so far</td>
+    </tr>
+    <tr>
+      <td>Moving the taller wall in the container problem</td>
+      <td>O(n) scan that returns a wrong answer</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--mistake" role="note">
+  <p class="callout__title"><span class="callout__label">Common mistake</span><span class="callout__heading">Sorting destroys index information</span></p>
+  <div class="callout__body"><p>&ldquo;Return the <strong>indices</strong> of the two numbers&rdquo; on an unsorted array cannot be solved by sorting and converging — the indices no longer refer to the input. Either pair each value with its original index before sorting, or use a hash map. This is the single most common two-pointers error in interviews.</p></div>
+</aside><h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>What makes converging pointers correct?</strong> An exchange argument. When the sum is too small, the element at <code>hi</code> is the largest remaining, so no pair containing <code>sorted[lo]</code> can reach the target, and <code>lo</code> is safely discarded. Each step eliminates one index, giving O(n).</p>
+<p><strong>Why must the input usually be sorted?</strong> Because the decision to move a pointer is an inference about every candidate being skipped, and that inference needs order. Without it, moving a pointer discards candidates you know nothing about.</p>
+<p><strong>In the container problem, why move the shorter wall?</strong> Because the area is bounded by the shorter wall, and moving the taller one reduces the width while leaving the limiting height no higher. The taller wall&rsquo;s best partner has already been seen, so it can be discarded.</p>
+<p><strong>Is three sum O(n)?</strong> No — O(n²). Sorting is O(n log n), then the converging scan runs once per anchor, which is <em>n</em> scans of O(n). Still far better than the O(n³) triple loop.</p>
+<p><strong>In read/write compaction, what does the test compare against?</strong> The <strong>output</strong> written so far, not the input. <code>nums[read] != nums[write - 2]</code> asks whether this value already appears twice in the result, which is the actual condition.</p>
+<p><strong>When do you choose a hash map over two pointers?</strong> When the input is unsorted and you must return original indices, or when sorting would be more expensive than the O(n) space a map costs. Two pointers wins on sorted input and when O(1) space is required.</p>
+<p><strong>How do you merge two sorted arrays in place?</strong> Fill from the back, largest first. Front-to-back overwrites elements of the destination array that have not been read yet.</p>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/coding-patterns/patterns/fast-and-slow-pointers/">Fast and Slow Pointers</a> — two pointers at different speeds, for cycles and midpoints</li>
+<li><a href="/coding-patterns/patterns/sliding-windows/">Sliding Windows</a> — same-direction pointers with state about the span between them</li>
+<li><a href="/coding-patterns/patterns/binary-search/">Binary Search</a> — the other pattern that exploits sorted input</li>
+<li><a href="/coding-patterns/patterns/hash-maps-and-sets/">Hash Maps and Sets</a> — the O(n)-space alternative when order cannot be imposed</li>
+<li><a href="/coding-patterns/patterns/sort-and-search/">Sort and Search</a> — when sorting first is the whole insight</li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Thomas H. Cormen, Charles E. Leiserson, Ronald L. Rivest and Clifford Stein. <em>Introduction to Algorithms</em>, 4th edition — merging and the exchange-argument style of proof.</li>
+<li>Jon Bentley. <em>Programming Pearls</em>, 2nd edition, column 2 — the sorted-array scan and why sorting first is often the answer.</li>
+<li>Steven Skiena. <em>The Algorithm Design Manual</em>, 3rd edition, section on sorting as a preprocessing step.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/fast-and-slow-pointers/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Fast and slow pointers</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/sliding-windows/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Sliding windows</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/binary-search/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Binary search</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/hash-maps-and-sets/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Hash maps and sets</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/greedy/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Greedy</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles"><span></span>
+  <a class="prev-next__link prev-next__link--next" href="/coding-patterns/patterns/hash-maps-and-sets/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Hash maps and sets</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#when-to-reach-for-it">When to reach for it</a></li>
+    <li><a href="#the-template">The template</a>
+      <ul>
+        <li><a href="#why-discarding-is-safe--the-exchange-argument">Why discarding is safe — the exchange argument</a></li>
+      </ul>
+    </li>
+    <li><a href="#complexity">Complexity</a></li>
+    <li><a href="#worked-problems">Worked problems</a>
+      <ul>
+        <li><a href="#two-sum-on-a-sorted-array">Two sum on a sorted array</a></li>
+        <li><a href="#container-with-most-water">Container with most water</a></li>
+        <li><a href="#three-sum">Three sum</a></li>
+        <li><a href="#remove-duplicates-in-place-keeping-at-most-two">Remove duplicates in place, keeping at most two</a></li>
+        <li><a href="#merge-two-sorted-arrays">Merge two sorted arrays</a></li>
+        <li><a href="#valid-palindrome-ignoring-non-alphanumerics">Valid palindrome, ignoring non-alphanumerics</a></li>
+      </ul>
+    </li>
+    <li><a href="#full-source">Full source</a></li>
+    <li><a href="#two-pointers-or-a-sliding-window">Two pointers or a sliding window?</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">Coding Interview Patterns Knowledge Hub</p>
+      <p>Recognise the pattern. Reach for the template. Know the cost.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/coding-patterns/about/">About &amp; conventions</a></li><li><a href="/coding-patterns/tags/">All tags</a></li>
+      <li><a href="/coding-patterns/index.xml">RSS feed</a></li>
+      <li><a href="/coding-patterns/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/coding-patterns/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

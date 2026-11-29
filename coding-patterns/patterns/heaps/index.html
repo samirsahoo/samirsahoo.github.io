@@ -1,0 +1,561 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Heaps · Coding Interview Patterns Knowledge Hub</title>
+<meta name="description" content="O(1) access to the extreme element: the bounded heap for top-k and why it uses the opposite heap to the one you expect, two heaps for a running median, merging k sorted sequences, and why building a heap is O(n) rather than O(n log n).">
+<link rel="canonical" href="https://samirsahoo.github.io/coding-patterns/patterns/heaps/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="Coding Interview Patterns Knowledge Hub">
+<meta property="og:title" content="Heaps">
+<meta property="og:description" content="O(1) access to the extreme element: the bounded heap for top-k and why it uses the opposite heap to the one you expect, two heaps for a running median, merging k sorted sequences, and why building a heap is O(n) rather than O(n log n).">
+<meta property="og:url" content="https://samirsahoo.github.io/coding-patterns/patterns/heaps/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Heaps">
+<meta name="twitter:description" content="O(1) access to the extreme element: the bounded heap for top-k and why it uses the opposite heap to the one you expect, two heaps for a running median, merging k sorted sequences, and why building a heap is O(n) rather than O(n log n).">
+<meta name="keywords" content="pattern, heaps, priority-queue, top-k, streaming">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-29","description":"O(1) access to the extreme element: the bounded heap for top-k and why it uses the opposite heap to the one you expect, two heaps for a running median, merging k sorted sequences, and why building a heap is O(n) rather than O(n log n).","headline":"Heaps","inLanguage":"en","isAccessibleForFree":true,"keywords":"pattern, heaps, priority-queue, top-k, streaming","proficiencyLevel":"Intermediate","publisher":{"@type":"Organization","name":"Coding Interview Patterns Knowledge Hub"},"url":"https://samirsahoo.github.io/coding-patterns/patterns/heaps/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/coding-patterns/","name":"Coding Interview Patterns Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/coding-patterns/patterns/","name":"Patterns","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/coding-patterns/patterns/heaps/","name":"Heaps","position":3}]}
+</script>
+
+<link rel="icon" href="/coding-patterns/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/coding-patterns/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-patterns">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/coding-patterns/" aria-label="Coding Interview Patterns Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/coding-patterns/search/" method="get" data-index="/coding-patterns/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/coding-patterns/learning-paths/">Learning paths</a>
+      <a href="">Glossary</a>
+      <a href="/coding-patterns/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <a class="nav-tree__leaf" href="/coding-patterns/learning-paths/">Learning Paths</a>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/coding-patterns/patterns/">Patterns</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/two-pointers/">Two pointers</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/hash-maps-and-sets/">Hash maps and sets</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/linked-lists/">Linked lists</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/fast-and-slow-pointers/">Fast and slow pointers</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/sliding-windows/">Sliding windows</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/binary-search/">Binary search</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/stacks/">Stacks</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/heaps/" aria-current="page">Heaps</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/intervals/">Intervals</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/prefix-sums/">Prefix sums</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/trees/">Trees</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/tries/">Tries</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/graphs/">Graphs</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/backtracking/">Backtracking</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/dynamic-programming/">Dynamic programming</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/greedy/">Greedy</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/sort-and-search/">Sort and search</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/bit-manipulation/">Bit manipulation</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/math-and-geometry/">Math and geometry</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/coding-patterns/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/coding-patterns/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/coding-patterns/">Home</a></li>
+    <li><a href="/coding-patterns/patterns/">Patterns</a></li>
+    <li><span aria-current="page">Heaps</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Heaps</h1><p class="article__lede" itemprop="description">O(1) access to the extreme element: the bounded heap for top-k and why it uses the opposite heap to the one you expect, two heaps for a running median, merging k sorted sequences, and why building a heap is O(n) rather than O(n log n).</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--intermediate">Intermediate</span></li>
+  <li>9 min read</li>
+  <li>Reviewed <time datetime="2026-11-29">November 29, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/coding-patterns/tags/pattern/">#Pattern</a><a class="tag" href="/coding-patterns/tags/heaps/">#Heaps</a><a class="tag" href="/coding-patterns/tags/priority-queue/">#Priority-Queue</a><a class="tag" href="/coding-patterns/tags/top-k/">#Top-K</a><a class="tag" href="/coding-patterns/tags/streaming/">#Streaming</a>
+  </li>
+</ul>
+
+    </header>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#when-to-reach-for-it">When to reach for it</a></li>
+    <li><a href="#the-template">The template</a></li>
+    <li><a href="#building-a-heap-is-on">Building a heap is O(n)</a></li>
+    <li><a href="#complexity">Complexity</a></li>
+    <li><a href="#worked-problems">Worked problems</a>
+      <ul>
+        <li><a href="#kth-largest-element">Kth largest element</a></li>
+        <li><a href="#top-k-frequent-elements">Top k frequent elements</a></li>
+        <li><a href="#running-median-with-two-heaps">Running median with two heaps</a></li>
+        <li><a href="#merge-k-sorted-arrays">Merge k sorted arrays</a></li>
+        <li><a href="#k-closest-points-to-the-origin">K closest points to the origin</a></li>
+      </ul>
+    </li>
+    <li><a href="#comparators">Comparators</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="simple-definition">Simple definition<a class="heading-anchor" href="#simple-definition" aria-label="Link to this section">#</a></h2>
+<p>A heap keeps the extreme element — smallest or largest — at the top, with O(1) peek, O(log n) insert and O(log n) remove. It does <strong>not</strong> keep everything sorted, which is why it is cheaper than a sorted structure and why iterating it gives no useful order.</p>
+<p>Three shapes cover almost every use:</p>
+<ul>
+<li><strong>A bounded heap of size k</strong> for &ldquo;top k&rdquo; and &ldquo;kth largest&rdquo;.</li>
+<li><strong>Two heaps</strong> for a running median or any &ldquo;split the stream in half&rdquo; question.</li>
+<li><strong>A heap of cursors</strong> for merging k sorted sequences.</li>
+</ul>
+<h2 id="when-to-reach-for-it">When to reach for it<a class="heading-anchor" href="#when-to-reach-for-it" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Cue in the problem statement</th>
+      <th>Shape</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>&ldquo;<strong>Top k</strong>&rdquo;, &ldquo;k largest&rdquo;, &ldquo;k most frequent&rdquo;</td>
+      <td>Bounded heap of size k</td>
+    </tr>
+    <tr>
+      <td>&ldquo;<strong>Kth</strong> largest / smallest&rdquo;</td>
+      <td>Bounded heap, or <a href="/coding-patterns/patterns/sort-and-search/">quickselect</a></td>
+    </tr>
+    <tr>
+      <td>&ldquo;k closest points&rdquo;</td>
+      <td>Bounded heap on distance</td>
+    </tr>
+    <tr>
+      <td>&ldquo;<strong>Running</strong> / streaming median&rdquo;</td>
+      <td>Two heaps</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Merge <strong>k</strong> sorted lists or arrays&rdquo;</td>
+      <td>Heap of cursors</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Smallest range covering all lists&rdquo;</td>
+      <td>Heap of cursors</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Minimum number of rooms / platforms&rdquo;</td>
+      <td>Heap of end times — see <a href="/coding-patterns/patterns/intervals/">intervals</a></td>
+    </tr>
+    <tr>
+      <td>&ldquo;Repeatedly take the two cheapest and combine&rdquo;</td>
+      <td>Heap — see <a href="/coding-patterns/patterns/greedy/">greedy</a></td>
+    </tr>
+    <tr>
+      <td>&ldquo;Shortest weighted path&rdquo;</td>
+      <td>Heap — Dijkstra, see <a href="/coding-patterns/patterns/graphs/">graphs</a></td>
+    </tr>
+    <tr>
+      <td>&ldquo;Schedule by priority&rdquo;, &ldquo;task with the earliest deadline&rdquo;</td>
+      <td>Heap</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">For the k largest, use a MIN heap</span></p>
+  <div class="callout__body"><p>This feels backwards and is the crux of the pattern. A min heap of size k has the <strong>smallest of the kept elements</strong> at its top — which is exactly the one to evict when something larger arrives. A max heap would put the largest on top, where it is useless, because the element you need to discard is at the bottom. Mirror image for the k smallest: use a <strong>max</strong> heap.</p></div>
+</aside><h2 id="the-template">The template<a class="heading-anchor" href="#the-template" aria-label="Link to this section">#</a></h2>
+<figure class="code-file">
+  <figcaption class="code-file__caption">
+    <span class="code-file__name">Bounded heap for top k</span>
+  </figcaption>
+  <div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="w">    </span><span class="cm">/**
+</span></span></span><span class="line"><span class="cl"><span class="cm">     * Top k with a bounded heap. To keep the k LARGEST, use a MIN heap of size
+</span></span></span><span class="line"><span class="cl"><span class="cm">     * k: the smallest kept element sits at the top and is the one to evict.
+</span></span></span><span class="line"><span class="cl"><span class="cm">     *
+</span></span></span><span class="line"><span class="cl"><span class="cm">     * &lt;p&gt;O(n log k) time and O(k) space — better than sorting when k is small.
+</span></span></span><span class="line"><span class="cl"><span class="cm">     */</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kd">static</span><span class="w"> </span><span class="kt">int</span><span class="o">[]</span><span class="w"> </span><span class="nf">kLargest</span><span class="p">(</span><span class="kt">int</span><span class="o">[]</span><span class="w"> </span><span class="n">nums</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">k</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="n">PriorityQueue</span><span class="o">&lt;</span><span class="n">Integer</span><span class="o">&gt;</span><span class="w"> </span><span class="n">minHeap</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">PriorityQueue</span><span class="o">&lt;&gt;</span><span class="p">();</span><span class="w">   </span><span class="c1">// min heap</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="n">nums</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="n">minHeap</span><span class="p">.</span><span class="na">offer</span><span class="p">(</span><span class="n">n</span><span class="p">);</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">minHeap</span><span class="p">.</span><span class="na">size</span><span class="p">()</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">k</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                </span><span class="n">minHeap</span><span class="p">.</span><span class="na">poll</span><span class="p">();</span><span class="w">          </span><span class="c1">// evict the smallest of the kept set</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="kt">int</span><span class="o">[]</span><span class="w"> </span><span class="n">out</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="kt">int</span><span class="o">[</span><span class="n">minHeap</span><span class="p">.</span><span class="na">size</span><span class="p">()</span><span class="o">]</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">out</span><span class="p">.</span><span class="na">length</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">1</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="n">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">--</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="n">out</span><span class="o">[</span><span class="n">i</span><span class="o">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">minHeap</span><span class="p">.</span><span class="na">poll</span><span class="p">();</span><span class="w">     </span><span class="c1">// drain ascending, fill descending</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">out</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="p">}</span></span></span></code></pre></div>
+</figure>
+
+<p>The pattern is three lines: offer, check size, evict. The heap never exceeds <code>k + 1</code> elements, so:</p>
+<ul>
+<li><strong>Time: O(n log k)</strong> — n insertions into a heap of size k.</li>
+<li><strong>Space: O(k)</strong> — not O(n), which is what makes this work on a stream.</li>
+</ul>
+<p>Compare with the alternatives:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Approach</th>
+      <th>Time</th>
+      <th>Space</th>
+      <th>Works on a stream</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Sort, take k</td>
+      <td>O(n log n)</td>
+      <td>O(n)</td>
+      <td>No</td>
+    </tr>
+    <tr>
+      <td><strong>Bounded heap</strong></td>
+      <td><strong>O(n log k)</strong></td>
+      <td><strong>O(k)</strong></td>
+      <td><strong>Yes</strong></td>
+    </tr>
+    <tr>
+      <td>Quickselect</td>
+      <td>O(n) expected</td>
+      <td>O(1), mutates input</td>
+      <td>No</td>
+    </tr>
+    <tr>
+      <td>Heapify all, poll k</td>
+      <td>O(n + k log n)</td>
+      <td>O(n)</td>
+      <td>No</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>When <code>k</code> is small and <code>n</code> is huge — the usual case — the bounded heap wins on both axes. When <code>k</code> is close to <code>n</code>, just sort. When the input is an array you may modify and you need only the kth element, quickselect is O(n).</p>
+<h2 id="building-a-heap-is-on">Building a heap is O(n)<a class="heading-anchor" href="#building-a-heap-is-on" aria-label="Link to this section">#</a></h2>
+<p>A fact that is misremembered constantly. Inserting n elements one at a time is O(n log n). <strong>Heapifying an existing array in place is O(n).</strong></p>
+<p>The reason: <code>siftDown</code> from the bottom up does O(1) work for the ~n/2 leaves, O(1) for the n/4 nodes one level up, and so on. The sum <code>Σ (n / 2^(h+1)) × h</code> converges to <code>2n</code>.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">Java: new PriorityQueue&lt;&gt;(collection)  -&gt; O(n) heapify
+</span></span><span class="line"><span class="cl">      repeated offer()                 -&gt; O(n log n)
+</span></span></code></pre></div><p>So <code>new PriorityQueue&lt;&gt;(list)</code> is strictly better than a loop of <code>offer</code> calls when the data is already in hand.</p>
+<h2 id="complexity">Complexity<a class="heading-anchor" href="#complexity" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Operation</th>
+      <th>Time</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>peek</code></td>
+      <td><strong>O(1)</strong></td>
+    </tr>
+    <tr>
+      <td><code>offer</code> / <code>poll</code></td>
+      <td>O(log n)</td>
+    </tr>
+    <tr>
+      <td><strong>Build from an existing collection</strong></td>
+      <td><strong>O(n)</strong></td>
+    </tr>
+    <tr>
+      <td>Build by repeated insertion</td>
+      <td>O(n log n)</td>
+    </tr>
+    <tr>
+      <td><code>contains</code> / arbitrary removal</td>
+      <td><strong>O(n)</strong> — there is no index</td>
+    </tr>
+    <tr>
+      <td>Top k from n</td>
+      <td>O(n log k)</td>
+    </tr>
+    <tr>
+      <td>Merge k sorted lists of total length N</td>
+      <td>O(N log k)</td>
+    </tr>
+    <tr>
+      <td>Running median per insertion</td>
+      <td>O(log n)</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The <code>contains</code> row is the heap&rsquo;s main limitation: it has no ordering beyond the top, so finding or updating an arbitrary element is a linear scan. Algorithms that need decrease-key — Dijkstra, classically — either accept a &ldquo;lazy&rdquo; heap with stale entries or use an indexed priority queue.</p>
+<h2 id="worked-problems">Worked problems<a class="heading-anchor" href="#worked-problems" aria-label="Link to this section">#</a></h2>
+<h3 id="kth-largest-element">Kth largest element<a class="heading-anchor" href="#kth-largest-element" aria-label="Link to this section">#</a></h3>
+<p>A min heap of size k; the answer is <code>peek()</code> at the end. O(n log k) time, O(k) space.</p>
+<p>If the array may be modified and only the kth element is needed, <a href="/coding-patterns/patterns/sort-and-search/">quickselect</a> is O(n) expected and beats this. The heap wins when the input is a stream, when the array must not be mutated, or when all k elements are wanted.</p>
+<h3 id="top-k-frequent-elements">Top k frequent elements<a class="heading-anchor" href="#top-k-frequent-elements" aria-label="Link to this section">#</a></h3>
+<p>Two phases, and the second is the pattern:</p>
+<ol>
+<li>Count with a <a href="/coding-patterns/patterns/hash-maps-and-sets/">hash map</a> — O(n).</li>
+<li>Bounded heap of size k, comparing on the count — O(m log k) for m distinct values.</li>
+</ol>
+<p>A <strong>bucket sort</strong> alternative is O(n): index an array by frequency, since no frequency can exceed n. Worth knowing as the follow-up when asked to beat O(n log k).</p>
+<h3 id="running-median-with-two-heaps">Running median with two heaps<a class="heading-anchor" href="#running-median-with-two-heaps" aria-label="Link to this section">#</a></h3>
+<p>The invariant is the design:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">lower  = MAX heap holding the smaller half   (its top is the largest of the small values)
+</span></span><span class="line"><span class="cl">upper  = MIN heap holding the larger half    (its top is the smallest of the large values)
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">sizes:  lower.size() == upper.size()   or   lower.size() == upper.size() + 1
+</span></span><span class="line"><span class="cl">median: lower.size() &gt; upper.size()  -&gt;  lower.peek()
+</span></span><span class="line"><span class="cl">        otherwise                    -&gt;  (lower.peek() + upper.peek()) / 2
+</span></span></code></pre></div><p>Insertion is the clever part — <strong>funnel through both heaps</strong> rather than branching on comparisons:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="n">lower</span><span class="p">.</span><span class="na">offer</span><span class="p">(</span><span class="n">v</span><span class="p">);</span><span class="w">                </span><span class="c1">// always into lower</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="n">upper</span><span class="p">.</span><span class="na">offer</span><span class="p">(</span><span class="n">lower</span><span class="p">.</span><span class="na">poll</span><span class="p">());</span><span class="w">     </span><span class="c1">// move its largest to upper</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">upper</span><span class="p">.</span><span class="na">size</span><span class="p">()</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">lower</span><span class="p">.</span><span class="na">size</span><span class="p">())</span><span class="w"> </span><span class="n">lower</span><span class="p">.</span><span class="na">offer</span><span class="p">(</span><span class="n">upper</span><span class="p">.</span><span class="na">poll</span><span class="p">());</span><span class="w">   </span><span class="c1">// rebalance</span><span class="w">
+</span></span></span></code></pre></div><p>Three lines, no comparison branches, and the invariant holds by construction. The branching version — &ldquo;if v is less than lower&rsquo;s top, put it in lower, else upper&rdquo; — needs a separate rebalance step and is where the bugs are.</p>
+<h3 id="merge-k-sorted-arrays">Merge k sorted arrays<a class="heading-anchor" href="#merge-k-sorted-arrays" aria-label="Link to this section">#</a></h3>
+<p>A heap of cursors: one entry per array, holding the current value plus the array index plus the position. Pop the smallest, write it, and push that array&rsquo;s next element.</p>
+<p>O(N log k) for total length N, against O(N log N) for concatenate-then-sort and O(Nk) for repeated linear scans. The heap size is bounded by k — the number of sequences — not by N.</p>
+<h3 id="k-closest-points-to-the-origin">K closest points to the origin<a class="heading-anchor" href="#k-closest-points-to-the-origin" aria-label="Link to this section">#</a></h3>
+<p>A bounded <strong>max</strong> heap on squared distance, evicting the farthest. Note the squared distance: comparing <code>x² + y²</code> avoids a square root per comparison and is exactly order-preserving, since the square root is monotonic.</p>
+<h2 id="comparators">Comparators<a class="heading-anchor" href="#comparators" aria-label="Link to this section">#</a></h2>
+<p>The thing most often fumbled in Java:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="k">new</span><span class="w"> </span><span class="n">PriorityQueue</span><span class="o">&lt;&gt;</span><span class="p">();</span><span class="w">                                     </span><span class="c1">// min heap, natural order</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="k">new</span><span class="w"> </span><span class="n">PriorityQueue</span><span class="o">&lt;&gt;</span><span class="p">(</span><span class="n">Comparator</span><span class="p">.</span><span class="na">reverseOrder</span><span class="p">());</span><span class="w">            </span><span class="c1">// max heap</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="k">new</span><span class="w"> </span><span class="n">PriorityQueue</span><span class="o">&lt;&gt;</span><span class="p">(</span><span class="n">Comparator</span><span class="p">.</span><span class="na">comparingInt</span><span class="p">(</span><span class="n">p</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">p</span><span class="o">[</span><span class="n">0</span><span class="o">]</span><span class="p">));</span><span class="w">   </span><span class="c1">// min by field 0</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="k">new</span><span class="w"> </span><span class="n">PriorityQueue</span><span class="o">&lt;&gt;</span><span class="p">(</span><span class="n">Comparator</span><span class="p">.</span><span class="na">comparingInt</span><span class="p">((</span><span class="kt">int</span><span class="o">[]</span><span class="w"> </span><span class="n">p</span><span class="p">)</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">p</span><span class="o">[</span><span class="n">0</span><span class="o">]</span><span class="p">).</span><span class="na">reversed</span><span class="p">());</span><span class="w">   </span><span class="c1">// max by field 0</span><span class="w">
+</span></span></span></code></pre></div><p>Two traps. <code>comparingInt(...).reversed()</code> needs the explicit lambda type, or inference fails. And subtraction comparators — <code>(a, b) -&gt; a.value - b.value</code> — <strong>overflow</strong> for large or negative values; use <code>Integer.compare</code> or <code>comparingInt</code>.</p>
+<h2 id="common-mistakes">Common mistakes<a class="heading-anchor" href="#common-mistakes" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Mistake</th>
+      <th>Consequence</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Max heap for the k largest</strong></td>
+      <td>Evicts the wrong element; the answer is wrong</td>
+    </tr>
+    <tr>
+      <td>Claiming heap construction is O(n log n)</td>
+      <td>Wrong by a log factor on the standard fact</td>
+    </tr>
+    <tr>
+      <td>Iterating a <code>PriorityQueue</code> expecting sorted order</td>
+      <td>Only the head is ordered</td>
+    </tr>
+    <tr>
+      <td>Subtraction in a comparator</td>
+      <td>Overflow on large or negative values</td>
+    </tr>
+    <tr>
+      <td>Using <code>contains</code> or <code>remove(Object)</code> in a loop</td>
+      <td>O(n) each; silently quadratic</td>
+    </tr>
+    <tr>
+      <td>Forgetting <code>comparingInt(...)</code> needs an explicit type before <code>.reversed()</code></td>
+      <td>Compile error, or the wrong comparator</td>
+    </tr>
+    <tr>
+      <td>Heap where a bucket sort or counting sort is O(n)</td>
+      <td>Correct but asymptotically beaten</td>
+    </tr>
+    <tr>
+      <td>Comparing unsquared distances with a square root</td>
+      <td>Slower, and no more correct</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--mistake" role="note">
+  <p class="callout__title"><span class="callout__label">Common mistake</span><span class="callout__heading">Iterating a priority queue</span></p>
+  <div class="callout__body"><p><code>for (int x : heap)</code> gives the internal array order, which is a heap, not a sorted sequence. Only <code>peek()</code> and repeated <code>poll()</code> respect priority. Printing a <code>PriorityQueue</code> directly produces output that looks almost sorted and is not — a reliable source of confusion.</p></div>
+</aside><h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>For the k largest elements, which heap and why?</strong> A <strong>min</strong> heap of size k. Its top is the smallest of the kept elements, which is exactly the one to evict when a larger value arrives. A max heap puts the largest on top, where it is never the element you need to remove.</p>
+<p><strong>Give the bounded heap&rsquo;s complexity and why it suits a stream.</strong> O(n log k) time and O(k) space — the heap never exceeds k + 1 elements, so memory does not grow with the input, which is what sorting cannot offer.</p>
+<p><strong>Is building a heap O(n) or O(n log n)?</strong> O(n), when heapifying an existing array bottom-up: the work per level sums to 2n. Repeated insertion is O(n log n), so <code>new PriorityQueue&lt;&gt;(collection)</code> beats a loop of <code>offer</code> calls.</p>
+<p><strong>State the two-heap median invariant.</strong> A max heap holds the smaller half, a min heap the larger half, and their sizes differ by at most one with the max heap allowed the extra element. The median is the max heap&rsquo;s top, or the mean of both tops when the sizes are equal.</p>
+<p><strong>Why funnel every insertion through both median heaps?</strong> Because <code>lower.offer(v); upper.offer(lower.poll());</code> then rebalancing maintains the invariant without any comparison branches. The branching alternative needs a separate rebalance and is where the bugs live.</p>
+<p><strong>What is a heap bad at, and what do algorithms do about it?</strong> Finding or updating an arbitrary element — there is no index, so <code>contains</code> and <code>remove(Object)</code> are O(n). Dijkstra&rsquo;s answer is a lazy heap that tolerates stale entries plus a settled set, or an indexed priority queue.</p>
+<p><strong>Why compare squared distances rather than distances?</strong> Because the square root is monotonic, so it never changes the ordering, and skipping it removes a transcendental operation from every comparison.</p>
+<p><strong>When should you not use a heap for top-k?</strong> When k is close to n (just sort), when the input is a mutable array and only the kth element is needed (quickselect, O(n) expected), or when the values are bounded so a counting or bucket sort is O(n).</p>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/coding-patterns/patterns/sort-and-search/">Sort and Search</a> — quickselect, the O(n) alternative for a single kth element</li>
+<li><a href="/coding-patterns/patterns/intervals/">Intervals</a> — a heap of end times for room scheduling</li>
+<li><a href="/coding-patterns/patterns/graphs/">Graphs</a> — Dijkstra&rsquo;s priority queue, and the stale-entry problem</li>
+<li><a href="/coding-patterns/patterns/greedy/">Greedy</a> — a heap is how a greedy choice is found cheaply</li>
+<li><a href="/coding-patterns/patterns/sliding-windows/">Sliding Windows</a> — a monotonic deque beats a heap for window extremes</li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Thomas H. Cormen et al. <em>Introduction to Algorithms</em>, 4th edition, chapter 6 — heaps, and the proof that <code>BuildMaxHeap</code> is O(n).</li>
+<li>Robert Sedgewick and Kevin Wayne. <em>Algorithms</em>, 4th edition, section 2.4 on priority queues and indexed priority queues.</li>
+<li>Java documentation for <code>PriorityQueue</code>, including the note that the iterator does not traverse in any particular order.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/sort-and-search/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Sort and search</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/intervals/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Intervals</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/graphs/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Graphs</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/backtracking/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Backtracking</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/binary-search/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Binary search</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/coding-patterns/patterns/stacks/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Stacks</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/coding-patterns/patterns/intervals/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Intervals</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#when-to-reach-for-it">When to reach for it</a></li>
+    <li><a href="#the-template">The template</a></li>
+    <li><a href="#building-a-heap-is-on">Building a heap is O(n)</a></li>
+    <li><a href="#complexity">Complexity</a></li>
+    <li><a href="#worked-problems">Worked problems</a>
+      <ul>
+        <li><a href="#kth-largest-element">Kth largest element</a></li>
+        <li><a href="#top-k-frequent-elements">Top k frequent elements</a></li>
+        <li><a href="#running-median-with-two-heaps">Running median with two heaps</a></li>
+        <li><a href="#merge-k-sorted-arrays">Merge k sorted arrays</a></li>
+        <li><a href="#k-closest-points-to-the-origin">K closest points to the origin</a></li>
+      </ul>
+    </li>
+    <li><a href="#comparators">Comparators</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">Coding Interview Patterns Knowledge Hub</p>
+      <p>Recognise the pattern. Reach for the template. Know the cost.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/coding-patterns/about/">About &amp; conventions</a></li><li><a href="/coding-patterns/tags/">All tags</a></li>
+      <li><a href="/coding-patterns/index.xml">RSS feed</a></li>
+      <li><a href="/coding-patterns/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/coding-patterns/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

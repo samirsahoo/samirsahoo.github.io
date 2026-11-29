@@ -1,0 +1,568 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Stacks · Coding Interview Patterns Knowledge Hub</title>
+<meta name="description" content="Last in, first out: matching nested structure, and the monotonic stack that answers next-greater-element questions in O(n) — with the amortised argument, the sentinel trick for histograms, and why ArrayDeque rather than Stack.">
+<link rel="canonical" href="https://samirsahoo.github.io/coding-patterns/patterns/stacks/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="Coding Interview Patterns Knowledge Hub">
+<meta property="og:title" content="Stacks">
+<meta property="og:description" content="Last in, first out: matching nested structure, and the monotonic stack that answers next-greater-element questions in O(n) — with the amortised argument, the sentinel trick for histograms, and why ArrayDeque rather than Stack.">
+<meta property="og:url" content="https://samirsahoo.github.io/coding-patterns/patterns/stacks/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Stacks">
+<meta name="twitter:description" content="Last in, first out: matching nested structure, and the monotonic stack that answers next-greater-element questions in O(n) — with the amortised argument, the sentinel trick for histograms, and why ArrayDeque rather than Stack.">
+<meta name="keywords" content="pattern, stacks, monotonic-stack, parsing, amortised">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-29","description":"Last in, first out: matching nested structure, and the monotonic stack that answers next-greater-element questions in O(n) — with the amortised argument, the sentinel trick for histograms, and why ArrayDeque rather than Stack.","headline":"Stacks","inLanguage":"en","isAccessibleForFree":true,"keywords":"pattern, stacks, monotonic-stack, parsing, amortised","proficiencyLevel":"Intermediate","publisher":{"@type":"Organization","name":"Coding Interview Patterns Knowledge Hub"},"url":"https://samirsahoo.github.io/coding-patterns/patterns/stacks/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/coding-patterns/","name":"Coding Interview Patterns Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/coding-patterns/patterns/","name":"Patterns","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/coding-patterns/patterns/stacks/","name":"Stacks","position":3}]}
+</script>
+
+<link rel="icon" href="/coding-patterns/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/coding-patterns/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-patterns">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/coding-patterns/" aria-label="Coding Interview Patterns Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/coding-patterns/search/" method="get" data-index="/coding-patterns/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/coding-patterns/learning-paths/">Learning paths</a>
+      <a href="">Glossary</a>
+      <a href="/coding-patterns/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <a class="nav-tree__leaf" href="/coding-patterns/learning-paths/">Learning Paths</a>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/coding-patterns/patterns/">Patterns</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/two-pointers/">Two pointers</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/hash-maps-and-sets/">Hash maps and sets</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/linked-lists/">Linked lists</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/fast-and-slow-pointers/">Fast and slow pointers</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/sliding-windows/">Sliding windows</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/binary-search/">Binary search</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/stacks/" aria-current="page">Stacks</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/heaps/">Heaps</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/intervals/">Intervals</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/prefix-sums/">Prefix sums</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/trees/">Trees</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/tries/">Tries</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/graphs/">Graphs</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/backtracking/">Backtracking</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/dynamic-programming/">Dynamic programming</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/greedy/">Greedy</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/sort-and-search/">Sort and search</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/bit-manipulation/">Bit manipulation</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/math-and-geometry/">Math and geometry</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/coding-patterns/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/coding-patterns/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/coding-patterns/">Home</a></li>
+    <li><a href="/coding-patterns/patterns/">Patterns</a></li>
+    <li><span aria-current="page">Stacks</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Stacks</h1><p class="article__lede" itemprop="description">Last in, first out: matching nested structure, and the monotonic stack that answers next-greater-element questions in O(n) — with the amortised argument, the sentinel trick for histograms, and why ArrayDeque rather than Stack.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--intermediate">Intermediate</span></li>
+  <li>9 min read</li>
+  <li>Reviewed <time datetime="2026-11-29">November 29, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/coding-patterns/tags/pattern/">#Pattern</a><a class="tag" href="/coding-patterns/tags/stacks/">#Stacks</a><a class="tag" href="/coding-patterns/tags/monotonic-stack/">#Monotonic-Stack</a><a class="tag" href="/coding-patterns/tags/parsing/">#Parsing</a><a class="tag" href="/coding-patterns/tags/amortised/">#Amortised</a>
+  </li>
+</ul>
+
+    </header>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#when-to-reach-for-it">When to reach for it</a></li>
+    <li><a href="#the-template">The template</a>
+      <ul>
+        <li><a href="#why-it-is-on">Why it is O(n)</a></li>
+      </ul>
+    </li>
+    <li><a href="#complexity">Complexity</a></li>
+    <li><a href="#worked-problems">Worked problems</a>
+      <ul>
+        <li><a href="#balanced-brackets">Balanced brackets</a></li>
+        <li><a href="#daily-temperatures">Daily temperatures</a></li>
+        <li><a href="#largest-rectangle-in-a-histogram">Largest rectangle in a histogram</a></li>
+        <li><a href="#remove-k-digits-for-the-smallest-number">Remove k digits for the smallest number</a></li>
+        <li><a href="#a-stack-with-o1-minimum">A stack with O(1) minimum</a></li>
+      </ul>
+    </li>
+    <li><a href="#arraydeque-not-stack"><code>ArrayDeque</code>, not <code>Stack</code></a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="simple-definition">Simple definition<a class="heading-anchor" href="#simple-definition" aria-label="Link to this section">#</a></h2>
+<p>A stack gives O(1) access to the <strong>most recent</strong> item. Two distinct families of problem use it, and conflating them is why the pattern seems scattered:</p>
+<ul>
+<li><strong>Nested structure.</strong> Brackets, expressions, directory paths, undo. The stack holds what is still open.</li>
+<li><strong>The monotonic stack.</strong> &ldquo;What is the next larger element?&rdquo; The stack holds candidates still waiting for an answer, kept in sorted order.</li>
+</ul>
+<p>The first is obvious. The second is the one that turns O(n²) into O(n), and it is what makes this pattern worth a chapter.</p>
+<h2 id="when-to-reach-for-it">When to reach for it<a class="heading-anchor" href="#when-to-reach-for-it" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Cue in the problem statement</th>
+      <th>Family</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>&ldquo;Valid parentheses&rdquo;, &ldquo;balanced brackets&rdquo;</td>
+      <td>Nested structure</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Evaluate the expression&rdquo;, &ldquo;reverse Polish&rdquo;</td>
+      <td>Nested structure</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Simplify the path&rdquo;, &ldquo;basic calculator&rdquo;</td>
+      <td>Nested structure</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Undo&rdquo;, &ldquo;backtrack to the previous state&rdquo;</td>
+      <td>Nested structure</td>
+    </tr>
+    <tr>
+      <td>&ldquo;<strong>Next greater</strong> / next smaller element&rdquo;</td>
+      <td><strong>Monotonic</strong></td>
+    </tr>
+    <tr>
+      <td>&ldquo;How many days until a warmer temperature&rdquo;</td>
+      <td>Monotonic</td>
+    </tr>
+    <tr>
+      <td>&ldquo;<strong>Largest rectangle</strong> in a histogram&rdquo;</td>
+      <td>Monotonic</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Trapping rain water&rdquo;</td>
+      <td>Monotonic (or two pointers)</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Remove k digits to make the smallest number&rdquo;</td>
+      <td>Monotonic</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Previous smaller element for each position&rdquo;</td>
+      <td>Monotonic</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Iterative tree traversal&rdquo;</td>
+      <td>Nested structure — see <a href="/coding-patterns/patterns/trees/">trees</a></td>
+    </tr>
+    <tr>
+      <td>&ldquo;Minimum in O(1) alongside push and pop&rdquo;</td>
+      <td>Augmented stack</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">The monotonic stack&rsquo;s invariant is the pattern</span></p>
+  <div class="callout__body"><p>The stack holds elements that are <strong>still waiting for an answer</strong>, in sorted order. When a new element arrives, everything it resolves is popped — and because the stack is sorted, you can stop as soon as one element does not qualify. Each element is pushed once and popped once, so the whole scan is O(n) despite the inner loop.</p></div>
+</aside><h2 id="the-template">The template<a class="heading-anchor" href="#the-template" aria-label="Link to this section">#</a></h2>
+<figure class="code-file">
+  <figcaption class="code-file__caption">
+    <span class="code-file__name">Monotonic stack</span>
+  </figcaption>
+  <div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="w">    </span><span class="cm">/**
+</span></span></span><span class="line"><span class="cl"><span class="cm">     * The monotonic stack. The stack holds indices whose values are strictly
+</span></span></span><span class="line"><span class="cl"><span class="cm">     * decreasing; a larger incoming value resolves everything beneath it.
+</span></span></span><span class="line"><span class="cl"><span class="cm">     *
+</span></span></span><span class="line"><span class="cl"><span class="cm">     * &lt;p&gt;Each index is pushed once and popped at most once, so the whole scan
+</span></span></span><span class="line"><span class="cl"><span class="cm">     * is O(n) even though there is a loop inside a loop.
+</span></span></span><span class="line"><span class="cl"><span class="cm">     */</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kd">static</span><span class="w"> </span><span class="kt">int</span><span class="o">[]</span><span class="w"> </span><span class="nf">nextGreaterElement</span><span class="p">(</span><span class="kt">int</span><span class="o">[]</span><span class="w"> </span><span class="n">nums</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="kt">int</span><span class="o">[]</span><span class="w"> </span><span class="n">out</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="kt">int</span><span class="o">[</span><span class="n">nums</span><span class="p">.</span><span class="na">length</span><span class="o">]</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="n">Arrays</span><span class="p">.</span><span class="na">fill</span><span class="p">(</span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="o">-</span><span class="n">1</span><span class="p">);</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="n">Deque</span><span class="o">&lt;</span><span class="n">Integer</span><span class="o">&gt;</span><span class="w"> </span><span class="n">stack</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">ArrayDeque</span><span class="o">&lt;&gt;</span><span class="p">();</span><span class="w">     </span><span class="c1">// indices, decreasing values</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">nums</span><span class="p">.</span><span class="na">length</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">stack</span><span class="p">.</span><span class="na">isEmpty</span><span class="p">()</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">nums</span><span class="o">[</span><span class="n">stack</span><span class="p">.</span><span class="na">peek</span><span class="p">()</span><span class="o">]</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">nums</span><span class="o">[</span><span class="n">i</span><span class="o">]</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                </span><span class="n">out</span><span class="o">[</span><span class="n">stack</span><span class="p">.</span><span class="na">pop</span><span class="p">()</span><span class="o">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">nums</span><span class="o">[</span><span class="n">i</span><span class="o">]</span><span class="p">;</span><span class="w">            </span><span class="c1">// i is the answer for that index</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="n">stack</span><span class="p">.</span><span class="na">push</span><span class="p">(</span><span class="n">i</span><span class="p">);</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">out</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="p">}</span></span></span></code></pre></div>
+</figure>
+
+<p><strong>Store indices, not values.</strong> Indices give you the value (<code>nums[i]</code>) <em>and</em> the distance (<code>i - j</code>), so the same loop answers &ldquo;what is the next greater value&rdquo; and &ldquo;how far away is it&rdquo;. Storing values throws away information you will need.</p>
+<p><strong>The direction of the comparison sets the monotonicity:</strong></p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Comparison in the <code>while</code></th>
+      <th>Stack holds</th>
+      <th>Finds</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>nums[stack.peek()] &lt; nums[i]</code></td>
+      <td><strong>Decreasing</strong> values</td>
+      <td>Next <strong>greater</strong> element</td>
+    </tr>
+    <tr>
+      <td><code>nums[stack.peek()] &gt; nums[i]</code></td>
+      <td>Increasing values</td>
+      <td>Next <strong>smaller</strong> element</td>
+    </tr>
+    <tr>
+      <td><code>&lt;=</code> instead of <code>&lt;</code></td>
+      <td>Strictly decreasing</td>
+      <td>Next <strong>strictly</strong> greater; changes tie handling</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Getting <code>&lt;</code> versus <code>&lt;=</code> right matters only when ties exist, which is exactly when tests catch it.</p>
+<h3 id="why-it-is-on">Why it is O(n)<a class="heading-anchor" href="#why-it-is-on" aria-label="Link to this section">#</a></h3>
+<p>The inner <code>while</code> looks like it makes this quadratic. <strong>Amortised argument:</strong> every index is pushed exactly once, and once popped it is never pushed again. So across the entire outer loop the inner body executes at most <code>n</code> times. Total work is 2n — O(n).</p>
+<p>Same argument as the <a href="/coding-patterns/patterns/sliding-windows/">sliding window</a>, and worth being able to state on demand.</p>
+<h2 id="complexity">Complexity<a class="heading-anchor" href="#complexity" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Problem</th>
+      <th>Time</th>
+      <th>Space</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Balanced brackets</td>
+      <td>O(n)</td>
+      <td>O(n) worst case — all openers</td>
+    </tr>
+    <tr>
+      <td>Evaluate RPN</td>
+      <td>O(n)</td>
+      <td>O(n)</td>
+    </tr>
+    <tr>
+      <td>Next greater element</td>
+      <td><strong>O(n)</strong></td>
+      <td>O(n)</td>
+    </tr>
+    <tr>
+      <td>Days until warmer</td>
+      <td><strong>O(n)</strong></td>
+      <td>O(n)</td>
+    </tr>
+    <tr>
+      <td>Largest rectangle in a histogram</td>
+      <td><strong>O(n)</strong></td>
+      <td>O(n)</td>
+    </tr>
+    <tr>
+      <td>Remove k digits</td>
+      <td>O(n)</td>
+      <td>O(n)</td>
+    </tr>
+    <tr>
+      <td>Min stack push / pop / min</td>
+      <td>O(1) each</td>
+      <td>O(n)</td>
+    </tr>
+    <tr>
+      <td>Naive next-greater (nested loops)</td>
+      <td>O(n²)</td>
+      <td>O(1)</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h2 id="worked-problems">Worked problems<a class="heading-anchor" href="#worked-problems" aria-label="Link to this section">#</a></h2>
+<h3 id="balanced-brackets">Balanced brackets<a class="heading-anchor" href="#balanced-brackets" aria-label="Link to this section">#</a></h3>
+<p>The stack holds unclosed openers. A closer must match the top; anything left at the end is unclosed.</p>
+<p>Three failure cases, all needing a distinct check: <code>&quot;([)]&quot;</code> — wrong match; <code>&quot;(&quot;</code> — stack non-empty at the end; <code>&quot;)&quot;</code> — pop from an empty stack. Omitting the empty check throws instead of returning <code>false</code>.</p>
+<h3 id="daily-temperatures">Daily temperatures<a class="heading-anchor" href="#daily-temperatures" aria-label="Link to this section">#</a></h3>
+<p>The monotonic stack, reporting a <strong>distance</strong> rather than a value — which is why indices are stored:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">temps  73  74  75  71  69  72  76  73
+</span></span><span class="line"><span class="cl">       ^74 resolves 73           -&gt; out[0] = 1
+</span></span><span class="line"><span class="cl">           ^75 resolves 74       -&gt; out[1] = 1
+</span></span><span class="line"><span class="cl">                       ^72 resolves 69, 71
+</span></span><span class="line"><span class="cl">                       -&gt; out[4] = 1, out[3] = 2
+</span></span><span class="line"><span class="cl">                           ^76 resolves 72, 75 -&gt; out[5]=1, out[2]=4
+</span></span><span class="line"><span class="cl">result  1   1   4   2   1   1   0   0
+</span></span></code></pre></div><p>The trailing zeros are the indices never resolved — the array was pre-filled, which is cleaner than a post-pass.</p>
+<h3 id="largest-rectangle-in-a-histogram">Largest rectangle in a histogram<a class="heading-anchor" href="#largest-rectangle-in-a-histogram" aria-label="Link to this section">#</a></h3>
+<p>The hardest classic in this pattern, and it reduces to one observation: <strong>a bar&rsquo;s maximal rectangle extends left and right until a strictly shorter bar.</strong> That is precisely what a monotonic stack finds.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">heights  2  1  5  6  2  3
+</span></span><span class="line"><span class="cl">popping 6: left boundary = index of 5, right = index of 2  -&gt; width 1, area 6
+</span></span><span class="line"><span class="cl">popping 5: left boundary = index of 1, right = index of 2  -&gt; width 2, area 10
+</span></span></code></pre></div><p>Two details carry the implementation:</p>
+<p><strong>The sentinel.</strong> The loop runs to <code>i &lt;= length</code>, treating a virtual height of <code>0</code> at the end. Without it, bars still on the stack at the end are never resolved — and on a strictly increasing histogram that is every bar.</p>
+<p><strong>The width calculation.</strong> <code>width = i - left - 1</code>, where <code>left</code> is the index below the popped element (or <code>-1</code> if the stack is empty). It is <code>-1</code> rather than <code>0</code> because the boundary is <em>exclusive</em> on both sides, and getting this wrong is off-by-one in the area.</p>
+<h3 id="remove-k-digits-for-the-smallest-number">Remove k digits for the smallest number<a class="heading-anchor" href="#remove-k-digits-for-the-smallest-number" aria-label="Link to this section">#</a></h3>
+<p>A monotonic stack on characters: while there is budget left and the previous kept digit is larger than the incoming one, drop it.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">&#34;1432219&#34;, k = 3
+</span></span><span class="line"><span class="cl">1        stack 1
+</span></span><span class="line"><span class="cl">4        stack 1 4
+</span></span><span class="line"><span class="cl">3        4 &gt; 3, drop 4 (k=2)           stack 1 3
+</span></span><span class="line"><span class="cl">2        3 &gt; 2, drop 3 (k=1)           stack 1 2
+</span></span><span class="line"><span class="cl">2        2 &gt; 2? no                     stack 1 2 2
+</span></span><span class="line"><span class="cl">1        2 &gt; 1, drop 2 (k=0)           stack 1 2 1
+</span></span><span class="line"><span class="cl">9        no budget                     stack 1 2 1 9
+</span></span><span class="line"><span class="cl">result &#34;1219&#34;
+</span></span></code></pre></div><p>Two post-conditions are easy to miss: <strong>leftover budget</strong> must be spent from the end (a non-decreasing string has nothing to drop in the middle), and <strong>leading zeros</strong> must be stripped, with <code>&quot;0&quot;</code> returned for an empty result.</p>
+<h3 id="a-stack-with-o1-minimum">A stack with O(1) minimum<a class="heading-anchor" href="#a-stack-with-o1-minimum" aria-label="Link to this section">#</a></h3>
+<p>Store the running minimum alongside each value. Pushing stores <code>min(v, currentMin)</code>; popping discards both; <code>min()</code> reads the top&rsquo;s second field.</p>
+<p>The space cost is 2× and it is genuinely O(1) for all three operations. The alternative — a second stack holding only the minima — saves space when there are many duplicates and adds a branch to every pop.</p>
+<h2 id="arraydeque-not-stack"><code>ArrayDeque</code>, not <code>Stack</code><a class="heading-anchor" href="#arraydeque-not-stack" aria-label="Link to this section">#</a></h2>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="n">Deque</span><span class="o">&lt;</span><span class="n">Integer</span><span class="o">&gt;</span><span class="w"> </span><span class="n">stack</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">ArrayDeque</span><span class="o">&lt;&gt;</span><span class="p">();</span><span class="w">   </span><span class="c1">// use this</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="n">Stack</span><span class="o">&lt;</span><span class="n">Integer</span><span class="o">&gt;</span><span class="w"> </span><span class="n">stack</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">Stack</span><span class="o">&lt;&gt;</span><span class="p">();</span><span class="w">        </span><span class="c1">// legacy; avoid</span><span class="w">
+</span></span></span></code></pre></div><p><code>Stack</code> extends <code>Vector</code>, so every operation is synchronised, and it iterates <strong>bottom-to-top</strong> — the opposite of the stack order, which is a reliable source of confusion. <code>ArrayDeque</code> is unsynchronised, faster, and iterates in pop order.</p>
+<p>One caveat: <code>ArrayDeque</code> <strong>rejects null</strong>. If an algorithm needs a null sentinel, use <code>LinkedList</code> or restructure.</p>
+<h2 id="common-mistakes">Common mistakes<a class="heading-anchor" href="#common-mistakes" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Mistake</th>
+      <th>Consequence</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Storing values instead of indices in a monotonic stack</td>
+      <td>Cannot compute distances or boundaries</td>
+    </tr>
+    <tr>
+      <td>Omitting the sentinel in the histogram problem</td>
+      <td>Bars left on the stack are never resolved</td>
+    </tr>
+    <tr>
+      <td><code>width = i - left</code> instead of <code>i - left - 1</code></td>
+      <td>Off-by-one in every area</td>
+    </tr>
+    <tr>
+      <td>Not checking for an empty stack before <code>pop()</code> in bracket matching</td>
+      <td>Exception instead of <code>false</code></td>
+    </tr>
+    <tr>
+      <td>Forgetting the &ldquo;stack non-empty at the end&rdquo; check</td>
+      <td><code>&quot;(&quot;</code> reported as balanced</td>
+    </tr>
+    <tr>
+      <td>Operand order in non-commutative RPN operations</td>
+      <td><code>-</code> and <code>/</code> give wrong answers</td>
+    </tr>
+    <tr>
+      <td>Using <code>Stack</code> and relying on iteration order</td>
+      <td>Iterates bottom-to-top, opposite to pop order</td>
+    </tr>
+    <tr>
+      <td>Not spending leftover <code>k</code> in remove-k-digits</td>
+      <td>A string longer than required</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--mistake" role="note">
+  <p class="callout__title"><span class="callout__label">Common mistake</span><span class="callout__heading">RPN operand order</span></p>
+  <div class="callout__body"><p><code>stack.pop() - stack.pop()</code> evaluates its arguments left to right, so the <strong>first</strong> pop is the right-hand operand. For <code>-</code> and <code>/</code> the order must be reversed explicitly; for <code>+</code> and <code>*</code> it does not matter, which is why the bug passes half the test cases.</p></div>
+</aside><h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>What are the two distinct families of stack problem?</strong> Nested structure, where the stack holds what is still open (brackets, expressions, paths); and the monotonic stack, where it holds elements still awaiting an answer in sorted order (next greater element, histograms).</p>
+<p><strong>State the monotonic stack&rsquo;s invariant.</strong> The stack holds elements that have not yet found their answer, with values ordered so that an incoming element resolves a contiguous run from the top. Because the order is maintained, you stop popping at the first element that does not qualify.</p>
+<p><strong>Why is a monotonic stack O(n) despite the nested loop?</strong> Each index is pushed exactly once and, once popped, never returns. Across the whole outer loop the inner body therefore runs at most n times, giving 2n total operations.</p>
+<p><strong>Why store indices rather than values?</strong> Indices give both the value and the position, so the same loop answers &ldquo;what is the next greater value&rdquo; and &ldquo;how many positions away is it&rdquo;. Values alone discard the distance.</p>
+<p><strong>What does the sentinel do in the histogram problem?</strong> It supplies a virtual zero-height bar past the end, which forces every remaining stacked bar to be resolved. Without it, a strictly increasing histogram leaves every bar unprocessed.</p>
+<p><strong>Why <code>i - left - 1</code> for the width?</strong> Because both boundaries are exclusive: <code>left</code> is the index of the first shorter bar on the left and <code>i</code> the first on the right, so the span between them is <code>i − left − 1</code>.</p>
+<p><strong>Why <code>ArrayDeque</code> instead of <code>Stack</code>?</strong> <code>Stack</code> extends <code>Vector</code>, so it is synchronised and slower, and it iterates bottom-to-top — the reverse of pop order, which quietly breaks any code that iterates it. <code>ArrayDeque</code> is the modern choice; its only restriction is that it rejects null.</p>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/coding-patterns/patterns/sliding-windows/">Sliding Windows</a> — the monotonic <strong>deque</strong>, for window extremes</li>
+<li><a href="/coding-patterns/patterns/trees/">Trees</a> — iterative traversal with an explicit stack</li>
+<li><a href="/coding-patterns/patterns/linked-lists/">Linked Lists</a> — a stack is how you traverse a singly-linked list backwards</li>
+<li><a href="/coding-patterns/patterns/backtracking/">Backtracking</a> — recursion is a stack the language manages for you</li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Thomas H. Cormen et al. <em>Introduction to Algorithms</em>, 4th edition, section 10.1 on stacks and chapter 17 on amortised analysis.</li>
+<li>Robert Sedgewick and Kevin Wayne. <em>Algorithms</em>, 4th edition, section 1.3 — stacks, and Dijkstra&rsquo;s two-stack expression evaluation.</li>
+<li>Java documentation for <code>ArrayDeque</code> and the note in <code>Stack</code> recommending <code>Deque</code> instead.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/sliding-windows/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Sliding windows</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/trees/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Trees</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/linked-lists/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Linked lists</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/backtracking/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Backtracking</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/binary-search/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Binary search</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/coding-patterns/patterns/binary-search/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Binary search</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/coding-patterns/patterns/heaps/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Heaps</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#when-to-reach-for-it">When to reach for it</a></li>
+    <li><a href="#the-template">The template</a>
+      <ul>
+        <li><a href="#why-it-is-on">Why it is O(n)</a></li>
+      </ul>
+    </li>
+    <li><a href="#complexity">Complexity</a></li>
+    <li><a href="#worked-problems">Worked problems</a>
+      <ul>
+        <li><a href="#balanced-brackets">Balanced brackets</a></li>
+        <li><a href="#daily-temperatures">Daily temperatures</a></li>
+        <li><a href="#largest-rectangle-in-a-histogram">Largest rectangle in a histogram</a></li>
+        <li><a href="#remove-k-digits-for-the-smallest-number">Remove k digits for the smallest number</a></li>
+        <li><a href="#a-stack-with-o1-minimum">A stack with O(1) minimum</a></li>
+      </ul>
+    </li>
+    <li><a href="#arraydeque-not-stack"><code>ArrayDeque</code>, not <code>Stack</code></a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">Coding Interview Patterns Knowledge Hub</p>
+      <p>Recognise the pattern. Reach for the template. Know the cost.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/coding-patterns/about/">About &amp; conventions</a></li><li><a href="/coding-patterns/tags/">All tags</a></li>
+      <li><a href="/coding-patterns/index.xml">RSS feed</a></li>
+      <li><a href="/coding-patterns/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/coding-patterns/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

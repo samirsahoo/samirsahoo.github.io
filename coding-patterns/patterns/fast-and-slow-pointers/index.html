@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Fast and Slow Pointers · Coding Interview Patterns Knowledge Hub</title>
+<meta name="description" content="Floyd&#39;s tortoise and hare: why a two-step pointer must meet a one-step pointer inside a cycle, the proof that resetting one pointer finds the cycle&#39;s entrance, finding the midpoint in one pass, and applying the same idea to numbers rather than nodes.">
+<link rel="canonical" href="https://samirsahoo.github.io/coding-patterns/patterns/fast-and-slow-pointers/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="Coding Interview Patterns Knowledge Hub">
+<meta property="og:title" content="Fast and Slow Pointers">
+<meta property="og:description" content="Floyd&#39;s tortoise and hare: why a two-step pointer must meet a one-step pointer inside a cycle, the proof that resetting one pointer finds the cycle&#39;s entrance, finding the midpoint in one pass, and applying the same idea to numbers rather than nodes.">
+<meta property="og:url" content="https://samirsahoo.github.io/coding-patterns/patterns/fast-and-slow-pointers/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Fast and Slow Pointers">
+<meta name="twitter:description" content="Floyd&#39;s tortoise and hare: why a two-step pointer must meet a one-step pointer inside a cycle, the proof that resetting one pointer finds the cycle&#39;s entrance, finding the midpoint in one pass, and applying the same idea to numbers rather than nodes.">
+<meta name="keywords" content="pattern, linked-lists, cycle-detection, pointers">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-29","description":"Floyd's tortoise and hare: why a two-step pointer must meet a one-step pointer inside a cycle, the proof that resetting one pointer finds the cycle's entrance, finding the midpoint in one pass, and applying the same idea to numbers rather than nodes.","headline":"Fast and Slow Pointers","inLanguage":"en","isAccessibleForFree":true,"keywords":"pattern, linked-lists, cycle-detection, pointers","proficiencyLevel":"Intermediate","publisher":{"@type":"Organization","name":"Coding Interview Patterns Knowledge Hub"},"url":"https://samirsahoo.github.io/coding-patterns/patterns/fast-and-slow-pointers/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/coding-patterns/","name":"Coding Interview Patterns Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/coding-patterns/patterns/","name":"Patterns","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/coding-patterns/patterns/fast-and-slow-pointers/","name":"Fast and slow pointers","position":3}]}
+</script>
+
+<link rel="icon" href="/coding-patterns/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/coding-patterns/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-patterns">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/coding-patterns/" aria-label="Coding Interview Patterns Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/coding-patterns/search/" method="get" data-index="/coding-patterns/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/coding-patterns/learning-paths/">Learning paths</a>
+      <a href="">Glossary</a>
+      <a href="/coding-patterns/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <a class="nav-tree__leaf" href="/coding-patterns/learning-paths/">Learning Paths</a>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/coding-patterns/patterns/">Patterns</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/two-pointers/">Two pointers</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/hash-maps-and-sets/">Hash maps and sets</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/linked-lists/">Linked lists</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/fast-and-slow-pointers/" aria-current="page">Fast and slow pointers</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/sliding-windows/">Sliding windows</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/binary-search/">Binary search</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/stacks/">Stacks</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/heaps/">Heaps</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/intervals/">Intervals</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/prefix-sums/">Prefix sums</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/trees/">Trees</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/tries/">Tries</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/graphs/">Graphs</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/backtracking/">Backtracking</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/dynamic-programming/">Dynamic programming</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/greedy/">Greedy</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/sort-and-search/">Sort and search</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/bit-manipulation/">Bit manipulation</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/math-and-geometry/">Math and geometry</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/coding-patterns/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/coding-patterns/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/coding-patterns/">Home</a></li>
+    <li><a href="/coding-patterns/patterns/">Patterns</a></li>
+    <li><span aria-current="page">Fast and slow pointers</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Fast and Slow Pointers</h1><p class="article__lede" itemprop="description">Floyd&#39;s tortoise and hare: why a two-step pointer must meet a one-step pointer inside a cycle, the proof that resetting one pointer finds the cycle&#39;s entrance, finding the midpoint in one pass, and applying the same idea to numbers rather than nodes.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--intermediate">Intermediate</span></li>
+  <li>9 min read</li>
+  <li>Reviewed <time datetime="2026-11-29">November 29, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/coding-patterns/tags/pattern/">#Pattern</a><a class="tag" href="/coding-patterns/tags/linked-lists/">#Linked-Lists</a><a class="tag" href="/coding-patterns/tags/cycle-detection/">#Cycle-Detection</a><a class="tag" href="/coding-patterns/tags/pointers/">#Pointers</a>
+  </li>
+</ul>
+
+    </header>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#when-to-reach-for-it">When to reach for it</a></li>
+    <li><a href="#the-template">The template</a></li>
+    <li><a href="#finding-where-the-cycle-starts">Finding where the cycle starts</a></li>
+    <li><a href="#complexity">Complexity</a></li>
+    <li><a href="#worked-problems">Worked problems</a>
+      <ul>
+        <li><a href="#midpoint-in-one-pass">Midpoint in one pass</a></li>
+        <li><a href="#palindrome-check-in-o1-space">Palindrome check in O(1) space</a></li>
+        <li><a href="#happy-number">Happy number</a></li>
+        <li><a href="#find-the-duplicate-without-modifying-the-array">Find the duplicate without modifying the array</a></li>
+      </ul>
+    </li>
+    <li><a href="#variations-on-the-speed-ratio">Variations on the speed ratio</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="simple-definition">Simple definition<a class="heading-anchor" href="#simple-definition" aria-label="Link to this section">#</a></h2>
+<p>Two pointers traverse the same sequence at <strong>different speeds</strong> — typically one node per step and two nodes per step. The gap between them changes predictably, and that is enough to answer three questions in O(1) space:</p>
+<ul>
+<li><strong>Is there a cycle?</strong> If so, the fast pointer laps the slow one and they meet.</li>
+<li><strong>Where does the cycle start?</strong> Reset one pointer to the head and advance both one step at a time.</li>
+<li><strong>What is the midpoint?</strong> When fast reaches the end, slow is halfway.</li>
+</ul>
+<h2 id="when-to-reach-for-it">When to reach for it<a class="heading-anchor" href="#when-to-reach-for-it" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Cue in the problem statement</th>
+      <th>Technique</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>&ldquo;Does the linked list have a cycle?&rdquo;</td>
+      <td>Meet-or-null</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Where does the cycle begin?&rdquo;</td>
+      <td>Meet, then reset one pointer to the head</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Find the middle node&rdquo;</td>
+      <td>Fast reaches the end, slow is at the middle</td>
+    </tr>
+    <tr>
+      <td>&ldquo;<strong>O(1) extra space</strong>&rdquo; with a cycle question</td>
+      <td>This pattern, instead of a hash set</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Is the list a palindrome?&rdquo;</td>
+      <td>Find the middle, reverse the second half</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Reorder the list&rdquo;, &ldquo;split in half&rdquo;</td>
+      <td>Find the middle</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Happy number&rdquo;, &ldquo;will this sequence repeat?&rdquo;</td>
+      <td>The same idea on a numeric function</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Find the duplicate without modifying the array&rdquo;</td>
+      <td>Treat indices as a functional graph</td>
+    </tr>
+    <tr>
+      <td>&ldquo;The sequence must eventually repeat&rdquo;</td>
+      <td>A cycle exists; find it</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">The space constraint is the signal</span></p>
+  <div class="callout__body"><p>A hash set detects a cycle trivially: walk the list and stop on a repeat. It costs O(n) memory. If a problem insists on <strong>O(1) extra space</strong> and involves a cycle or a midpoint, it is asking for this pattern specifically — that phrasing is the tell.</p></div>
+</aside><h2 id="the-template">The template<a class="heading-anchor" href="#the-template" aria-label="Link to this section">#</a></h2>
+<figure class="code-file">
+  <figcaption class="code-file__caption">
+    <span class="code-file__name">Cycle detection</span>
+  </figcaption>
+  <div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="w">    </span><span class="cm">/**
+</span></span></span><span class="line"><span class="cl"><span class="cm">     * Cycle detection. The fast pointer gains one node per step, so if a cycle
+</span></span></span><span class="line"><span class="cl"><span class="cm">     * exists the gap closes and they must meet; if not, fast reaches null.
+</span></span></span><span class="line"><span class="cl"><span class="cm">     */</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kd">static</span><span class="w"> </span><span class="kt">boolean</span><span class="w"> </span><span class="nf">hasCycle</span><span class="p">(</span><span class="n">Node</span><span class="w"> </span><span class="n">head</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="n">Node</span><span class="w"> </span><span class="n">slow</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">head</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="n">Node</span><span class="w"> </span><span class="n">fast</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">head</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">fast</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="kc">null</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">fast</span><span class="p">.</span><span class="na">next</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="kc">null</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="n">slow</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">slow</span><span class="p">.</span><span class="na">next</span><span class="p">;</span><span class="w">          </span><span class="c1">// one step</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="n">fast</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">fast</span><span class="p">.</span><span class="na">next</span><span class="p">.</span><span class="na">next</span><span class="p">;</span><span class="w">     </span><span class="c1">// two steps</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">slow</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">fast</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                </span><span class="k">return</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="kc">false</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="p">}</span></span></span></code></pre></div>
+</figure>
+
+<p><strong>Why they must meet.</strong> Once both pointers are inside the cycle, the fast pointer gains exactly one node on the slow pointer per step. The gap therefore decreases by one each step and, being bounded by the cycle length, must reach zero. There is no way for the fast pointer to &ldquo;step over&rdquo; the slow one, because a gain of one cannot skip a position.</p>
+<p><strong>Why <code>fast != null &amp;&amp; fast.next != null</code>.</strong> The fast pointer moves two steps, so both the node it lands on and the node before it must exist. Checking only <code>fast != null</code> throws on an even-length list; checking only <code>fast.next != null</code> throws on an empty one.</p>
+<h2 id="finding-where-the-cycle-starts">Finding where the cycle starts<a class="heading-anchor" href="#finding-where-the-cycle-starts" aria-label="Link to this section">#</a></h2>
+<p>This is the part worth being able to derive rather than memorise.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">head ---- a ----&gt; S ---- b ----&gt; M
+</span></span><span class="line"><span class="cl">                  ^              |
+</span></span><span class="line"><span class="cl">                  |              |
+</span></span><span class="line"><span class="cl">                  +----- c ------+
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">a = distance from head to the cycle start S
+</span></span><span class="line"><span class="cl">b = distance from S to the meeting point M
+</span></span><span class="line"><span class="cl">c = remaining cycle length, so cycle length = b + c
+</span></span></code></pre></div><p>When they meet:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">slow travelled:  a + b
+</span></span><span class="line"><span class="cl">fast travelled:  a + b + k(b + c)      for some number of laps k &gt;= 1
+</span></span><span class="line"><span class="cl">fast = 2 x slow: a + b + k(b + c) = 2(a + b)
+</span></span><span class="line"><span class="cl">                 k(b + c) = a + b
+</span></span><span class="line"><span class="cl">                 a = k(b + c) - b
+</span></span><span class="line"><span class="cl">                 a = (k - 1)(b + c) + c
+</span></span></code></pre></div><p>So <strong>the distance from the head to the cycle start (<code>a</code>) equals the distance from the meeting point to the cycle start (<code>c</code>), plus some whole number of laps.</strong> Advancing one pointer from the head and one from the meeting point, both at one step per iteration, therefore brings them together exactly at the cycle entrance.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="n">Node</span><span class="w"> </span><span class="n">probe</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">head</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">probe</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">slow</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">   </span><span class="c1">// slow is at the meeting point</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="n">probe</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">probe</span><span class="p">.</span><span class="na">next</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="n">slow</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">slow</span><span class="p">.</span><span class="na">next</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="k">return</span><span class="w"> </span><span class="n">probe</span><span class="p">;</span><span class="w">             </span><span class="c1">// the cycle entrance</span><span class="w">
+</span></span></span></code></pre></div><h2 id="complexity">Complexity<a class="heading-anchor" href="#complexity" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Problem</th>
+      <th>Time</th>
+      <th>Space</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Cycle detection</td>
+      <td>O(n)</td>
+      <td><strong>O(1)</strong></td>
+    </tr>
+    <tr>
+      <td>Cycle start</td>
+      <td>O(n)</td>
+      <td><strong>O(1)</strong></td>
+    </tr>
+    <tr>
+      <td>Cycle length</td>
+      <td>O(n)</td>
+      <td>O(1)</td>
+    </tr>
+    <tr>
+      <td>Midpoint</td>
+      <td>O(n), one pass</td>
+      <td>O(1)</td>
+    </tr>
+    <tr>
+      <td>Palindrome check</td>
+      <td>O(n)</td>
+      <td>O(1), if the list is restored</td>
+    </tr>
+    <tr>
+      <td>Happy number</td>
+      <td>O(log n) iterations</td>
+      <td>O(1)</td>
+    </tr>
+    <tr>
+      <td>Find duplicate in an array</td>
+      <td>O(n)</td>
+      <td><strong>O(1)</strong>, without modifying the input</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The hash-set alternative is O(n) time and <strong>O(n) space</strong> for every row. The time is the same; the space is the entire point.</p>
+<h2 id="worked-problems">Worked problems<a class="heading-anchor" href="#worked-problems" aria-label="Link to this section">#</a></h2>
+<h3 id="midpoint-in-one-pass">Midpoint in one pass<a class="heading-anchor" href="#midpoint-in-one-pass" aria-label="Link to this section">#</a></h3>
+<p>With the loop condition <code>fast != null &amp;&amp; fast.next != null</code>, an <strong>even-length</strong> list leaves slow on the <strong>second</strong> of the two middle nodes:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">1 -&gt; 2 -&gt; 3 -&gt; 4 -&gt; 5 -&gt; 6      slow ends at 4
+</span></span><span class="line"><span class="cl">1 -&gt; 2 -&gt; 3 -&gt; 4 -&gt; 5           slow ends at 3
+</span></span></code></pre></div><p>To get the <strong>first</strong> middle instead, stop earlier: <code>while (fast.next != null &amp;&amp; fast.next.next != null)</code>. Which one you want depends on the problem — splitting a list for merge sort wants the first middle, so the two halves are balanced with the extra node on the right.</p>
+<h3 id="palindrome-check-in-o1-space">Palindrome check in O(1) space<a class="heading-anchor" href="#palindrome-check-in-o1-space" aria-label="Link to this section">#</a></h3>
+<p>Three steps: find the middle, reverse the second half, compare the two halves. Then <strong>reverse it back</strong>, because mutating the caller&rsquo;s list is a side effect they did not ask for — and an interviewer will ask whether you restored it.</p>
+<p>The stack-based alternative is far simpler and O(n) space. If the problem says O(1), this is the required approach.</p>
+<h3 id="happy-number">Happy number<a class="heading-anchor" href="#happy-number" aria-label="Link to this section">#</a></h3>
+<p>The same idea with no nodes at all. Repeatedly replacing a number by the sum of the squares of its digits either reaches 1 or enters a cycle, and &ldquo;enters a cycle&rdquo; is exactly what the tortoise and hare detect:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">19 -&gt; 82 -&gt; 68 -&gt; 100 -&gt; 1          happy
+</span></span><span class="line"><span class="cl"> 2 -&gt;  4 -&gt; 16 -&gt;  37 -&gt; 58 -&gt; 89 -&gt; 145 -&gt; 42 -&gt; 20 -&gt; 4 ...   cycles
+</span></span></code></pre></div><p>The sequence is a functional graph — each number has exactly one successor — which is the only precondition Floyd&rsquo;s algorithm needs. <strong>Any deterministic <code>next(x)</code> function works</strong>, which is the generalisation worth taking away.</p>
+<h3 id="find-the-duplicate-without-modifying-the-array">Find the duplicate without modifying the array<a class="heading-anchor" href="#find-the-duplicate-without-modifying-the-array" aria-label="Link to this section">#</a></h3>
+<p>Given <code>n + 1</code> values in the range <code>1..n</code>, treat the array as a function <code>i → nums[i]</code>. Because every value is a valid index, following it never leaves the array, and because there are more slots than values, two indices must map to the same place — a cycle whose entrance is the duplicated value.</p>
+<p>This is the cleverest use of the pattern and the one most likely to be asked as a follow-up. It achieves O(1) space where sorting would mutate the input and a hash set would cost O(n).</p>
+<h2 id="variations-on-the-speed-ratio">Variations on the speed ratio<a class="heading-anchor" href="#variations-on-the-speed-ratio" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Ratio</th>
+      <th>Use</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>1 : 2</td>
+      <td>Standard. Midpoint and cycle detection</td>
+    </tr>
+    <tr>
+      <td>1 : 2 with the loop stopping earlier</td>
+      <td>The <strong>first</strong> of two middles</td>
+    </tr>
+    <tr>
+      <td><strong>n apart, same speed</strong></td>
+      <td>&ldquo;nth from the end&rdquo; — see <a href="/coding-patterns/patterns/linked-lists/">linked lists</a></td>
+    </tr>
+    <tr>
+      <td>1 : 3</td>
+      <td>Also detects cycles; no advantage, and the midpoint property is lost</td>
+    </tr>
+    <tr>
+      <td>Two pointers, both fast</td>
+      <td>Not a thing — the gap must change</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>A 1 : 3 ratio still detects cycles (the gap closes by two per step), and the elegant <code>a = c</code> relationship for the cycle entrance depends on the 2× ratio. Keep it at 1 : 2.</p>
+<h2 id="common-mistakes">Common mistakes<a class="heading-anchor" href="#common-mistakes" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Mistake</th>
+      <th>Consequence</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>while (fast != null)</code> only</td>
+      <td>NullPointerException on <code>fast.next.next</code></td>
+    </tr>
+    <tr>
+      <td><code>while (fast.next != null)</code> only</td>
+      <td>NullPointerException on an empty list</td>
+    </tr>
+    <tr>
+      <td>Starting slow and fast at different nodes</td>
+      <td>Breaks the <code>a = c</code> derivation for the cycle entrance</td>
+    </tr>
+    <tr>
+      <td>Comparing values instead of references</td>
+      <td>Reports a cycle on a list with duplicate values</td>
+    </tr>
+    <tr>
+      <td>Expecting the first middle from the standard loop</td>
+      <td>Gets the second middle on even-length lists</td>
+    </tr>
+    <tr>
+      <td>Not restoring the list after a palindrome check</td>
+      <td>Mutates the caller&rsquo;s data</td>
+    </tr>
+    <tr>
+      <td>Using it on a non-functional graph</td>
+      <td>Floyd&rsquo;s needs exactly one successor per node</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--mistake" role="note">
+  <p class="callout__title"><span class="callout__label">Common mistake</span><span class="callout__heading">Comparing values, not references</span></p>
+  <div class="callout__body"><p><code>if (slow.value == fast.value)</code> is true for <code>1 -&gt; 2 -&gt; 1</code> with no cycle at all. Cycle detection is about <strong>identity</strong>, so the comparison must be <code>slow == fast</code> on the node references.</p></div>
+</aside><h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>Why must a two-step pointer meet a one-step pointer inside a cycle?</strong> Once both are in the cycle, the fast pointer gains exactly one node per step, so the gap shrinks by one each time and is bounded by the cycle length — it must reach zero. A gain of one cannot skip over a position.</p>
+<p><strong>Derive why resetting a pointer to the head finds the cycle entrance.</strong> With <code>a</code> from head to the entrance, <code>b</code> from the entrance to the meeting point and cycle length <code>b + c</code>: slow has gone <code>a + b</code>, fast <code>2(a + b)</code> which is also <code>a + b + k(b + c)</code>. Solving gives <code>a = (k − 1)(b + c) + c</code>, so walking <code>a</code> from the head and <code>c</code> from the meeting point arrive together at the entrance.</p>
+<p><strong>What exactly does the loop condition guard against?</strong> The fast pointer takes two steps, so both <code>fast</code> and <code>fast.next</code> must exist. Omitting the first clause throws on even-length lists; omitting the second throws on an empty list.</p>
+<p><strong>Which middle does the standard loop return, and how do you get the other?</strong> The second of the two middles on an even-length list. For the first, stop one step earlier with <code>fast.next != null &amp;&amp; fast.next.next != null</code> — which is what merge sort wants, for balanced halves.</p>
+<p><strong>What is the only precondition for applying Floyd&rsquo;s algorithm?</strong> That the sequence is a <strong>functional graph</strong> — each state has exactly one successor. That is why it works unchanged on digit-square sequences and on an array read as <code>i → nums[i]</code>, not just on linked lists.</p>
+<p><strong>How does finding a duplicate in <code>1..n</code> become a cycle problem?</strong> Every value is a valid index, so following <code>i → nums[i]</code> never leaves the array, and with <code>n + 1</code> slots for <code>n</code> values two indices must map to the same place. That collision is a cycle, and its entrance is the duplicated value — found in O(1) space without touching the input.</p>
+<p><strong>When is a hash set the better answer?</strong> When O(n) space is acceptable. It is simpler, harder to get wrong, and has the same O(n) time. This pattern exists for the O(1)-space constraint, and that constraint is the signal to use it.</p>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/coding-patterns/patterns/linked-lists/">Linked Lists</a> — the reversal and dummy-head techniques this pattern composes with</li>
+<li><a href="/coding-patterns/patterns/two-pointers/">Two Pointers</a> — same-structure pointers moving at the same speed</li>
+<li><a href="/coding-patterns/patterns/hash-maps-and-sets/">Hash Maps and Sets</a> — the O(n)-space alternative</li>
+<li><a href="/coding-patterns/patterns/math-and-geometry/">Math and Geometry</a> — functional-graph sequences in general</li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Robert W. Floyd, cited in Donald Knuth, <em>The Art of Computer Programming</em>, Volume 2, exercise 3.1-6 — the original tortoise-and-hare algorithm.</li>
+<li>Richard Brent. <em>An improved Monte Carlo factorization algorithm</em> (1980) — a faster cycle-detection variant worth knowing exists.</li>
+<li>Thomas H. Cormen et al. <em>Introduction to Algorithms</em>, 4th edition, on functional graphs and cycle structure.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/linked-lists/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Linked lists</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/two-pointers/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Two pointers</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/hash-maps-and-sets/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Hash maps and sets</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/backtracking/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Backtracking</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/binary-search/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Binary search</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/coding-patterns/patterns/linked-lists/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Linked lists</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/coding-patterns/patterns/sliding-windows/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Sliding windows</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#when-to-reach-for-it">When to reach for it</a></li>
+    <li><a href="#the-template">The template</a></li>
+    <li><a href="#finding-where-the-cycle-starts">Finding where the cycle starts</a></li>
+    <li><a href="#complexity">Complexity</a></li>
+    <li><a href="#worked-problems">Worked problems</a>
+      <ul>
+        <li><a href="#midpoint-in-one-pass">Midpoint in one pass</a></li>
+        <li><a href="#palindrome-check-in-o1-space">Palindrome check in O(1) space</a></li>
+        <li><a href="#happy-number">Happy number</a></li>
+        <li><a href="#find-the-duplicate-without-modifying-the-array">Find the duplicate without modifying the array</a></li>
+      </ul>
+    </li>
+    <li><a href="#variations-on-the-speed-ratio">Variations on the speed ratio</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">Coding Interview Patterns Knowledge Hub</p>
+      <p>Recognise the pattern. Reach for the template. Know the cost.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/coding-patterns/about/">About &amp; conventions</a></li><li><a href="/coding-patterns/tags/">All tags</a></li>
+      <li><a href="/coding-patterns/index.xml">RSS feed</a></li>
+      <li><a href="/coding-patterns/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/coding-patterns/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

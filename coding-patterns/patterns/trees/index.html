@@ -1,0 +1,604 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Trees · Coding Interview Patterns Knowledge Hub</title>
+<meta name="description" content="Recursion that mirrors the structure: the three depth-first orders and what each is for, level-order with a size snapshot, why validating a BST needs a range rather than a parent comparison, and returning two values from one traversal.">
+<link rel="canonical" href="https://samirsahoo.github.io/coding-patterns/patterns/trees/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="Coding Interview Patterns Knowledge Hub">
+<meta property="og:title" content="Trees">
+<meta property="og:description" content="Recursion that mirrors the structure: the three depth-first orders and what each is for, level-order with a size snapshot, why validating a BST needs a range rather than a parent comparison, and returning two values from one traversal.">
+<meta property="og:url" content="https://samirsahoo.github.io/coding-patterns/patterns/trees/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Trees">
+<meta name="twitter:description" content="Recursion that mirrors the structure: the three depth-first orders and what each is for, level-order with a size snapshot, why validating a BST needs a range rather than a parent comparison, and returning two values from one traversal.">
+<meta name="keywords" content="pattern, trees, recursion, dfs, bfs, binary-search-tree">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-29","description":"Recursion that mirrors the structure: the three depth-first orders and what each is for, level-order with a size snapshot, why validating a BST needs a range rather than a parent comparison, and returning two values from one traversal.","headline":"Trees","inLanguage":"en","isAccessibleForFree":true,"keywords":"pattern, trees, recursion, dfs, bfs, binary-search-tree","proficiencyLevel":"Intermediate","publisher":{"@type":"Organization","name":"Coding Interview Patterns Knowledge Hub"},"url":"https://samirsahoo.github.io/coding-patterns/patterns/trees/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/coding-patterns/","name":"Coding Interview Patterns Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/coding-patterns/patterns/","name":"Patterns","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/coding-patterns/patterns/trees/","name":"Trees","position":3}]}
+</script>
+
+<link rel="icon" href="/coding-patterns/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/coding-patterns/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-patterns">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/coding-patterns/" aria-label="Coding Interview Patterns Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/coding-patterns/search/" method="get" data-index="/coding-patterns/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/coding-patterns/learning-paths/">Learning paths</a>
+      <a href="">Glossary</a>
+      <a href="/coding-patterns/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <a class="nav-tree__leaf" href="/coding-patterns/learning-paths/">Learning Paths</a>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/coding-patterns/patterns/">Patterns</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/two-pointers/">Two pointers</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/hash-maps-and-sets/">Hash maps and sets</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/linked-lists/">Linked lists</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/fast-and-slow-pointers/">Fast and slow pointers</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/sliding-windows/">Sliding windows</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/binary-search/">Binary search</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/stacks/">Stacks</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/heaps/">Heaps</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/intervals/">Intervals</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/prefix-sums/">Prefix sums</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/trees/" aria-current="page">Trees</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/tries/">Tries</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/graphs/">Graphs</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/backtracking/">Backtracking</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/dynamic-programming/">Dynamic programming</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/greedy/">Greedy</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/sort-and-search/">Sort and search</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/bit-manipulation/">Bit manipulation</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/math-and-geometry/">Math and geometry</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/coding-patterns/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/coding-patterns/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/coding-patterns/">Home</a></li>
+    <li><a href="/coding-patterns/patterns/">Patterns</a></li>
+    <li><span aria-current="page">Trees</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Trees</h1><p class="article__lede" itemprop="description">Recursion that mirrors the structure: the three depth-first orders and what each is for, level-order with a size snapshot, why validating a BST needs a range rather than a parent comparison, and returning two values from one traversal.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--intermediate">Intermediate</span></li>
+  <li>9 min read</li>
+  <li>Reviewed <time datetime="2026-11-29">November 29, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/coding-patterns/tags/pattern/">#Pattern</a><a class="tag" href="/coding-patterns/tags/trees/">#Trees</a><a class="tag" href="/coding-patterns/tags/recursion/">#Recursion</a><a class="tag" href="/coding-patterns/tags/dfs/">#Dfs</a><a class="tag" href="/coding-patterns/tags/bfs/">#Bfs</a><a class="tag" href="/coding-patterns/tags/binary-search-tree/">#Binary-Search-Tree</a>
+  </li>
+</ul>
+
+    </header>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#when-to-reach-for-it">When to reach for it</a></li>
+    <li><a href="#the-template">The template</a></li>
+    <li><a href="#level-order-and-the-size-snapshot">Level-order and the size snapshot</a></li>
+    <li><a href="#complexity">Complexity</a></li>
+    <li><a href="#worked-problems">Worked problems</a>
+      <ul>
+        <li><a href="#validate-a-binary-search-tree">Validate a binary search tree</a></li>
+        <li><a href="#diameter-two-results-from-one-traversal">Diameter: two results from one traversal</a></li>
+        <li><a href="#lowest-common-ancestor-in-a-bst">Lowest common ancestor in a BST</a></li>
+        <li><a href="#path-sum">Path sum</a></li>
+      </ul>
+    </li>
+    <li><a href="#recursion-versus-iteration">Recursion versus iteration</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="simple-definition">Simple definition<a class="heading-anchor" href="#simple-definition" aria-label="Link to this section">#</a></h2>
+<p>A tree problem is almost always a recursion whose shape mirrors the tree: handle <code>null</code>, do something with the node, recurse into the children. The decisions are <strong>which order</strong> to visit in, and <strong>what to pass down versus return up</strong>.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">          8
+</span></span><span class="line"><span class="cl">        /   \
+</span></span><span class="line"><span class="cl">       3     10
+</span></span><span class="line"><span class="cl">      / \      \
+</span></span><span class="line"><span class="cl">     1   6      14
+</span></span><span class="line"><span class="cl">        / \     /
+</span></span><span class="line"><span class="cl">       4   7   13
+</span></span></code></pre></div><div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Order</th>
+      <th>Visit</th>
+      <th>Produces</th>
+      <th>Use for</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Pre</strong>-order</td>
+      <td>node, left, right</td>
+      <td><code>8 3 1 6 4 7 10 14 13</code></td>
+      <td>Serialising, copying, top-down decisions</td>
+    </tr>
+    <tr>
+      <td><strong>In</strong>-order</td>
+      <td>left, node, right</td>
+      <td><code>1 3 4 6 7 8 10 13 14</code></td>
+      <td><strong>Sorted order in a BST</strong></td>
+    </tr>
+    <tr>
+      <td><strong>Post</strong>-order</td>
+      <td>left, right, node</td>
+      <td><code>1 4 7 6 3 13 14 10 8</code></td>
+      <td>Deleting, and anything needing children&rsquo;s results first</td>
+    </tr>
+    <tr>
+      <td><strong>Level</strong>-order</td>
+      <td>breadth-first</td>
+      <td><code>8 / 3 10 / 1 6 14 / 4 7 13</code></td>
+      <td>Shortest path, per-level answers</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The in-order row is the one to internalise: <strong>in-order traversal of a binary search tree yields ascending order</strong>, which is why &ldquo;validate a BST&rdquo; and &ldquo;kth smallest&rdquo; are both in-order walks.</p>
+<h2 id="when-to-reach-for-it">When to reach for it<a class="heading-anchor" href="#when-to-reach-for-it" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Cue in the problem statement</th>
+      <th>Approach</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>&ldquo;Depth&rdquo;, &ldquo;height&rdquo;, &ldquo;is it balanced&rdquo;</td>
+      <td>Post-order — children first</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Sum / count / aggregate over the tree&rdquo;</td>
+      <td>Post-order</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Is this a valid BST?&rdquo;</td>
+      <td>In-order, or a <strong>range</strong> passed down</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Kth smallest in a BST&rdquo;</td>
+      <td>In-order with a counter</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Serialise / deserialise&rdquo;</td>
+      <td>Pre-order</td>
+    </tr>
+    <tr>
+      <td>&ldquo;<strong>Level</strong> by level&rdquo;, &ldquo;right side view&rdquo;, &ldquo;widest level&rdquo;</td>
+      <td>Level-order with a size snapshot</td>
+    </tr>
+    <tr>
+      <td>&ldquo;<strong>Shortest</strong> path to a leaf&rdquo;, &ldquo;minimum depth&rdquo;</td>
+      <td>Level-order — stops early</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Lowest common ancestor&rdquo;</td>
+      <td>Post-order generally; a downward walk in a BST</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Path sum&rdquo;, &ldquo;all root-to-leaf paths&rdquo;</td>
+      <td>Pre-order, carrying state down</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Diameter&rdquo;, &ldquo;longest path&rdquo;</td>
+      <td>Post-order returning height, recording the best</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Flatten&rdquo;, &ldquo;convert to a linked list&rdquo;</td>
+      <td>In-order or pre-order, rewiring</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">Decide what goes down and what comes up</span></p>
+  <div class="callout__body"><p>Nearly every tree recursion is characterised by two choices. <strong>Down the call:</strong> the accumulated state — a remaining target, a valid range, a depth. <strong>Up the return:</strong> the subtree&rsquo;s answer — a height, a sum, a found node. Writing those two down before coding is the method; &ldquo;write a recursion and hope&rdquo; is not.</p></div>
+</aside><h2 id="the-template">The template<a class="heading-anchor" href="#the-template" aria-label="Link to this section">#</a></h2>
+<figure class="code-file">
+  <figcaption class="code-file__caption">
+    <span class="code-file__name">In-order traversal</span>
+  </figcaption>
+  <div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="w">    </span><span class="cm">/**
+</span></span></span><span class="line"><span class="cl"><span class="cm">     * Depth-first, in-order. For a binary search tree this visits values in
+</span></span></span><span class="line"><span class="cl"><span class="cm">     * ascending order, which is why &#34;validate a BST&#34; and &#34;kth smallest&#34; are
+</span></span></span><span class="line"><span class="cl"><span class="cm">     * both in-order traversals.
+</span></span></span><span class="line"><span class="cl"><span class="cm">     */</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kd">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">inOrder</span><span class="p">(</span><span class="n">Node</span><span class="w"> </span><span class="n">node</span><span class="p">,</span><span class="w"> </span><span class="n">List</span><span class="o">&lt;</span><span class="n">Integer</span><span class="o">&gt;</span><span class="w"> </span><span class="n">out</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">node</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="kc">null</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="k">return</span><span class="p">;</span><span class="w">                       </span><span class="c1">// the base case is the whole trick</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="n">inOrder</span><span class="p">(</span><span class="n">node</span><span class="p">.</span><span class="na">left</span><span class="p">,</span><span class="w"> </span><span class="n">out</span><span class="p">);</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="n">out</span><span class="p">.</span><span class="na">add</span><span class="p">(</span><span class="n">node</span><span class="p">.</span><span class="na">value</span><span class="p">);</span><span class="w">              </span><span class="c1">// visit between the children</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="n">inOrder</span><span class="p">(</span><span class="n">node</span><span class="p">.</span><span class="na">right</span><span class="p">,</span><span class="w"> </span><span class="n">out</span><span class="p">);</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="p">}</span></span></span></code></pre></div>
+</figure>
+
+<p>Three lines, and moving the middle one changes the order. The <code>null</code> check is the base case and must come first — every tree recursion starts with it.</p>
+<h2 id="level-order-and-the-size-snapshot">Level-order and the size snapshot<a class="heading-anchor" href="#level-order-and-the-size-snapshot" aria-label="Link to this section">#</a></h2>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">queue</span><span class="p">.</span><span class="na">isEmpty</span><span class="p">())</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">queue</span><span class="p">.</span><span class="na">size</span><span class="p">();</span><span class="w">        </span><span class="c1">// snapshot BEFORE adding children</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">size</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="n">Node</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">queue</span><span class="p">.</span><span class="na">poll</span><span class="p">();</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="c1">// ... this level only</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="p">}</span><span class="w">
+</span></span></span></code></pre></div><p><strong>Taking the size before the inner loop is what separates the levels.</strong> Without it, children added during the loop are processed as part of the same level and the structure is lost. This is the single most common level-order bug.</p>
+<p>Level-order is also how you get a <strong>shortest</strong> path: the first leaf reached is the shallowest, so minimum depth terminates early, while maximum depth must visit everything.</p>
+<h2 id="complexity">Complexity<a class="heading-anchor" href="#complexity" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Problem</th>
+      <th>Time</th>
+      <th>Space</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Any single traversal</td>
+      <td>O(n)</td>
+      <td>O(h) recursion stack</td>
+    </tr>
+    <tr>
+      <td>Level-order</td>
+      <td>O(n)</td>
+      <td>O(w) — the widest level</td>
+    </tr>
+    <tr>
+      <td>Search in a <strong>balanced</strong> BST</td>
+      <td>O(log n)</td>
+      <td>O(log n)</td>
+    </tr>
+    <tr>
+      <td>Search in a <strong>degenerate</strong> BST</td>
+      <td><strong>O(n)</strong></td>
+      <td>O(n)</td>
+    </tr>
+    <tr>
+      <td>Insert / delete in a balanced BST</td>
+      <td>O(log n)</td>
+      <td>O(log n)</td>
+    </tr>
+    <tr>
+      <td>Diameter, height, balance check</td>
+      <td>O(n)</td>
+      <td>O(h)</td>
+    </tr>
+    <tr>
+      <td>Lowest common ancestor in a BST</td>
+      <td>O(h)</td>
+      <td>O(1) iterative</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong><code>h</code> is <code>log n</code> only if the tree is balanced.</strong> A BST built from sorted input is a linked list: every operation becomes O(n) and the recursion stack is n deep. That is why self-balancing trees — AVL, red-black — exist, and why a plain BST is not a reliable O(log n) structure.</p>
+<p>Space is O(h) for recursion and O(w) for level-order. For a complete tree the widest level is about n/2, so <strong>level-order can use more memory than depth-first</strong> — worth knowing when the choice is free.</p>
+<h2 id="worked-problems">Worked problems<a class="heading-anchor" href="#worked-problems" aria-label="Link to this section">#</a></h2>
+<h3 id="validate-a-binary-search-tree">Validate a binary search tree<a class="heading-anchor" href="#validate-a-binary-search-tree" aria-label="Link to this section">#</a></h3>
+<p>The tempting wrong answer compares each node with its parent:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="c1">// WRONG</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="k">return</span><span class="w"> </span><span class="n">node</span><span class="p">.</span><span class="na">left</span><span class="p">.</span><span class="na">value</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">node</span><span class="p">.</span><span class="na">value</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">node</span><span class="p">.</span><span class="na">right</span><span class="p">.</span><span class="na">value</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">node</span><span class="p">.</span><span class="na">value</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="p">...</span><span class="w">
+</span></span></span></code></pre></div><p>That passes on this tree, which is not a BST:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">    8
+</span></span><span class="line"><span class="cl">   / \
+</span></span><span class="line"><span class="cl">  3   10
+</span></span><span class="line"><span class="cl"> / \
+</span></span><span class="line"><span class="cl">1   9      &lt;- 9 is in 8&#39;s LEFT subtree but exceeds 8
+</span></span></code></pre></div><p>Locally, 9 is correctly greater than 3. Globally it is in the wrong place. <strong>The constraint is a range, and ranges narrow as you descend:</strong></p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="kt">boolean</span><span class="w"> </span><span class="nf">within</span><span class="p">(</span><span class="n">Node</span><span class="w"> </span><span class="n">node</span><span class="p">,</span><span class="w"> </span><span class="n">Integer</span><span class="w"> </span><span class="n">min</span><span class="p">,</span><span class="w"> </span><span class="n">Integer</span><span class="w"> </span><span class="n">max</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">node</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="kc">null</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">min</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="kc">null</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">node</span><span class="p">.</span><span class="na">value</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="n">min</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="kc">false</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">max</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="kc">null</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">node</span><span class="p">.</span><span class="na">value</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="n">max</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="kc">false</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">within</span><span class="p">(</span><span class="n">node</span><span class="p">.</span><span class="na">left</span><span class="p">,</span><span class="w">  </span><span class="n">min</span><span class="p">,</span><span class="w"> </span><span class="n">node</span><span class="p">.</span><span class="na">value</span><span class="p">)</span><span class="w">      </span><span class="c1">// tighten the max</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">within</span><span class="p">(</span><span class="n">node</span><span class="p">.</span><span class="na">right</span><span class="p">,</span><span class="w"> </span><span class="n">node</span><span class="p">.</span><span class="na">value</span><span class="p">,</span><span class="w"> </span><span class="n">max</span><span class="p">);</span><span class="w">     </span><span class="c1">// tighten the min</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="p">}</span><span class="w">
+</span></span></span></code></pre></div><p><code>Integer</code> rather than <code>int</code> so that &ldquo;no bound&rdquo; is representable — using <code>Integer.MIN_VALUE</code> as a sentinel fails on a tree that legitimately contains it.</p>
+<p>The alternative is an in-order traversal checking that each value exceeds the previous, which is equally correct and needs a mutable &ldquo;previous&rdquo; across calls.</p>
+<h3 id="diameter-two-results-from-one-traversal">Diameter: two results from one traversal<a class="heading-anchor" href="#diameter-two-results-from-one-traversal" aria-label="Link to this section">#</a></h3>
+<p>The diameter is the longest path between any two nodes, which may not pass through the root. The recursion returns the <strong>height</strong> while recording the best path as a side effect:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="kt">int</span><span class="w"> </span><span class="nf">height</span><span class="p">(</span><span class="n">Node</span><span class="w"> </span><span class="n">node</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="o">[]</span><span class="w"> </span><span class="n">best</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">node</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="kc">null</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">0</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">left</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="n">height</span><span class="p">(</span><span class="n">node</span><span class="p">.</span><span class="na">left</span><span class="p">,</span><span class="w"> </span><span class="n">best</span><span class="p">);</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">right</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">height</span><span class="p">(</span><span class="n">node</span><span class="p">.</span><span class="na">right</span><span class="p">,</span><span class="w"> </span><span class="n">best</span><span class="p">);</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="n">best</span><span class="o">[</span><span class="n">0</span><span class="o">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Math</span><span class="p">.</span><span class="na">max</span><span class="p">(</span><span class="n">best</span><span class="o">[</span><span class="n">0</span><span class="o">]</span><span class="p">,</span><span class="w"> </span><span class="n">left</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">right</span><span class="p">);</span><span class="w">   </span><span class="c1">// path THROUGH this node</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">1</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">Math</span><span class="p">.</span><span class="na">max</span><span class="p">(</span><span class="n">left</span><span class="p">,</span><span class="w"> </span><span class="n">right</span><span class="p">);</span><span class="w">            </span><span class="c1">// height FROM this node</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="p">}</span><span class="w">
+</span></span></span></code></pre></div><p>Two different quantities, one O(n) pass. The <code>int[1]</code> is a mutable box standing in for a reference parameter — ugly, idiomatic in Java, and the alternative is an instance field or returning a pair.</p>
+<p>This &ldquo;return one thing, record another&rdquo; shape recurs constantly: balanced-tree checks, maximum path sum, counting good nodes.</p>
+<h3 id="lowest-common-ancestor-in-a-bst">Lowest common ancestor in a BST<a class="heading-anchor" href="#lowest-common-ancestor-in-a-bst" aria-label="Link to this section">#</a></h3>
+<p>The BST invariant makes this a downward walk with no recursion:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">both values &lt; node  -&gt;  go left
+</span></span><span class="line"><span class="cl">both values &gt; node  -&gt;  go right
+</span></span><span class="line"><span class="cl">otherwise           -&gt;  this node is the LCA
+</span></span></code></pre></div><p>The split point is the answer, because it is the last node from which both targets are reachable. O(h) time, O(1) space.</p>
+<p>In a <strong>general</strong> binary tree there is no such shortcut: recurse, and a node is the LCA if one target is found in each subtree, or if it is itself a target with the other below it.</p>
+<h3 id="path-sum">Path sum<a class="heading-anchor" href="#path-sum" aria-label="Link to this section">#</a></h3>
+<p>Pre-order, carrying the remaining target down. The base case is the subtlety:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">node</span><span class="p">.</span><span class="na">left</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="kc">null</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">node</span><span class="p">.</span><span class="na">right</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="kc">null</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">node</span><span class="p">.</span><span class="na">value</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">target</span><span class="p">;</span><span class="w">
+</span></span></span></code></pre></div><p>A <strong>leaf</strong> is a node with no children — not a null. Checking <code>node == null</code> as the success case wrongly accepts a path that stops at a single-child node&rsquo;s missing side.</p>
+<h2 id="recursion-versus-iteration">Recursion versus iteration<a class="heading-anchor" href="#recursion-versus-iteration" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      <th>Recursive</th>
+      <th>Iterative</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Depth-first</td>
+      <td>Natural; three lines</td>
+      <td>Explicit <a href="/coding-patterns/patterns/stacks/">stack</a>; in-order is fiddly</td>
+    </tr>
+    <tr>
+      <td>Level-order</td>
+      <td>Awkward</td>
+      <td>Natural with a queue</td>
+    </tr>
+    <tr>
+      <td>Space</td>
+      <td>O(h) stack</td>
+      <td>O(h) explicit, or <strong>O(1) with Morris traversal</strong></td>
+    </tr>
+    <tr>
+      <td>Overflow risk</td>
+      <td>On a degenerate tree</td>
+      <td>None</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Recursion is right for depth-first unless the tree can be pathologically deep. <strong>Morris traversal</strong> achieves O(1) space by temporarily rewiring the tree into a threaded form and undoing it — worth knowing exists, rarely worth writing.</p>
+<h2 id="common-mistakes">Common mistakes<a class="heading-anchor" href="#common-mistakes" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Mistake</th>
+      <th>Consequence</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Comparing only parent and child to validate a BST</strong></td>
+      <td>Accepts non-BSTs; the classic error</td>
+    </tr>
+    <tr>
+      <td>Using <code>Integer.MIN_VALUE</code> as the &ldquo;no bound&rdquo; sentinel</td>
+      <td>Fails on a tree containing that value</td>
+    </tr>
+    <tr>
+      <td>Not snapshotting <code>queue.size()</code> in level-order</td>
+      <td>Levels merge together</td>
+    </tr>
+    <tr>
+      <td><code>node == null</code> as the leaf base case in path sum</td>
+      <td>Accepts paths through single-child nodes</td>
+    </tr>
+    <tr>
+      <td>Forgetting the <code>null</code> check first</td>
+      <td>NullPointerException on the first empty child</td>
+    </tr>
+    <tr>
+      <td>Assuming a BST is O(log n)</td>
+      <td>Degenerate trees are O(n)</td>
+    </tr>
+    <tr>
+      <td>Recursive depth-first on a very deep tree</td>
+      <td>Stack overflow</td>
+    </tr>
+    <tr>
+      <td>Returning height but recording nothing in a diameter problem</td>
+      <td>Returns the height, not the diameter</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--mistake" role="note">
+  <p class="callout__title"><span class="callout__label">Common mistake</span><span class="callout__heading">The BST validation counterexample</span></p>
+  <div class="callout__body"><p><code>[8, 3, 10, 1, 9]</code> — build it and check. Node 9 sits as 3&rsquo;s right child, so it is locally greater than 3, and it is in 8&rsquo;s left subtree while exceeding 8. A parent-child comparison passes; a range check correctly rejects it. Any BST validator that has not been run against this input is probably wrong.</p></div>
+</aside><h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>Which traversal gives sorted order in a BST, and what is it used for?</strong> In-order. It underlies &ldquo;validate a BST&rdquo; (each value must exceed the previous) and &ldquo;kth smallest&rdquo; (stop after k visits).</p>
+<p><strong>Why does parent-child comparison fail to validate a BST?</strong> Because the constraint is global, not local. A node can be correctly ordered with respect to its parent while violating an ancestor&rsquo;s bound — <code>[8, 3, 10, 1, 9]</code> is the standard counterexample. The fix is passing a narrowing <code>(min, max)</code> range down the recursion.</p>
+<p><strong>Why snapshot <code>queue.size()</code> in level-order?</strong> Because children are added to the same queue during the loop. Without capturing the size first, those children are processed as part of the current level and the level boundaries disappear.</p>
+<p><strong>How do you compute two quantities in one traversal?</strong> Return one and record the other as a side effect. For the diameter, the recursion returns the subtree height while writing the best <code>left + right</code> into a mutable box — one O(n) pass for both.</p>
+<p><strong>When is a BST not O(log n)?</strong> When it is unbalanced. Built from sorted input it degenerates into a linked list, making every operation O(n) and the recursion stack n deep. Self-balancing variants exist precisely for this.</p>
+<p><strong>Which uses more memory, depth-first or level-order?</strong> It depends on shape. Depth-first is O(h); level-order is O(w), the widest level. For a complete tree the widest level is about n/2, so level-order can be far more expensive.</p>
+<p><strong>What is the correct leaf base case for a path-sum problem?</strong> <code>node.left == null &amp;&amp; node.right == null</code>. Using <code>node == null</code> accepts a path that descends into a single-child node&rsquo;s missing side, counting a non-existent route.</p>
+<p><strong>What do you decide before writing a tree recursion?</strong> What is passed <strong>down</strong> (accumulated state: a remaining target, a range, a depth) and what is returned <strong>up</strong> (the subtree&rsquo;s answer: height, sum, found node). Those two choices are the whole design.</p>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/coding-patterns/patterns/graphs/">Graphs</a> — a tree is an acyclic connected graph; BFS and DFS generalise</li>
+<li><a href="/coding-patterns/patterns/stacks/">Stacks</a> — iterative traversal, and what recursion is using implicitly</li>
+<li><a href="/coding-patterns/patterns/backtracking/">Backtracking</a> — path enumeration in a tree is backtracking</li>
+<li><a href="/coding-patterns/patterns/tries/">Tries</a> — a tree over string prefixes</li>
+<li><a href="/coding-patterns/patterns/heaps/">Heaps</a> — a complete binary tree in an array</li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Thomas H. Cormen et al. <em>Introduction to Algorithms</em>, 4th edition, chapters 12 and 13 — binary search trees and red-black balancing.</li>
+<li>Donald Knuth. <em>The Art of Computer Programming</em>, Volume 1, section 2.3 — tree traversal, including threaded trees.</li>
+<li>J. H. Morris. <em>Traversing binary trees simply and cheaply</em> (1979) — the O(1)-space traversal.</li>
+<li>Robert Sedgewick and Kevin Wayne. <em>Algorithms</em>, 4th edition, chapter 3 on search trees.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/graphs/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Graphs</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/stacks/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Stacks</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/backtracking/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Backtracking</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/binary-search/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Binary search</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/bit-manipulation/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Bit manipulation</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/coding-patterns/patterns/prefix-sums/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Prefix sums</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/coding-patterns/patterns/tries/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Tries</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#when-to-reach-for-it">When to reach for it</a></li>
+    <li><a href="#the-template">The template</a></li>
+    <li><a href="#level-order-and-the-size-snapshot">Level-order and the size snapshot</a></li>
+    <li><a href="#complexity">Complexity</a></li>
+    <li><a href="#worked-problems">Worked problems</a>
+      <ul>
+        <li><a href="#validate-a-binary-search-tree">Validate a binary search tree</a></li>
+        <li><a href="#diameter-two-results-from-one-traversal">Diameter: two results from one traversal</a></li>
+        <li><a href="#lowest-common-ancestor-in-a-bst">Lowest common ancestor in a BST</a></li>
+        <li><a href="#path-sum">Path sum</a></li>
+      </ul>
+    </li>
+    <li><a href="#recursion-versus-iteration">Recursion versus iteration</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">Coding Interview Patterns Knowledge Hub</p>
+      <p>Recognise the pattern. Reach for the template. Know the cost.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/coding-patterns/about/">About &amp; conventions</a></li><li><a href="/coding-patterns/tags/">All tags</a></li>
+      <li><a href="/coding-patterns/index.xml">RSS feed</a></li>
+      <li><a href="/coding-patterns/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/coding-patterns/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

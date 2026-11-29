@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Backtracking · Coding Interview Patterns Knowledge Hub</title>
+<meta name="description" content="Choose, recurse, un-choose: the template, why the prune is the whole algorithm, the duplicate-skip rule for multisets, i versus i&#43;1 for reusable choices, and the copy-on-record detail that silently corrupts results.">
+<link rel="canonical" href="https://samirsahoo.github.io/coding-patterns/patterns/backtracking/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="Coding Interview Patterns Knowledge Hub">
+<meta property="og:title" content="Backtracking">
+<meta property="og:description" content="Choose, recurse, un-choose: the template, why the prune is the whole algorithm, the duplicate-skip rule for multisets, i versus i&#43;1 for reusable choices, and the copy-on-record detail that silently corrupts results.">
+<meta property="og:url" content="https://samirsahoo.github.io/coding-patterns/patterns/backtracking/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Backtracking">
+<meta name="twitter:description" content="Choose, recurse, un-choose: the template, why the prune is the whole algorithm, the duplicate-skip rule for multisets, i versus i&#43;1 for reusable choices, and the copy-on-record detail that silently corrupts results.">
+<meta name="keywords" content="pattern, backtracking, recursion, exhaustive-search, pruning">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-29","description":"Choose, recurse, un-choose: the template, why the prune is the whole algorithm, the duplicate-skip rule for multisets, i versus i+1 for reusable choices, and the copy-on-record detail that silently corrupts results.","headline":"Backtracking","inLanguage":"en","isAccessibleForFree":true,"keywords":"pattern, backtracking, recursion, exhaustive-search, pruning","proficiencyLevel":"Advanced","publisher":{"@type":"Organization","name":"Coding Interview Patterns Knowledge Hub"},"url":"https://samirsahoo.github.io/coding-patterns/patterns/backtracking/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/coding-patterns/","name":"Coding Interview Patterns Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/coding-patterns/patterns/","name":"Patterns","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/coding-patterns/patterns/backtracking/","name":"Backtracking","position":3}]}
+</script>
+
+<link rel="icon" href="/coding-patterns/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/coding-patterns/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-patterns">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/coding-patterns/" aria-label="Coding Interview Patterns Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/coding-patterns/search/" method="get" data-index="/coding-patterns/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/coding-patterns/learning-paths/">Learning paths</a>
+      <a href="">Glossary</a>
+      <a href="/coding-patterns/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <a class="nav-tree__leaf" href="/coding-patterns/learning-paths/">Learning Paths</a>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/coding-patterns/patterns/">Patterns</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/two-pointers/">Two pointers</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/hash-maps-and-sets/">Hash maps and sets</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/linked-lists/">Linked lists</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/fast-and-slow-pointers/">Fast and slow pointers</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/sliding-windows/">Sliding windows</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/binary-search/">Binary search</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/stacks/">Stacks</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/heaps/">Heaps</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/intervals/">Intervals</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/prefix-sums/">Prefix sums</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/trees/">Trees</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/tries/">Tries</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/graphs/">Graphs</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/backtracking/" aria-current="page">Backtracking</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/dynamic-programming/">Dynamic programming</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/greedy/">Greedy</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/sort-and-search/">Sort and search</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/bit-manipulation/">Bit manipulation</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/math-and-geometry/">Math and geometry</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/coding-patterns/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/coding-patterns/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/coding-patterns/">Home</a></li>
+    <li><a href="/coding-patterns/patterns/">Patterns</a></li>
+    <li><span aria-current="page">Backtracking</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Backtracking</h1><p class="article__lede" itemprop="description">Choose, recurse, un-choose: the template, why the prune is the whole algorithm, the duplicate-skip rule for multisets, i versus i&#43;1 for reusable choices, and the copy-on-record detail that silently corrupts results.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--advanced">Advanced</span></li>
+  <li>10 min read</li>
+  <li>Reviewed <time datetime="2026-11-29">November 29, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/coding-patterns/tags/pattern/">#Pattern</a><a class="tag" href="/coding-patterns/tags/backtracking/">#Backtracking</a><a class="tag" href="/coding-patterns/tags/recursion/">#Recursion</a><a class="tag" href="/coding-patterns/tags/exhaustive-search/">#Exhaustive-Search</a><a class="tag" href="/coding-patterns/tags/pruning/">#Pruning</a>
+  </li>
+</ul>
+
+    </header>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#when-to-reach-for-it">When to reach for it</a></li>
+    <li><a href="#the-template">The template</a></li>
+    <li><a href="#complexity">Complexity</a></li>
+    <li><a href="#worked-problems">Worked problems</a>
+      <ul>
+        <li><a href="#combination-sum-the-prune-that-matters">Combination sum: the prune that matters</a></li>
+        <li><a href="#skipping-duplicates-in-a-multiset">Skipping duplicates in a multiset</a></li>
+        <li><a href="#n-queens-pruning-with-occupancy-sets">N-queens: pruning with occupancy sets</a></li>
+        <li><a href="#word-search-in-a-grid-marking-in-place">Word search in a grid: marking in place</a></li>
+        <li><a href="#palindrome-partitioning">Palindrome partitioning</a></li>
+      </ul>
+    </li>
+    <li><a href="#backtracking-or-dynamic-programming">Backtracking or dynamic programming?</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="simple-definition">Simple definition<a class="heading-anchor" href="#simple-definition" aria-label="Link to this section">#</a></h2>
+<p>Build a candidate solution one choice at a time. When a partial candidate cannot possibly work, abandon it and undo the last choice.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">choose    -&gt; make a decision, record it
+</span></span><span class="line"><span class="cl">recurse   -&gt; solve the rest with that decision fixed
+</span></span><span class="line"><span class="cl">un-choose -&gt; undo the decision, try the next one
+</span></span></code></pre></div><p>Those three lines are the entire pattern. What distinguishes a good solution from brute force is the <strong>prune</strong>: how early an impossible branch is abandoned.</p>
+<h2 id="when-to-reach-for-it">When to reach for it<a class="heading-anchor" href="#when-to-reach-for-it" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Cue in the problem statement</th>
+      <th>Shape</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>&ldquo;<strong>All</strong> subsets / combinations / permutations&rdquo;</td>
+      <td>Enumerate everything</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Generate all valid…&rdquo;</td>
+      <td>Enumerate with a validity prune</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Count the number of ways&rdquo; (and n is small)</td>
+      <td>Enumerate and count — or <a href="/coding-patterns/patterns/dynamic-programming/">DP</a> if subproblems repeat</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Does a solution exist?&rdquo; (N-queens, sudoku)</td>
+      <td>Enumerate with early exit</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Partition a string into…&rdquo;</td>
+      <td>Choose a split point, recurse on the rest</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Word search in a grid&rdquo;, &ldquo;path through a maze with constraints&rdquo;</td>
+      <td>DFS with un-marking</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Place k items such that…&rdquo;</td>
+      <td>Choose positions with constraint pruning</td>
+    </tr>
+    <tr>
+      <td><strong>n ≤ ~20</strong>, or &ldquo;the answer is a list of lists&rdquo;</td>
+      <td>The complexity bound tells you</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">Check the input bound first</span></p>
+  <div class="callout__body"><p>Backtracking is exponential. If <code>n ≤ 20</code> for a subset problem or <code>n ≤ 10</code> for permutations, exponential is intended. If <code>n</code> is 10⁵, the problem wants <a href="/coding-patterns/patterns/dynamic-programming/">dynamic programming</a> or a greedy — and reaching for backtracking is a sign you have misread the constraints. <strong>The input size is the clearest signal in the problem statement.</strong></p></div>
+</aside><h2 id="the-template">The template<a class="heading-anchor" href="#the-template" aria-label="Link to this section">#</a></h2>
+<figure class="code-file">
+  <figcaption class="code-file__caption">
+    <span class="code-file__name">Subsets: choose, recurse, un-choose</span>
+  </figcaption>
+  <div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="w">    </span><span class="cm">/**
+</span></span></span><span class="line"><span class="cl"><span class="cm">     * Subsets: the canonical shape. At each index, either take the element or
+</span></span></span><span class="line"><span class="cl"><span class="cm">     * skip it; record the path at every node, not only at the leaves.
+</span></span></span><span class="line"><span class="cl"><span class="cm">     */</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kd">static</span><span class="w"> </span><span class="n">List</span><span class="o">&lt;</span><span class="n">List</span><span class="o">&lt;</span><span class="n">Integer</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="nf">subsets</span><span class="p">(</span><span class="kt">int</span><span class="o">[]</span><span class="w"> </span><span class="n">nums</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="n">List</span><span class="o">&lt;</span><span class="n">List</span><span class="o">&lt;</span><span class="n">Integer</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">out</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">ArrayList</span><span class="o">&lt;&gt;</span><span class="p">();</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="n">walk</span><span class="p">(</span><span class="n">nums</span><span class="p">,</span><span class="w"> </span><span class="n">0</span><span class="p">,</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">ArrayList</span><span class="o">&lt;&gt;</span><span class="p">(),</span><span class="w"> </span><span class="n">out</span><span class="p">);</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">out</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kd">private</span><span class="w"> </span><span class="kd">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">walk</span><span class="p">(</span><span class="kt">int</span><span class="o">[]</span><span class="w"> </span><span class="n">nums</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">start</span><span class="p">,</span><span class="w"> </span><span class="n">List</span><span class="o">&lt;</span><span class="n">Integer</span><span class="o">&gt;</span><span class="w"> </span><span class="n">path</span><span class="p">,</span><span class="w"> </span><span class="n">List</span><span class="o">&lt;</span><span class="n">List</span><span class="o">&lt;</span><span class="n">Integer</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">out</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="n">out</span><span class="p">.</span><span class="na">add</span><span class="p">(</span><span class="k">new</span><span class="w"> </span><span class="n">ArrayList</span><span class="o">&lt;&gt;</span><span class="p">(</span><span class="n">path</span><span class="p">));</span><span class="w">          </span><span class="c1">// COPY: path is mutated afterwards</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">start</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">nums</span><span class="p">.</span><span class="na">length</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="n">path</span><span class="p">.</span><span class="na">add</span><span class="p">(</span><span class="n">nums</span><span class="o">[</span><span class="n">i</span><span class="o">]</span><span class="p">);</span><span class="w">                   </span><span class="c1">// choose</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="n">walk</span><span class="p">(</span><span class="n">nums</span><span class="p">,</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">1</span><span class="p">,</span><span class="w"> </span><span class="n">path</span><span class="p">,</span><span class="w"> </span><span class="n">out</span><span class="p">);</span><span class="w">        </span><span class="c1">// recurse</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="n">path</span><span class="p">.</span><span class="na">remove</span><span class="p">(</span><span class="n">path</span><span class="p">.</span><span class="na">size</span><span class="p">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">1</span><span class="p">);</span><span class="w">        </span><span class="c1">// un-choose</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="p">}</span></span></span></code></pre></div>
+</figure>
+
+<p>Three details in that function, and each one is a bug if omitted:</p>
+<p><strong><code>new ArrayList&lt;&gt;(path)</code> — copy on record.</strong> <code>path</code> is mutated after being recorded, so storing the reference means every recorded result eventually points at the same (empty) list. This failure is total and obvious once seen, and easy to write.</p>
+<p><strong>The record happens at every node, not only at leaves.</strong> Subsets include the partial paths; permutations only count when <code>path.size() == nums.length</code>. Where the record goes is determined by what is being enumerated.</p>
+<p><strong><code>walk(nums, i + 1, ...)</code> — the start index.</strong> Passing <code>i + 1</code> means each element is used at most once. Passing <code>i</code> allows reuse. Passing <code>start</code> (unchanged) produces permutations with duplicates. One parameter, three different problems.</p>
+<h2 id="complexity">Complexity<a class="heading-anchor" href="#complexity" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Problem</th>
+      <th>Time</th>
+      <th>Space</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Subsets of n</td>
+      <td>O(2ⁿ × n) — 2ⁿ subsets, O(n) to copy each</td>
+      <td>O(n) stack + O(2ⁿ × n) output</td>
+    </tr>
+    <tr>
+      <td>Permutations of n</td>
+      <td>O(n! × n)</td>
+      <td>O(n) stack + output</td>
+    </tr>
+    <tr>
+      <td>Combination sum</td>
+      <td>O(2^(target/min)) — bounded by the prune</td>
+      <td>O(target/min) stack</td>
+    </tr>
+    <tr>
+      <td>N-queens</td>
+      <td>O(n!) with pruning, far better in practice</td>
+      <td>O(n)</td>
+    </tr>
+    <tr>
+      <td>Palindrome partitioning</td>
+      <td>O(2ⁿ × n)</td>
+      <td>O(n)</td>
+    </tr>
+    <tr>
+      <td>Word search in a grid</td>
+      <td>O(rc × 4^L) for word length L</td>
+      <td>O(L) stack</td>
+    </tr>
+    <tr>
+      <td>Sudoku</td>
+      <td>O(9^blanks) with pruning; fast in practice</td>
+      <td>O(1)</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The gap between the bound and reality is the point. N-queens is O(n!) by the bound and solves n = 8 instantly, because the three occupancy checks prune almost the entire tree. <strong>Pruning is what makes the pattern usable</strong>, and the stated complexity is a worst case that good pruning never reaches.</p>
+<h2 id="worked-problems">Worked problems<a class="heading-anchor" href="#worked-problems" aria-label="Link to this section">#</a></h2>
+<h3 id="combination-sum-the-prune-that-matters">Combination sum: the prune that matters<a class="heading-anchor" href="#combination-sum-the-prune-that-matters" aria-label="Link to this section">#</a></h3>
+<p>Numbers may be reused; find all combinations summing to a target.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="n">Arrays</span><span class="p">.</span><span class="na">sort</span><span class="p">(</span><span class="n">sorted</span><span class="p">);</span><span class="w">                       </span><span class="c1">// enables the prune</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">start</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">sorted</span><span class="p">.</span><span class="na">length</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">sorted</span><span class="o">[</span><span class="n">i</span><span class="o">]</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">remaining</span><span class="p">)</span><span class="w"> </span><span class="k">break</span><span class="p">;</span><span class="w">      </span><span class="c1">// PRUNE, not continue</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="n">path</span><span class="p">.</span><span class="na">add</span><span class="p">(</span><span class="n">sorted</span><span class="o">[</span><span class="n">i</span><span class="o">]</span><span class="p">);</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="n">combine</span><span class="p">(</span><span class="n">sorted</span><span class="p">,</span><span class="w"> </span><span class="n">i</span><span class="p">,</span><span class="w"> </span><span class="n">remaining</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">sorted</span><span class="o">[</span><span class="n">i</span><span class="o">]</span><span class="p">,</span><span class="w"> </span><span class="n">path</span><span class="p">,</span><span class="w"> </span><span class="n">out</span><span class="p">);</span><span class="w">   </span><span class="c1">// i, so it is reusable</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="n">path</span><span class="p">.</span><span class="na">remove</span><span class="p">(</span><span class="n">path</span><span class="p">.</span><span class="na">size</span><span class="p">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">1</span><span class="p">);</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="p">}</span><span class="w">
+</span></span></span></code></pre></div><p>Two decisions:</p>
+<p><strong><code>break</code>, not <code>continue</code>.</strong> Because the array is sorted, if <code>sorted[i]</code> already exceeds the remainder then so does everything after it. <code>continue</code> would test them all pointlessly; <code>break</code> abandons the whole tail. Sorting exists solely to make this valid.</p>
+<p><strong><code>i</code> rather than <code>i + 1</code>.</strong> Recursing from <code>i</code> allows the same element again — <code>[2, 2, 3]</code> for target 7. <code>i + 1</code> would give each-element-once. <code>start</code> would give permutations, so <code>[2,2,3]</code> and <code>[2,3,2]</code> both appear.</p>
+<h3 id="skipping-duplicates-in-a-multiset">Skipping duplicates in a multiset<a class="heading-anchor" href="#skipping-duplicates-in-a-multiset" aria-label="Link to this section">#</a></h3>
+<p><code>[1, 2, 2]</code> has 6 distinct subsets, not 8. The rule, after sorting:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">start</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">sorted</span><span class="o">[</span><span class="n">i</span><span class="o">]</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">sorted</span><span class="o">[</span><span class="n">i</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">1</span><span class="o">]</span><span class="p">)</span><span class="w"> </span><span class="k">continue</span><span class="p">;</span><span class="w">
+</span></span></span></code></pre></div><p><strong><code>i &gt; start</code> is the crux.</strong> The condition means &ldquo;this is not the first choice at this depth&rdquo;. A duplicate value is allowed when it <em>continues</em> a run (<code>[2, 2]</code>), and skipped when it would <em>start</em> an identical branch at the same depth.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">[1, 2, 2] sorted
+</span></span><span class="line"><span class="cl">depth 0: i=0 take 1   -&gt; subtree
+</span></span><span class="line"><span class="cl">         i=1 take 2   -&gt; subtree
+</span></span><span class="line"><span class="cl">         i=2 take 2   -&gt; i &gt; start and equal to previous: SKIP (duplicate branch)
+</span></span><span class="line"><span class="cl">within the i=1 branch, depth 1:
+</span></span><span class="line"><span class="cl">         i=2 take 2   -&gt; i == start: ALLOWED, gives [2, 2]
+</span></span></code></pre></div><p>Writing <code>i &gt; 0</code> instead of <code>i &gt; start</code> wrongly skips <code>[2, 2]</code> entirely. Sorting is a precondition, since the rule only works on adjacent duplicates.</p>
+<h3 id="n-queens-pruning-with-occupancy-sets">N-queens: pruning with occupancy sets<a class="heading-anchor" href="#n-queens-pruning-with-occupancy-sets" aria-label="Link to this section">#</a></h3>
+<p>Three boolean arrays make each constraint check O(1):</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">cols[col]          column already used
+</span></span><span class="line"><span class="cl">diag[row-col+n]    the \ diagonal (constant along it)
+</span></span><span class="line"><span class="cl">antiDiag[row+col]  the / diagonal (constant along it)
+</span></span></code></pre></div><p><code>row − col</code> and <code>row + col</code> being constant along the two diagonal directions is the trick. The offset <code>+n</code> shifts the first into non-negative array indices.</p>
+<p>Each row places exactly one queen, so recursion depth is n and no explicit &ldquo;is this square attacked&rdquo; scan is ever needed. That is why n = 8 yields 92 solutions in microseconds despite the O(n!) bound.</p>
+<h3 id="word-search-in-a-grid-marking-in-place">Word search in a grid: marking in place<a class="heading-anchor" href="#word-search-in-a-grid-marking-in-place" aria-label="Link to this section">#</a></h3>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="kt">char</span><span class="w"> </span><span class="n">saved</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">grid</span><span class="o">[</span><span class="n">r</span><span class="o">][</span><span class="n">c</span><span class="o">]</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="n">grid</span><span class="o">[</span><span class="n">r</span><span class="o">][</span><span class="n">c</span><span class="o">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sc">&#39;#&#39;</span><span class="p">;</span><span class="w">        </span><span class="c1">// choose: mark visited</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="p">...</span><span class="w"> </span><span class="n">recurse</span><span class="w"> </span><span class="n">in</span><span class="w"> </span><span class="n">four</span><span class="w"> </span><span class="n">directions</span><span class="w"> </span><span class="p">...</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="n">grid</span><span class="o">[</span><span class="n">r</span><span class="o">][</span><span class="n">c</span><span class="o">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">saved</span><span class="p">;</span><span class="w">      </span><span class="c1">// un-choose: restore</span><span class="w">
+</span></span></span></code></pre></div><p>Mutating the grid rather than keeping a separate <code>visited</code> array is O(1) extra space, and restoring on the way out is mandatory — a path that fails must leave the grid exactly as it found it, or later searches see phantom obstacles.</p>
+<p>The early return on a character mismatch is the prune: a path is abandoned the moment it diverges from the word, rather than being explored to full length.</p>
+<h3 id="palindrome-partitioning">Palindrome partitioning<a class="heading-anchor" href="#palindrome-partitioning" aria-label="Link to this section">#</a></h3>
+<p>Choose a split point, check the piece is a palindrome, recurse on the remainder. The palindrome test <strong>is</strong> the prune — without it, this enumerates all 2^(n−1) partitions and filters at the end, which is dramatically worse.</p>
+<p>Checking the piece <em>before</em> recursing is the whole difference between pruning and filtering.</p>
+<h2 id="backtracking-or-dynamic-programming">Backtracking or dynamic programming?<a class="heading-anchor" href="#backtracking-or-dynamic-programming" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      <th>Backtracking</th>
+      <th>Dynamic programming</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Enumerates</td>
+      <td><strong>Every</strong> solution</td>
+      <td>An optimal value, or a count</td>
+    </tr>
+    <tr>
+      <td>Subproblems overlap</td>
+      <td>Irrelevant — each path is distinct</td>
+      <td><strong>Required</strong> — that is the saving</td>
+    </tr>
+    <tr>
+      <td>Output</td>
+      <td>A list of solutions</td>
+      <td>A number, or one solution</td>
+    </tr>
+    <tr>
+      <td>Complexity</td>
+      <td>Exponential</td>
+      <td>Usually polynomial</td>
+    </tr>
+    <tr>
+      <td>Question shape</td>
+      <td>&ldquo;<strong>all</strong> ways&rdquo;, &ldquo;<strong>list</strong> every&rdquo;</td>
+      <td>&ldquo;<strong>how many</strong> ways&rdquo;, &ldquo;the <strong>best</strong>&rdquo;</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The signal is in the wording. &ldquo;<strong>List all</strong> combinations summing to k&rdquo; is backtracking — the output is itself exponential, so nothing can help. &ldquo;<strong>How many</strong> combinations sum to k&rdquo; is DP, because the count can be computed without enumerating.</p>
+<p>Some problems take either, and the constraints decide: n ≤ 20 means backtracking is fine; n = 10⁵ means DP.</p>
+<h2 id="common-mistakes">Common mistakes<a class="heading-anchor" href="#common-mistakes" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Mistake</th>
+      <th>Consequence</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Recording <code>path</code> instead of a copy</strong></td>
+      <td>Every result ends up identical (and empty)</td>
+    </tr>
+    <tr>
+      <td>Forgetting to un-choose</td>
+      <td>State leaks into sibling branches; results are wrong</td>
+    </tr>
+    <tr>
+      <td><code>i &gt; 0</code> instead of <code>i &gt; start</code> in the duplicate skip</td>
+      <td>Legitimate repeated values are skipped</td>
+    </tr>
+    <tr>
+      <td>Not sorting before the duplicate skip</td>
+      <td>Duplicates are not adjacent; the rule does nothing</td>
+    </tr>
+    <tr>
+      <td><code>continue</code> instead of <code>break</code> after a sorted prune</td>
+      <td>Correct, and much slower</td>
+    </tr>
+    <tr>
+      <td><code>i + 1</code> when elements are reusable, or <code>i</code> when they are not</td>
+      <td>Wrong problem solved</td>
+    </tr>
+    <tr>
+      <td><code>start</code> instead of <code>i + 1</code> for combinations</td>
+      <td>Permutations, with duplicates</td>
+    </tr>
+    <tr>
+      <td>Recording only at leaves for a subsets problem</td>
+      <td>Misses every partial subset</td>
+    </tr>
+    <tr>
+      <td>Not restoring a grid cell after a failed path</td>
+      <td>Phantom obstacles in later searches</td>
+    </tr>
+    <tr>
+      <td>Reaching for backtracking when n is large</td>
+      <td>Exponential blow-up; the problem wanted DP</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--mistake" role="note">
+  <p class="callout__title"><span class="callout__label">Common mistake</span><span class="callout__heading">The copy-on-record bug</span></p>
+  <div class="callout__body"><p><code>out.add(path)</code> adds a <strong>reference</strong>. Every subsequent <code>path.add</code> and <code>path.remove</code> mutates the object already stored, so when the recursion unwinds, every recorded result is the same empty list. The symptom — a correct-looking result count with all entries empty — is unmistakable once you have seen it, and the fix is <code>new ArrayList&lt;&gt;(path)</code>.</p></div>
+</aside><h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>State the three steps and what each does.</strong> Choose — record a decision in the path. Recurse — solve the remainder with that decision fixed. Un-choose — remove it so the next sibling branch starts clean. The un-choose is what makes the path reusable rather than accumulating.</p>
+<p><strong>Why must you copy the path when recording a result?</strong> Because <code>path</code> is mutated as the recursion continues, so storing the reference means every recorded result aliases the same object — all of them empty by the time the recursion finishes.</p>
+<p><strong>Explain <code>i</code>, <code>i + 1</code> and <code>start</code> as the recursive index.</strong> <code>i + 1</code> uses each element at most once (combinations). <code>i</code> allows reuse (unbounded combinations). <code>start</code> unchanged allows any order (permutations with duplicates). One parameter selects which problem you are solving.</p>
+<p><strong>Why is <code>i &gt; start</code> the correct duplicate-skip guard?</strong> Because it means &ldquo;not the first choice at this depth&rdquo;. A duplicate value is allowed when it continues a run — giving <code>[2, 2]</code> — and skipped only when it would start an identical sibling branch. <code>i &gt; 0</code> wrongly skips the continuation.</p>
+<p><strong>Why <code>break</code> rather than <code>continue</code> after a sorted prune?</strong> Because on sorted input, if the current element already exceeds the remaining target, every later element does too. <code>break</code> abandons the entire tail; <code>continue</code> tests each one pointlessly.</p>
+<p><strong>What makes N-queens tractable despite O(n!)?</strong> The three O(1) occupancy checks — column, and the two diagonals identified by <code>row − col</code> and <code>row + col</code> — prune almost the whole tree before it is built. The stated bound is a worst case the pruning never reaches.</p>
+<p><strong>Backtracking or DP — what is the signal?</strong> The wording and the input size. &ldquo;List all&rdquo; means the output is exponential and backtracking is unavoidable; &ldquo;how many&rdquo; or &ldquo;the best&rdquo; means a value can be computed without enumeration, so DP applies. n ≤ 20 permits exponential; n = 10⁵ does not.</p>
+<p><strong>Why restore the grid cell after a failed path?</strong> Because the cell is only unavailable <em>along the current path</em>. Leaving it marked makes it look permanently blocked to every later search, so valid words are missed.</p>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/coding-patterns/patterns/dynamic-programming/">Dynamic Programming</a> — when subproblems overlap and only a value is wanted</li>
+<li><a href="/coding-patterns/patterns/graphs/">Graphs</a> — DFS that visits; backtracking is DFS that enumerates</li>
+<li><a href="/coding-patterns/patterns/trees/">Trees</a> — the recursion tree this pattern walks</li>
+<li><a href="/coding-patterns/patterns/bit-manipulation/">Bit Manipulation</a> — subsets by bitmask, with no recursion at all</li>
+<li><a href="/coding-patterns/patterns/tries/">Tries</a> — pruning a grid search by dictionary prefix</li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Thomas H. Cormen et al. <em>Introduction to Algorithms</em>, 4th edition — exhaustive search and the N-queens formulation.</li>
+<li>Donald Knuth. <em>The Art of Computer Programming</em>, Volume 4A, section 7.2.2 — backtracking in depth, including estimating tree size.</li>
+<li>Steven Skiena. <em>The Algorithm Design Manual</em>, 3rd edition, chapter 9 — a general backtracking framework and pruning strategies.</li>
+<li>Donald Knuth. <em>Dancing Links</em> (2000) — the exact-cover technique behind fast sudoku and N-queens solvers.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/graphs/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Graphs</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/dynamic-programming/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Dynamic programming</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/trees/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Trees</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/binary-search/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Binary search</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/bit-manipulation/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Bit manipulation</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/coding-patterns/patterns/graphs/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Graphs</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/coding-patterns/patterns/dynamic-programming/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Dynamic programming</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#when-to-reach-for-it">When to reach for it</a></li>
+    <li><a href="#the-template">The template</a></li>
+    <li><a href="#complexity">Complexity</a></li>
+    <li><a href="#worked-problems">Worked problems</a>
+      <ul>
+        <li><a href="#combination-sum-the-prune-that-matters">Combination sum: the prune that matters</a></li>
+        <li><a href="#skipping-duplicates-in-a-multiset">Skipping duplicates in a multiset</a></li>
+        <li><a href="#n-queens-pruning-with-occupancy-sets">N-queens: pruning with occupancy sets</a></li>
+        <li><a href="#word-search-in-a-grid-marking-in-place">Word search in a grid: marking in place</a></li>
+        <li><a href="#palindrome-partitioning">Palindrome partitioning</a></li>
+      </ul>
+    </li>
+    <li><a href="#backtracking-or-dynamic-programming">Backtracking or dynamic programming?</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">Coding Interview Patterns Knowledge Hub</p>
+      <p>Recognise the pattern. Reach for the template. Know the cost.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/coding-patterns/about/">About &amp; conventions</a></li><li><a href="/coding-patterns/tags/">All tags</a></li>
+      <li><a href="/coding-patterns/index.xml">RSS feed</a></li>
+      <li><a href="/coding-patterns/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/coding-patterns/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

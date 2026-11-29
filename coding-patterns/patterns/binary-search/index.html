@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Binary Search · Coding Interview Patterns Knowledge Hub</title>
+<meta name="description" content="Halve the search space each step: the half-open template that removes off-by-one bugs, lowerBound as the primitive every variant builds on, searching a rotated array, the overflow-safe midpoint, and binary search on the answer rather than on an array.">
+<link rel="canonical" href="https://samirsahoo.github.io/coding-patterns/patterns/binary-search/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="Coding Interview Patterns Knowledge Hub">
+<meta property="og:title" content="Binary Search">
+<meta property="og:description" content="Halve the search space each step: the half-open template that removes off-by-one bugs, lowerBound as the primitive every variant builds on, searching a rotated array, the overflow-safe midpoint, and binary search on the answer rather than on an array.">
+<meta property="og:url" content="https://samirsahoo.github.io/coding-patterns/patterns/binary-search/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Binary Search">
+<meta name="twitter:description" content="Halve the search space each step: the half-open template that removes off-by-one bugs, lowerBound as the primitive every variant builds on, searching a rotated array, the overflow-safe midpoint, and binary search on the answer rather than on an array.">
+<meta name="keywords" content="pattern, searching, sorting, monotonic-predicate">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-29","description":"Halve the search space each step: the half-open template that removes off-by-one bugs, lowerBound as the primitive every variant builds on, searching a rotated array, the overflow-safe midpoint, and binary search on the answer rather than on an array.","headline":"Binary Search","inLanguage":"en","isAccessibleForFree":true,"keywords":"pattern, searching, sorting, monotonic-predicate","proficiencyLevel":"Intermediate","publisher":{"@type":"Organization","name":"Coding Interview Patterns Knowledge Hub"},"url":"https://samirsahoo.github.io/coding-patterns/patterns/binary-search/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/coding-patterns/","name":"Coding Interview Patterns Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/coding-patterns/patterns/","name":"Patterns","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/coding-patterns/patterns/binary-search/","name":"Binary search","position":3}]}
+</script>
+
+<link rel="icon" href="/coding-patterns/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/coding-patterns/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-patterns">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/coding-patterns/" aria-label="Coding Interview Patterns Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/coding-patterns/search/" method="get" data-index="/coding-patterns/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/coding-patterns/learning-paths/">Learning paths</a>
+      <a href="">Glossary</a>
+      <a href="/coding-patterns/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <a class="nav-tree__leaf" href="/coding-patterns/learning-paths/">Learning Paths</a>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/coding-patterns/patterns/">Patterns</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/two-pointers/">Two pointers</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/hash-maps-and-sets/">Hash maps and sets</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/linked-lists/">Linked lists</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/fast-and-slow-pointers/">Fast and slow pointers</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/sliding-windows/">Sliding windows</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/binary-search/" aria-current="page">Binary search</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/stacks/">Stacks</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/heaps/">Heaps</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/intervals/">Intervals</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/prefix-sums/">Prefix sums</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/trees/">Trees</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/tries/">Tries</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/graphs/">Graphs</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/backtracking/">Backtracking</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/dynamic-programming/">Dynamic programming</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/greedy/">Greedy</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/sort-and-search/">Sort and search</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/bit-manipulation/">Bit manipulation</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/math-and-geometry/">Math and geometry</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/coding-patterns/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/coding-patterns/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/coding-patterns/">Home</a></li>
+    <li><a href="/coding-patterns/patterns/">Patterns</a></li>
+    <li><span aria-current="page">Binary search</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Binary Search</h1><p class="article__lede" itemprop="description">Halve the search space each step: the half-open template that removes off-by-one bugs, lowerBound as the primitive every variant builds on, searching a rotated array, the overflow-safe midpoint, and binary search on the answer rather than on an array.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--intermediate">Intermediate</span></li>
+  <li>10 min read</li>
+  <li>Reviewed <time datetime="2026-11-29">November 29, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/coding-patterns/tags/pattern/">#Pattern</a><a class="tag" href="/coding-patterns/tags/searching/">#Searching</a><a class="tag" href="/coding-patterns/tags/sorting/">#Sorting</a><a class="tag" href="/coding-patterns/tags/monotonic-predicate/">#Monotonic-Predicate</a>
+  </li>
+</ul>
+
+    </header>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#when-to-reach-for-it">When to reach for it</a></li>
+    <li><a href="#the-template">The template</a>
+      <ul>
+        <li><a href="#overflow">Overflow</a></li>
+        <li><a href="#everything-else-from-one-primitive">Everything else from one primitive</a></li>
+      </ul>
+    </li>
+    <li><a href="#complexity">Complexity</a></li>
+    <li><a href="#worked-problems">Worked problems</a>
+      <ul>
+        <li><a href="#count-occurrences">Count occurrences</a></li>
+        <li><a href="#rotated-sorted-array">Rotated sorted array</a></li>
+        <li><a href="#find-the-minimum-in-a-rotated-array">Find the minimum in a rotated array</a></li>
+        <li><a href="#binary-search-on-the-answer-minimum-eating-speed">Binary search on the answer: minimum eating speed</a></li>
+        <li><a href="#integer-square-root--and-the-infinite-loop-trap">Integer square root — and the infinite-loop trap</a></li>
+      </ul>
+    </li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="simple-definition">Simple definition<a class="heading-anchor" href="#simple-definition" aria-label="Link to this section">#</a></h2>
+<p>Binary search repeatedly halves a search space, giving O(log n). The idea takes a sentence; the <strong>boundary conditions</strong> take practice, which is why the single most valuable thing here is one template you never deviate from.</p>
+<p>The deeper point: binary search does not need a sorted array. It needs a <strong>monotonic predicate</strong> — some property that is false for a prefix of the space and true for the rest. A sorted array is just the most common source of one.</p>
+<h2 id="when-to-reach-for-it">When to reach for it<a class="heading-anchor" href="#when-to-reach-for-it" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Cue in the problem statement</th>
+      <th>Form</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>&ldquo;<strong>Sorted</strong> array&rdquo;, &ldquo;find the index of&rdquo;</td>
+      <td>Exact search</td>
+    </tr>
+    <tr>
+      <td>&ldquo;First element ≥ x&rdquo;, &ldquo;insertion point&rdquo;</td>
+      <td><code>lowerBound</code></td>
+    </tr>
+    <tr>
+      <td>&ldquo;Last element ≤ x&rdquo;, &ldquo;how many are less than x&rdquo;</td>
+      <td><code>upperBound</code></td>
+    </tr>
+    <tr>
+      <td>&ldquo;Count occurrences of x&rdquo;</td>
+      <td><code>upperBound − lowerBound</code></td>
+    </tr>
+    <tr>
+      <td>&ldquo;<strong>Rotated</strong> sorted array&rdquo;</td>
+      <td>Modified search on the sorted half</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Find the peak&rdquo;, &ldquo;find the minimum&rdquo;</td>
+      <td>Compare against a neighbour</td>
+    </tr>
+    <tr>
+      <td>&ldquo;<strong>Minimum / maximum value such that</strong> some condition holds&rdquo;</td>
+      <td><strong>Binary search on the answer</strong></td>
+    </tr>
+    <tr>
+      <td>&ldquo;Minimum capacity / speed / days to…&rdquo;</td>
+      <td>Binary search on the answer</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Can it be done in x? Then it can be done in x + 1&rdquo;</td>
+      <td>The monotonic predicate — search it</td>
+    </tr>
+    <tr>
+      <td>&ldquo;O(log n)&rdquo; stated in the constraints</td>
+      <td>Almost always this</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">The real precondition is monotonicity, not sortedness</span></p>
+  <div class="callout__body"><p>If <code>f(x)</code> is false for all x below some threshold and true above it, binary search finds the threshold — whatever <code>f</code> is. &ldquo;What is the slowest eating speed that finishes the piles in h hours?&rdquo; has no sorted array anywhere, and is a binary search, because <em>if a speed works, every faster speed also works</em>. Spotting that reframing is the main skill this pattern teaches.</p></div>
+</aside><h2 id="the-template">The template<a class="heading-anchor" href="#the-template" aria-label="Link to this section">#</a></h2>
+<figure class="code-file">
+  <figcaption class="code-file__caption">
+    <span class="code-file__name">Half-open lowerBound</span>
+  </figcaption>
+  <div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="w">    </span><span class="cm">/**
+</span></span></span><span class="line"><span class="cl"><span class="cm">     * The half-open template: the invariant is that the answer, if any, lies in
+</span></span></span><span class="line"><span class="cl"><span class="cm">     * [lo, hi). It needs no {@code lo &lt;= hi} versus {@code lo &lt; hi} decision and
+</span></span></span><span class="line"><span class="cl"><span class="cm">     * no {@code mid - 1} / {@code mid + 1} asymmetry, which is where off-by-one
+</span></span></span><span class="line"><span class="cl"><span class="cm">     * bugs come from.
+</span></span></span><span class="line"><span class="cl"><span class="cm">     *
+</span></span></span><span class="line"><span class="cl"><span class="cm">     * &lt;p&gt;Returns the index of the FIRST element not less than the target — the
+</span></span></span><span class="line"><span class="cl"><span class="cm">     * insertion point — which is the primitive every other form builds on.
+</span></span></span><span class="line"><span class="cl"><span class="cm">     */</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kd">static</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">lowerBound</span><span class="p">(</span><span class="kt">int</span><span class="o">[]</span><span class="w"> </span><span class="n">sorted</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">target</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="kt">int</span><span class="w"> </span><span class="n">lo</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">0</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="kt">int</span><span class="w"> </span><span class="n">hi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">sorted</span><span class="p">.</span><span class="na">length</span><span class="p">;</span><span class="w">          </span><span class="c1">// one past the end</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">lo</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">hi</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="kt">int</span><span class="w"> </span><span class="n">mid</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">lo</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">(</span><span class="n">hi</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">lo</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">2</span><span class="p">;</span><span class="w">   </span><span class="c1">// never lo + hi, which can overflow</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">sorted</span><span class="o">[</span><span class="n">mid</span><span class="o">]</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">target</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                </span><span class="n">lo</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">mid</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">1</span><span class="p">;</span><span class="w">            </span><span class="c1">// mid is too small; exclude it</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                </span><span class="n">hi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">mid</span><span class="p">;</span><span class="w">                </span><span class="c1">// mid might be the answer; keep it</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">lo</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="p">}</span></span></span></code></pre></div>
+</figure>
+
+<p>Three decisions make this template bug-resistant, and all three are deliberate:</p>
+<p><strong><code>hi = length</code>, not <code>length - 1</code>.</strong> The interval is half-open <code>[lo, hi)</code>, so <code>hi</code> is one past the end. An empty interval is <code>lo == hi</code>, which is also the loop&rsquo;s exit condition — so there is no separate &ldquo;not found&rdquo; case.</p>
+<p><strong><code>while (lo &lt; hi)</code>, never <code>&lt;=</code>.</strong> With a half-open interval, <code>lo == hi</code> means empty. There is no <code>lo &lt;= hi</code> versus <code>lo &lt; hi</code> decision to get wrong.</p>
+<p><strong><code>hi = mid</code>, not <code>mid - 1</code>.</strong> When <code>mid</code> might be the answer, keep it. The asymmetry — <code>lo = mid + 1</code> versus <code>hi = mid</code> — is exactly right because <code>lo</code> is inclusive and <code>hi</code> is exclusive. Making them symmetric is how off-by-one bugs appear.</p>
+<h3 id="overflow">Overflow<a class="heading-anchor" href="#overflow" aria-label="Link to this section">#</a></h3>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="kt">int</span><span class="w"> </span><span class="n">mid</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">lo</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">(</span><span class="n">hi</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">lo</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">2</span><span class="p">;</span><span class="w">      </span><span class="c1">// correct</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="kt">int</span><span class="w"> </span><span class="n">mid</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">lo</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">hi</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">2</span><span class="p">;</span><span class="w">           </span><span class="c1">// overflows when lo + hi &gt; Integer.MAX_VALUE</span><span class="w">
+</span></span></span></code></pre></div><p>The second form was a bug in the JDK&rsquo;s own <code>Arrays.binarySearch</code> for nine years. Use the first form always; it costs nothing.</p>
+<h3 id="everything-else-from-one-primitive">Everything else from one primitive<a class="heading-anchor" href="#everything-else-from-one-primitive" aria-label="Link to this section">#</a></h3>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="n">indexOf</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="w">   </span><span class="o">=</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">lowerBound</span><span class="p">(</span><span class="n">x</span><span class="p">);</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">a</span><span class="o">[</span><span class="n">i</span><span class="o">]</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="o">-</span><span class="n">1</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="nf">countOf</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="w">   </span><span class="o">=</span><span class="w"> </span><span class="n">upperBound</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">lowerBound</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="n">firstGE</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="w">   </span><span class="o">=</span><span class="w"> </span><span class="n">lowerBound</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="n">lastLE</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="w">    </span><span class="o">=</span><span class="w"> </span><span class="n">upperBound</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">1</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="nf">insertAt</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="n">lowerBound</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="w">
+</span></span></span></code></pre></div><p>Writing one loop correctly and deriving the rest is strictly better than writing five loops and getting one of them subtly wrong.</p>
+<h2 id="complexity">Complexity<a class="heading-anchor" href="#complexity" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Problem</th>
+      <th>Time</th>
+      <th>Space</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Search a sorted array</td>
+      <td>O(log n)</td>
+      <td>O(1)</td>
+    </tr>
+    <tr>
+      <td><code>lowerBound</code> / <code>upperBound</code></td>
+      <td>O(log n)</td>
+      <td>O(1)</td>
+    </tr>
+    <tr>
+      <td>Rotated sorted array</td>
+      <td>O(log n)</td>
+      <td>O(1)</td>
+    </tr>
+    <tr>
+      <td>Find a peak</td>
+      <td>O(log n)</td>
+      <td>O(1)</td>
+    </tr>
+    <tr>
+      <td><strong>Binary search on the answer</strong></td>
+      <td><strong>O(log(range) × cost of the check)</strong></td>
+      <td>O(1)</td>
+    </tr>
+    <tr>
+      <td>Recursive form</td>
+      <td>O(log n)</td>
+      <td>O(log n) stack</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The fifth row is the one to internalise: the cost is the number of halvings of the <em>answer range</em>, multiplied by whatever the feasibility check costs. For the eating-speed problem that is O(log(max pile) × n) — a few dozen passes over the array, which is trivially fast even though it looks expensive.</p>
+<h2 id="worked-problems">Worked problems<a class="heading-anchor" href="#worked-problems" aria-label="Link to this section">#</a></h2>
+<h3 id="count-occurrences">Count occurrences<a class="heading-anchor" href="#count-occurrences" aria-label="Link to this section">#</a></h3>
+<p><code>upperBound − lowerBound</code>. With <code>{1, 3, 3, 3, 5, 8, 13}</code> and target 3: <code>lowerBound = 1</code>, <code>upperBound = 4</code>, count 3. No special cases, no loops to tune.</p>
+<h3 id="rotated-sorted-array">Rotated sorted array<a class="heading-anchor" href="#rotated-sorted-array" aria-label="Link to this section">#</a></h3>
+<p>The array is not globally sorted, but <strong>one half always is</strong>. Determine which, then decide whether the target lies in it:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">nums = [4, 5, 6, 7, 0, 1, 2],  target = 0
+</span></span><span class="line"><span class="cl">lo=0, hi=6, mid=3 (value 7)
+</span></span><span class="line"><span class="cl">  nums[0]=4 &lt;= nums[3]=7  -&gt; left half [4,5,6,7] is sorted
+</span></span><span class="line"><span class="cl">  is 0 in [4, 7)?  no     -&gt; search right:  lo = 4
+</span></span><span class="line"><span class="cl">lo=4, hi=6, mid=5 (value 1)
+</span></span><span class="line"><span class="cl">  nums[4]=0 &lt;= nums[5]=1  -&gt; left half [0,1] is sorted
+</span></span><span class="line"><span class="cl">  is 0 in [0, 1)?  yes    -&gt; search left:   hi = 4
+</span></span><span class="line"><span class="cl">lo=4, hi=4, mid=4 (value 0) -&gt; found
+</span></span></code></pre></div><p>The <code>nums[lo] &lt;= nums[mid]</code> test is what identifies the sorted half, and the <code>&lt;=</code> matters: with two elements, <code>lo == mid</code>, and <code>&lt;</code> would misclassify.</p>
+<p><strong>With duplicates, the worst case degrades to O(n).</strong> <code>[1,1,1,1,1,0,1]</code> gives no information from comparing the ends to the middle, so you must scan. Worth stating rather than claiming O(log n) unconditionally.</p>
+<h3 id="find-the-minimum-in-a-rotated-array">Find the minimum in a rotated array<a class="heading-anchor" href="#find-the-minimum-in-a-rotated-array" aria-label="Link to this section">#</a></h3>
+<p>Compare against <code>nums[hi]</code>, not <code>nums[lo]</code>:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">nums</span><span class="o">[</span><span class="n">mid</span><span class="o">]</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">nums</span><span class="o">[</span><span class="n">hi</span><span class="o">]</span><span class="p">)</span><span class="w"> </span><span class="n">lo</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">mid</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">1</span><span class="p">;</span><span class="w">   </span><span class="c1">// minimum is strictly right</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="k">else</span><span class="w">                      </span><span class="n">hi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">mid</span><span class="p">;</span><span class="w">        </span><span class="c1">// mid could be the minimum</span><span class="w">
+</span></span></span></code></pre></div><p>Comparing against <code>nums[lo]</code> fails on a non-rotated array, where every element is already in order and the test never fires. The right-hand comparison handles both cases without a branch.</p>
+<h3 id="binary-search-on-the-answer-minimum-eating-speed">Binary search on the answer: minimum eating speed<a class="heading-anchor" href="#binary-search-on-the-answer-minimum-eating-speed" aria-label="Link to this section">#</a></h3>
+<p>No sorted array exists. What exists is a monotonic predicate:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">can we finish within h hours at speed s?
+</span></span><span class="line"><span class="cl">  s = 1   -&gt; 30 hours   no
+</span></span><span class="line"><span class="cl">  s = 2   -&gt; 16 hours   no
+</span></span><span class="line"><span class="cl">  s = 3   -&gt; 11 hours   no
+</span></span><span class="line"><span class="cl">  s = 4   -&gt;  8 hours   YES
+</span></span><span class="line"><span class="cl">  s = 5   -&gt;  7 hours   yes
+</span></span><span class="line"><span class="cl">  ...                   yes forever
+</span></span></code></pre></div><p>False, false, false, <strong>true</strong>, true, true — a monotonic boundary, so binary search it. The search space is <code>[1, max(piles)]</code>, and the feasibility check is an O(n) pass:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">lo</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">hi</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">mid</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">lo</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">(</span><span class="n">hi</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">lo</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">2</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">hoursNeeded</span><span class="p">(</span><span class="n">piles</span><span class="p">,</span><span class="w"> </span><span class="n">mid</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="n">hours</span><span class="p">)</span><span class="w"> </span><span class="n">hi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">mid</span><span class="p">;</span><span class="w">   </span><span class="c1">// works: try slower</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="k">else</span><span class="w">                                  </span><span class="n">lo</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">mid</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">1</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="k">return</span><span class="w"> </span><span class="n">lo</span><span class="p">;</span><span class="w">
+</span></span></span></code></pre></div><p>Two details: the check uses <strong>ceiling division</strong> (<code>(p + s - 1) / s</code>), because a partial pile still takes a whole hour; and the total accumulates in a <code>long</code>, because the hour count can exceed <code>int</code> range for large inputs.</p>
+<p>This is the most transferable form of the pattern. &ldquo;Minimum capacity to ship packages in d days&rdquo;, &ldquo;smallest divisor under a threshold&rdquo;, &ldquo;minimise the maximum distance&rdquo; are all the same shape.</p>
+<h3 id="integer-square-root--and-the-infinite-loop-trap">Integer square root — and the infinite-loop trap<a class="heading-anchor" href="#integer-square-root--and-the-infinite-loop-trap" aria-label="Link to this section">#</a></h3>
+<p>When the update is <code>lo = mid</code> rather than <code>mid + 1</code>, the midpoint must be biased <strong>up</strong> or the loop never terminates:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="kt">int</span><span class="w"> </span><span class="n">mid</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">lo</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">(</span><span class="n">hi</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">lo</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">1</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">2</span><span class="p">;</span><span class="w">   </span><span class="c1">// note the +1</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="k">if</span><span class="w"> </span><span class="p">((</span><span class="kt">long</span><span class="p">)</span><span class="w"> </span><span class="n">mid</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">mid</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="n">lo</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">mid</span><span class="p">;</span><span class="w">      </span><span class="c1">// mid might be the answer</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="k">else</span><span class="w">                       </span><span class="n">hi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">mid</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">1</span><span class="p">;</span><span class="w">
+</span></span></span></code></pre></div><p>With <code>lo = 0, hi = 1</code> and a downward-biased midpoint, <code>mid = 0</code>, <code>lo = 0</code> — no progress, forever. The rule: <strong>if a branch assigns <code>lo = mid</code>, bias the midpoint up; if a branch assigns <code>hi = mid</code>, bias it down.</strong> The standard template biases down and uses <code>hi = mid</code>, which is why it is consistent.</p>
+<h2 id="common-mistakes">Common mistakes<a class="heading-anchor" href="#common-mistakes" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Mistake</th>
+      <th>Consequence</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>(lo + hi) / 2</code></td>
+      <td>Integer overflow on large indices</td>
+    </tr>
+    <tr>
+      <td>Mixing <code>lo &lt;= hi</code> with a half-open interval</td>
+      <td>Off-by-one, or an infinite loop</td>
+    </tr>
+    <tr>
+      <td><code>hi = mid - 1</code> when <code>mid</code> could be the answer</td>
+      <td>Skips the answer</td>
+    </tr>
+    <tr>
+      <td><code>lo = mid</code> with a downward-biased midpoint</td>
+      <td><strong>Infinite loop</strong></td>
+    </tr>
+    <tr>
+      <td>Comparing against <code>nums[lo]</code> to find a rotated minimum</td>
+      <td>Fails on a non-rotated array</td>
+    </tr>
+    <tr>
+      <td>Claiming O(log n) on a rotated array with duplicates</td>
+      <td>It is O(n) in the worst case</td>
+    </tr>
+    <tr>
+      <td>Forgetting ceiling division in a feasibility check</td>
+      <td>Off-by-one in the answer</td>
+    </tr>
+    <tr>
+      <td><code>int</code> accumulation in a feasibility check</td>
+      <td>Overflow on large inputs</td>
+    </tr>
+    <tr>
+      <td>Searching for an exact value when the predicate is the point</td>
+      <td>Misses the whole reframing</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--mistake" role="note">
+  <p class="callout__title"><span class="callout__label">Common mistake</span><span class="callout__heading">The infinite loop is always the same cause</span></p>
+  <div class="callout__body"><p>One branch fails to shrink the interval. Trace the two-element case by hand: <code>lo = 0, hi = 1</code>. If <code>mid</code> can equal <code>lo</code> <strong>and</strong> a branch sets <code>lo = mid</code>, nothing changes and the loop spins. Bias the midpoint in the direction of the branch that keeps <code>mid</code>.</p></div>
+</aside><h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>What is the actual precondition for binary search?</strong> A monotonic predicate — false on a prefix of the search space and true on the rest. A sorted array is the most common way to get one, not a requirement.</p>
+<p><strong>Why does the half-open template avoid off-by-one bugs?</strong> Because <code>hi</code> is exclusive, <code>lo == hi</code> means an empty interval and is also the loop exit, and the asymmetric updates (<code>lo = mid + 1</code>, <code>hi = mid</code>) match the asymmetry of the interval. There is no <code>&lt;=</code> versus <code>&lt;</code> decision and no <code>mid − 1</code> to misplace.</p>
+<p><strong>Write the overflow-safe midpoint and say why it matters.</strong> <code>lo + (hi - lo) / 2</code>. The naive <code>(lo + hi) / 2</code> overflows once the sum exceeds <code>Integer.MAX_VALUE</code> — a bug that sat in the JDK&rsquo;s own binary search for nine years.</p>
+<p><strong>How do you get <code>indexOf</code>, <code>countOf</code> and <code>insertAt</code> from one loop?</strong> <code>indexOf</code> is <code>lowerBound</code> plus an equality check; <code>countOf</code> is <code>upperBound − lowerBound</code>; <code>insertAt</code> is <code>lowerBound</code> itself. Writing one loop correctly beats writing five and getting one subtly wrong.</p>
+<p><strong>In a rotated array, what identifies the sorted half, and why <code>&lt;=</code>?</strong> Comparing <code>nums[lo] &lt;= nums[mid]</code>. The <code>&lt;=</code> matters because with a two-element interval <code>lo == mid</code>, and a strict <code>&lt;</code> would misclassify which half is sorted.</p>
+<p><strong>Reframe &ldquo;minimum eating speed to finish in h hours&rdquo; as a binary search.</strong> The predicate &ldquo;can we finish at speed s&rdquo; is false for small s and true for all s above some threshold — monotonic. Search <code>[1, max(pile)]</code> for the boundary, with an O(n) feasibility check using ceiling division and a <code>long</code> accumulator.</p>
+<p><strong>When must the midpoint be biased up, and what happens otherwise?</strong> When a branch assigns <code>lo = mid</code> rather than <code>mid + 1</code>. Otherwise, with a two-element interval, <code>mid</code> equals <code>lo</code>, the assignment changes nothing and the loop never terminates.</p>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/coding-patterns/patterns/two-pointers/">Two Pointers</a> — the other pattern that exploits sorted input</li>
+<li><a href="/coding-patterns/patterns/sort-and-search/">Sort and Search</a> — sorting to create the order binary search needs</li>
+<li><a href="/coding-patterns/patterns/greedy/">Greedy</a> — feasibility checks inside a binary search on the answer are often greedy</li>
+<li><a href="/coding-patterns/patterns/heaps/">Heaps</a> — the alternative for &ldquo;kth&rdquo; questions without sorting</li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Jon Bentley. <em>Programming Pearls</em>, 2nd edition, column 4 — the classic treatment, including how often binary search is written incorrectly.</li>
+<li>Joshua Bloch. <em>Extra, Extra — Read All About It: Nearly All Binary Searches and Mergesorts are Broken</em> (Google Research Blog, 2006) — the JDK overflow bug.</li>
+<li>Thomas H. Cormen et al. <em>Introduction to Algorithms</em>, 4th edition, exercise 2.3-5 and the discussion of decision problems.</li>
+<li>Donald Knuth. <em>The Art of Computer Programming</em>, Volume 3, section 6.2.1 — binary search and its history.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/two-pointers/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Two pointers</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/sort-and-search/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Sort and search</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/greedy/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Greedy</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/intervals/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Intervals</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/backtracking/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Backtracking</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/coding-patterns/patterns/sliding-windows/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Sliding windows</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/coding-patterns/patterns/stacks/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Stacks</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#when-to-reach-for-it">When to reach for it</a></li>
+    <li><a href="#the-template">The template</a>
+      <ul>
+        <li><a href="#overflow">Overflow</a></li>
+        <li><a href="#everything-else-from-one-primitive">Everything else from one primitive</a></li>
+      </ul>
+    </li>
+    <li><a href="#complexity">Complexity</a></li>
+    <li><a href="#worked-problems">Worked problems</a>
+      <ul>
+        <li><a href="#count-occurrences">Count occurrences</a></li>
+        <li><a href="#rotated-sorted-array">Rotated sorted array</a></li>
+        <li><a href="#find-the-minimum-in-a-rotated-array">Find the minimum in a rotated array</a></li>
+        <li><a href="#binary-search-on-the-answer-minimum-eating-speed">Binary search on the answer: minimum eating speed</a></li>
+        <li><a href="#integer-square-root--and-the-infinite-loop-trap">Integer square root — and the infinite-loop trap</a></li>
+      </ul>
+    </li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">Coding Interview Patterns Knowledge Hub</p>
+      <p>Recognise the pattern. Reach for the template. Know the cost.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/coding-patterns/about/">About &amp; conventions</a></li><li><a href="/coding-patterns/tags/">All tags</a></li>
+      <li><a href="/coding-patterns/index.xml">RSS feed</a></li>
+      <li><a href="/coding-patterns/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/coding-patterns/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

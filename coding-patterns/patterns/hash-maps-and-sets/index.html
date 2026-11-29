@@ -1,0 +1,561 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Hash Maps and Sets · Coding Interview Patterns Knowledge Hub</title>
+<meta name="description" content="Trade O(n) memory for O(1) lookup: the complement trick, frequency counting, grouping by a derived key, prefix sums in a map, and why the O(1) is amortised and average-case rather than guaranteed.">
+<link rel="canonical" href="https://samirsahoo.github.io/coding-patterns/patterns/hash-maps-and-sets/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="Coding Interview Patterns Knowledge Hub">
+<meta property="og:title" content="Hash Maps and Sets">
+<meta property="og:description" content="Trade O(n) memory for O(1) lookup: the complement trick, frequency counting, grouping by a derived key, prefix sums in a map, and why the O(1) is amortised and average-case rather than guaranteed.">
+<meta property="og:url" content="https://samirsahoo.github.io/coding-patterns/patterns/hash-maps-and-sets/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Hash Maps and Sets">
+<meta name="twitter:description" content="Trade O(n) memory for O(1) lookup: the complement trick, frequency counting, grouping by a derived key, prefix sums in a map, and why the O(1) is amortised and average-case rather than guaranteed.">
+<meta name="keywords" content="pattern, hashing, counting, arrays, strings">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-29","description":"Trade O(n) memory for O(1) lookup: the complement trick, frequency counting, grouping by a derived key, prefix sums in a map, and why the O(1) is amortised and average-case rather than guaranteed.","headline":"Hash Maps and Sets","inLanguage":"en","isAccessibleForFree":true,"keywords":"pattern, hashing, counting, arrays, strings","proficiencyLevel":"Beginner","publisher":{"@type":"Organization","name":"Coding Interview Patterns Knowledge Hub"},"url":"https://samirsahoo.github.io/coding-patterns/patterns/hash-maps-and-sets/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/coding-patterns/","name":"Coding Interview Patterns Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/coding-patterns/patterns/","name":"Patterns","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/coding-patterns/patterns/hash-maps-and-sets/","name":"Hash maps and sets","position":3}]}
+</script>
+
+<link rel="icon" href="/coding-patterns/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/coding-patterns/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-patterns">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/coding-patterns/" aria-label="Coding Interview Patterns Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/coding-patterns/search/" method="get" data-index="/coding-patterns/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/coding-patterns/learning-paths/">Learning paths</a>
+      <a href="">Glossary</a>
+      <a href="/coding-patterns/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <a class="nav-tree__leaf" href="/coding-patterns/learning-paths/">Learning Paths</a>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/coding-patterns/patterns/">Patterns</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/two-pointers/">Two pointers</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/hash-maps-and-sets/" aria-current="page">Hash maps and sets</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/linked-lists/">Linked lists</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/fast-and-slow-pointers/">Fast and slow pointers</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/sliding-windows/">Sliding windows</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/binary-search/">Binary search</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/stacks/">Stacks</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/heaps/">Heaps</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/intervals/">Intervals</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/prefix-sums/">Prefix sums</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/trees/">Trees</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/tries/">Tries</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/graphs/">Graphs</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/backtracking/">Backtracking</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/dynamic-programming/">Dynamic programming</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/greedy/">Greedy</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/sort-and-search/">Sort and search</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/bit-manipulation/">Bit manipulation</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/math-and-geometry/">Math and geometry</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/coding-patterns/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/coding-patterns/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/coding-patterns/">Home</a></li>
+    <li><a href="/coding-patterns/patterns/">Patterns</a></li>
+    <li><span aria-current="page">Hash maps and sets</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Hash Maps and Sets</h1><p class="article__lede" itemprop="description">Trade O(n) memory for O(1) lookup: the complement trick, frequency counting, grouping by a derived key, prefix sums in a map, and why the O(1) is amortised and average-case rather than guaranteed.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--beginner">Beginner</span></li>
+  <li>8 min read</li>
+  <li>Reviewed <time datetime="2026-11-29">November 29, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/coding-patterns/tags/pattern/">#Pattern</a><a class="tag" href="/coding-patterns/tags/hashing/">#Hashing</a><a class="tag" href="/coding-patterns/tags/counting/">#Counting</a><a class="tag" href="/coding-patterns/tags/arrays/">#Arrays</a><a class="tag" href="/coding-patterns/tags/strings/">#Strings</a>
+  </li>
+</ul>
+
+    </header>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#when-to-reach-for-it">When to reach for it</a></li>
+    <li><a href="#the-template">The template</a></li>
+    <li><a href="#complexity">Complexity</a></li>
+    <li><a href="#worked-problems">Worked problems</a>
+      <ul>
+        <li><a href="#two-sum-on-unsorted-input">Two sum on unsorted input</a></li>
+        <li><a href="#group-anagrams">Group anagrams</a></li>
+        <li><a href="#longest-consecutive-sequence">Longest consecutive sequence</a></li>
+        <li><a href="#count-subarrays-summing-to-k">Count subarrays summing to k</a></li>
+        <li><a href="#anagram-check">Anagram check</a></li>
+      </ul>
+    </li>
+    <li><a href="#set-versus-map-versus-array">Set versus map versus array</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="simple-definition">Simple definition<a class="heading-anchor" href="#simple-definition" aria-label="Link to this section">#</a></h2>
+<p>A hash map or set buys <strong>O(1) average lookup</strong> for <strong>O(n) memory</strong>. That single trade collapses a nested scan into one pass, and it is the most frequently applicable pattern there is.</p>
+<p>Three questions it answers:</p>
+<ul>
+<li><strong>&ldquo;Have I seen this?&rdquo;</strong> — a set.</li>
+<li><strong>&ldquo;How many times have I seen this?&rdquo;</strong> — a map to counts.</li>
+<li><strong>&ldquo;Which things share this property?&rdquo;</strong> — a map from a <strong>derived key</strong> to a list.</li>
+</ul>
+<h2 id="when-to-reach-for-it">When to reach for it<a class="heading-anchor" href="#when-to-reach-for-it" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Cue in the problem statement</th>
+      <th>What to store</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>&ldquo;Find a pair that sums to <em>k</em>&rdquo; (<strong>unsorted</strong>)</td>
+      <td>value → index</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Return the <strong>indices</strong>&rdquo;</td>
+      <td>value → index — this is why sorting is wrong</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Does it contain a duplicate?&rdquo;</td>
+      <td>a set of seen values</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Most frequent&rdquo;, &ldquo;appears more than <em>n</em>/2 times&rdquo;</td>
+      <td>value → count</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Anagram&rdquo;, &ldquo;permutation of&rdquo;, &ldquo;same characters&rdquo;</td>
+      <td>a canonical key (sorted letters, or a count vector)</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Group by&rdquo;, &ldquo;bucket together&rdquo;</td>
+      <td>derived key → list</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Longest consecutive sequence&rdquo;</td>
+      <td>a set, for O(1) neighbour checks</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Count subarrays with sum <em>k</em>&rdquo;</td>
+      <td>prefix sum → count</td>
+    </tr>
+    <tr>
+      <td>&ldquo;First unique&rdquo;, &ldquo;first repeating&rdquo;</td>
+      <td>value → count or first index</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Two documents are equivalent&rdquo;</td>
+      <td>a normalised key</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">The derived key is where the thinking is</span></p>
+  <div class="callout__body"><p><code>map.get(x)</code> is trivial. The skill is choosing what to key on so that the thing you want becomes an exact-match lookup. &ldquo;Group anagrams&rdquo; is hard until you realise the key is the <strong>sorted letters</strong>, after which it is five lines.</p></div>
+</aside><h2 id="the-template">The template<a class="heading-anchor" href="#the-template" aria-label="Link to this section">#</a></h2>
+<figure class="code-file">
+  <figcaption class="code-file__caption">
+    <span class="code-file__name">The complement trick</span>
+  </figcaption>
+  <div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="w">    </span><span class="cm">/**
+</span></span></span><span class="line"><span class="cl"><span class="cm">     * The complement trick: for each element, ask whether the value that would
+</span></span></span><span class="line"><span class="cl"><span class="cm">     * complete the pair has already been seen. One pass, O(n) time and space,
+</span></span></span><span class="line"><span class="cl"><span class="cm">     * and it preserves the original indices.
+</span></span></span><span class="line"><span class="cl"><span class="cm">     */</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kd">static</span><span class="w"> </span><span class="kt">int</span><span class="o">[]</span><span class="w"> </span><span class="nf">twoSumUnsorted</span><span class="p">(</span><span class="kt">int</span><span class="o">[]</span><span class="w"> </span><span class="n">nums</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">target</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="n">Map</span><span class="o">&lt;</span><span class="n">Integer</span><span class="p">,</span><span class="w"> </span><span class="n">Integer</span><span class="o">&gt;</span><span class="w"> </span><span class="n">seen</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">HashMap</span><span class="o">&lt;&gt;</span><span class="p">();</span><span class="w">   </span><span class="c1">// value -&gt; index</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">nums</span><span class="p">.</span><span class="na">length</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="n">Integer</span><span class="w"> </span><span class="n">j</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">seen</span><span class="p">.</span><span class="na">get</span><span class="p">(</span><span class="n">target</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">nums</span><span class="o">[</span><span class="n">i</span><span class="o">]</span><span class="p">);</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">j</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="kc">null</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                </span><span class="k">return</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="kt">int</span><span class="o">[]</span><span class="w"> </span><span class="p">{</span><span class="n">j</span><span class="p">,</span><span class="w"> </span><span class="n">i</span><span class="p">};</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="n">seen</span><span class="p">.</span><span class="na">put</span><span class="p">(</span><span class="n">nums</span><span class="o">[</span><span class="n">i</span><span class="o">]</span><span class="p">,</span><span class="w"> </span><span class="n">i</span><span class="p">);</span><span class="w">                      </span><span class="c1">// put AFTER the lookup</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="kt">int</span><span class="o">[]</span><span class="w"> </span><span class="p">{</span><span class="o">-</span><span class="n">1</span><span class="p">,</span><span class="w"> </span><span class="o">-</span><span class="n">1</span><span class="p">};</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="p">}</span></span></span></code></pre></div>
+</figure>
+
+<p>Two details in that loop matter more than they look.</p>
+<p><strong>Put after the lookup, not before.</strong> Checking <code>seen</code> before inserting the current element is what prevents an element pairing with itself. Inserting first means <code>[3]</code> with target <code>6</code> returns <code>[0, 0]</code>.</p>
+<p><strong>Duplicates are handled for free.</strong> <code>[3, 3]</code> with target <code>6</code>: the first 3 is stored, the second finds it. If the map were populated in advance, the duplicate key would overwrite and the pair would be lost.</p>
+<h2 id="complexity">Complexity<a class="heading-anchor" href="#complexity" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Operation</th>
+      <th>Average</th>
+      <th>Worst case</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>get</code>, <code>put</code>, <code>contains</code></td>
+      <td><strong>O(1)</strong></td>
+      <td><strong>O(n)</strong> with pathological collisions; O(log n) in Java&rsquo;s treeified buckets</td>
+    </tr>
+    <tr>
+      <td>Build a map of n entries</td>
+      <td>O(n)</td>
+      <td>O(n) amortised, with resize spikes</td>
+    </tr>
+    <tr>
+      <td>Iterate</td>
+      <td>O(n)</td>
+      <td>O(capacity) — larger than n for a sparse map</td>
+    </tr>
+    <tr>
+      <td>Space</td>
+      <td><strong>O(n)</strong></td>
+      <td>O(n), with a load-factor multiplier of ~1.3–2× in practice</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Three honest caveats worth stating in an interview:</p>
+<ul>
+<li><strong>O(1) is average and amortised</strong>, not guaranteed. Resizing is O(n) when it happens.</li>
+<li><strong>Hash maps are not cheap in constant factors.</strong> A <code>HashMap&lt;Integer, Integer&gt;</code> boxes every key and value; an <code>int[]</code> indexed by a small key is dramatically faster. If the keys are a bounded small range, use an array.</li>
+<li><strong>Iteration order is unspecified</strong> for <code>HashMap</code>. Any problem whose output order matters needs <code>LinkedHashMap</code>, <code>TreeMap</code>, or an explicit sort — which is why the examples here use <code>TreeMap</code> where output has to be stable.</li>
+</ul>
+<h2 id="worked-problems">Worked problems<a class="heading-anchor" href="#worked-problems" aria-label="Link to this section">#</a></h2>
+<h3 id="two-sum-on-unsorted-input">Two sum on unsorted input<a class="heading-anchor" href="#two-sum-on-unsorted-input" aria-label="Link to this section">#</a></h3>
+<p>The template. Compare with <a href="/coding-patterns/patterns/two-pointers/">two pointers</a>: on <em>sorted</em> input, converging pointers do this in O(1) space. On unsorted input where the original indices must be returned, the map is the only option, because sorting destroys the indices.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      <th>Hash map</th>
+      <th>Two pointers</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Input</td>
+      <td>Any</td>
+      <td>Must be sorted</td>
+    </tr>
+    <tr>
+      <td>Time</td>
+      <td>O(n)</td>
+      <td>O(n), or O(n log n) with the sort</td>
+    </tr>
+    <tr>
+      <td>Space</td>
+      <td>O(n)</td>
+      <td>O(1)</td>
+    </tr>
+    <tr>
+      <td>Preserves indices</td>
+      <td><strong>Yes</strong></td>
+      <td>No, if you sorted</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h3 id="group-anagrams">Group anagrams<a class="heading-anchor" href="#group-anagrams" aria-label="Link to this section">#</a></h3>
+<p>The whole problem is the key. Sorting each word&rsquo;s letters gives a canonical form, so all anagrams collide:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">&#34;eat&#34; -&gt; &#34;aet&#34;    &#34;tea&#34; -&gt; &#34;aet&#34;    &#34;ate&#34; -&gt; &#34;aet&#34;     -&gt; one bucket
+</span></span><span class="line"><span class="cl">&#34;tan&#34; -&gt; &#34;ant&#34;    &#34;nat&#34; -&gt; &#34;ant&#34;                        -&gt; one bucket
+</span></span><span class="line"><span class="cl">&#34;bat&#34; -&gt; &#34;abt&#34;                                          -&gt; one bucket
+</span></span></code></pre></div><p>Sorting each word is O(k log k) for word length k. A <strong>count vector</strong> of 26 letters is O(k) and makes the key an array or a string of counts — faster, and only applicable when the alphabet is small and known.</p>
+<h3 id="longest-consecutive-sequence">Longest consecutive sequence<a class="heading-anchor" href="#longest-consecutive-sequence" aria-label="Link to this section">#</a></h3>
+<p>The naive approach sorts, which is O(n log n). The O(n) solution uses a set and one insight: <strong>only start counting at the beginning of a run.</strong></p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">set = {100, 4, 200, 1, 3, 2}
+</span></span><span class="line"><span class="cl">n=1:   1-0 absent -&gt; start.  count 1,2,3,4 -&gt; 4
+</span></span><span class="line"><span class="cl">n=2:   1 present  -&gt; skip
+</span></span><span class="line"><span class="cl">n=3:   2 present  -&gt; skip
+</span></span><span class="line"><span class="cl">n=4:   3 present  -&gt; skip
+</span></span><span class="line"><span class="cl">n=100: 99 absent  -&gt; start.  count -&gt; 1
+</span></span><span class="line"><span class="cl">n=200: 199 absent -&gt; start.  count -&gt; 1
+</span></span></code></pre></div><p>Without the <code>set.contains(n - 1)</code> guard, each run is walked once per member, making it O(n²) on a single long run. With the guard, each element is visited at most twice overall, so the total is O(n) — despite the nested loop, which is the part that surprises people.</p>
+<h3 id="count-subarrays-summing-to-k">Count subarrays summing to k<a class="heading-anchor" href="#count-subarrays-summing-to-k" aria-label="Link to this section">#</a></h3>
+<p>A hash map of <strong>prefix sums</strong>, which is the bridge to the <a href="/coding-patterns/patterns/prefix-sums/">prefix sums</a> pattern. If <code>prefix[j] - prefix[i] == k</code>, the subarray <code>(i, j]</code> sums to k — so for each prefix, ask how many earlier prefixes equal <code>prefix - k</code>.</p>
+<p>Seeding the map with <code>{0 → 1}</code> is what counts subarrays that start at index 0. Omitting it is the standard bug, and it only shows up when the answer includes a prefix that itself sums to k.</p>
+<p>This works with <strong>negative numbers</strong>, which is exactly where a <a href="/coding-patterns/patterns/sliding-windows/">sliding window</a> fails — a window can only shrink from the left when the running sum is monotonic in the window&rsquo;s contents, and negatives break that.</p>
+<h3 id="anagram-check">Anagram check<a class="heading-anchor" href="#anagram-check" aria-label="Link to this section">#</a></h3>
+<p>Count the first string, decrement with the second, and fail on any character that runs out or was never there. One pass each way, O(k) time, O(alphabet) space.</p>
+<p>The length check first is not an optimisation; it is required, or <code>&quot;aab&quot;</code> and <code>&quot;aa&quot;</code> both pass the decrement loop.</p>
+<h2 id="set-versus-map-versus-array">Set versus map versus array<a class="heading-anchor" href="#set-versus-map-versus-array" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Use</th>
+      <th>Structure</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Membership only</td>
+      <td><code>HashSet</code></td>
+    </tr>
+    <tr>
+      <td>Membership with a payload</td>
+      <td><code>HashMap</code></td>
+    </tr>
+    <tr>
+      <td>Counts</td>
+      <td><code>HashMap&lt;K, Integer&gt;</code> with <code>merge(k, 1, Integer::sum)</code></td>
+    </tr>
+    <tr>
+      <td><strong>Small bounded keys</strong> (ASCII, 0..n)</td>
+      <td><strong><code>int[]</code></strong> — far faster, no boxing</td>
+    </tr>
+    <tr>
+      <td>Keys needed in sorted order</td>
+      <td><code>TreeMap</code> — O(log n), plus <code>floorKey</code>/<code>ceilingKey</code></td>
+    </tr>
+    <tr>
+      <td>Insertion order matters</td>
+      <td><code>LinkedHashMap</code></td>
+    </tr>
+    <tr>
+      <td>Bounded cache</td>
+      <td><code>LinkedHashMap</code> with access order, or an explicit LRU</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The third row is the idiom worth memorising: <code>counts.merge(key, 1, Integer::sum)</code> is the whole of frequency counting in Java, and it handles the absent case without a null check.</p>
+<h2 id="common-mistakes">Common mistakes<a class="heading-anchor" href="#common-mistakes" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Mistake</th>
+      <th>Consequence</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Populating the map before the scan in two sum</td>
+      <td>An element pairs with itself</td>
+    </tr>
+    <tr>
+      <td>Forgetting <code>{0 → 1}</code> in the prefix-sum map</td>
+      <td>Misses subarrays starting at index 0</td>
+    </tr>
+    <tr>
+      <td>Omitting the <code>contains(n - 1)</code> guard in longest-consecutive</td>
+      <td>O(n²) instead of O(n)</td>
+    </tr>
+    <tr>
+      <td>Relying on <code>HashMap</code> iteration order</td>
+      <td>Output order varies between runs and JDK versions</td>
+    </tr>
+    <tr>
+      <td>Using a map where an <code>int[]</code> would do</td>
+      <td>Correct but several times slower, and it matters at scale</td>
+    </tr>
+    <tr>
+      <td>Mutating a key after insertion</td>
+      <td>The entry becomes unreachable — its hash no longer matches its bucket</td>
+    </tr>
+    <tr>
+      <td><code>==</code> instead of <code>.equals()</code> on boxed values</td>
+      <td>Works below 128 by accident, fails above it</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--mistake" role="note">
+  <p class="callout__title"><span class="callout__label">Common mistake</span><span class="callout__heading">Integer caching makes <code>==</code> look correct</span></p>
+  <div class="callout__body"><p>Java caches boxed <code>Integer</code> values from −128 to 127, so <code>map.get(k) == 100</code> is true and <code>map.get(k) == 1000</code> is false even when the value is 1000. Always compare with <code>.equals()</code> or unbox to <code>int</code> first. This bug passes every small test case.</p></div>
+</aside><h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>What does a hash map actually buy you, and what does it cost?</strong> O(1) average lookup in exchange for O(n) memory, which turns a nested scan into one pass. The O(1) is average and amortised, not guaranteed, and constant factors are high because of boxing and indirection.</p>
+<p><strong>Why must you insert after the lookup in two sum?</strong> Otherwise the current element is in the map when you ask for its complement, so an element whose value is exactly half the target pairs with itself and returns the same index twice.</p>
+<p><strong>Why is &ldquo;longest consecutive sequence&rdquo; O(n) despite a loop inside a loop?</strong> Because the inner walk only starts at a value whose predecessor is absent, so each run is traversed exactly once in total. Without that guard it would be O(n²) on a single long run.</p>
+<p><strong>When does a hash-map prefix-sum solution beat a sliding window?</strong> When the values can be negative. A window relies on the running sum changing monotonically as the window grows or shrinks, which negatives break; prefix sums in a map make no such assumption.</p>
+<p><strong>When should you use an <code>int[]</code> instead of a <code>HashMap</code>?</strong> Whenever the keys are a small bounded range — ASCII characters, digits, values 0..n. It removes boxing and hashing entirely and is several times faster, which matters once the input is large.</p>
+<p><strong>Why can&rsquo;t you rely on <code>HashMap</code> iteration order?</strong> It is unspecified and depends on hash codes, capacity and insertion history. Use <code>TreeMap</code> for sorted order, <code>LinkedHashMap</code> for insertion order, or sort the output explicitly.</p>
+<p><strong>What is the derived-key idea, in one sentence?</strong> Choose what to key on so that the property you are grouping by becomes an exact-match lookup — sorted letters for anagrams, a count vector for permutations, a normalised form for equivalence.</p>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/coding-patterns/patterns/two-pointers/">Two Pointers</a> — the O(1)-space alternative on sorted input</li>
+<li><a href="/coding-patterns/patterns/prefix-sums/">Prefix Sums</a> — prefix sums in a map, developed properly</li>
+<li><a href="/coding-patterns/patterns/sliding-windows/">Sliding Windows</a> — a map as the window&rsquo;s state</li>
+<li><a href="/coding-patterns/patterns/tries/">Tries</a> — when the keys share prefixes and you need prefix queries</li>
+<li><a href="/coding-patterns/patterns/sort-and-search/">Sort and Search</a> — the other way to make duplicates adjacent</li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Thomas H. Cormen et al. <em>Introduction to Algorithms</em>, 4th edition, chapter 11 on hash tables, including why worst-case lookup is O(n).</li>
+<li>Joshua Bloch. <em>Effective Java</em>, 3rd edition, items 10–11 on <code>equals</code> and <code>hashCode</code> contracts, and item 61 on boxed primitives.</li>
+<li>Java documentation for <code>HashMap</code>, <code>TreeMap</code> and <code>LinkedHashMap</code>, including the treeification of large buckets.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/two-pointers/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Two pointers</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/prefix-sums/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Prefix sums</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/sliding-windows/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Sliding windows</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/tries/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Tries</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/backtracking/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Backtracking</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/coding-patterns/patterns/two-pointers/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Two pointers</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/coding-patterns/patterns/linked-lists/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Linked lists</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#when-to-reach-for-it">When to reach for it</a></li>
+    <li><a href="#the-template">The template</a></li>
+    <li><a href="#complexity">Complexity</a></li>
+    <li><a href="#worked-problems">Worked problems</a>
+      <ul>
+        <li><a href="#two-sum-on-unsorted-input">Two sum on unsorted input</a></li>
+        <li><a href="#group-anagrams">Group anagrams</a></li>
+        <li><a href="#longest-consecutive-sequence">Longest consecutive sequence</a></li>
+        <li><a href="#count-subarrays-summing-to-k">Count subarrays summing to k</a></li>
+        <li><a href="#anagram-check">Anagram check</a></li>
+      </ul>
+    </li>
+    <li><a href="#set-versus-map-versus-array">Set versus map versus array</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">Coding Interview Patterns Knowledge Hub</p>
+      <p>Recognise the pattern. Reach for the template. Know the cost.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/coding-patterns/about/">About &amp; conventions</a></li><li><a href="/coding-patterns/tags/">All tags</a></li>
+      <li><a href="/coding-patterns/index.xml">RSS feed</a></li>
+      <li><a href="/coding-patterns/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/coding-patterns/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

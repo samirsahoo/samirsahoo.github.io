@@ -1,0 +1,647 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Dynamic Programming · Coding Interview Patterns Knowledge Hub</title>
+<meta name="description" content="Solve each subproblem once: the two preconditions, a method for finding the state and transition, top-down versus bottom-up, the backwards inner loop that distinguishes 0/1 from unbounded knapsack, and the space-rolling that reduces a table to two rows.">
+<link rel="canonical" href="https://samirsahoo.github.io/coding-patterns/patterns/dynamic-programming/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="Coding Interview Patterns Knowledge Hub">
+<meta property="og:title" content="Dynamic Programming">
+<meta property="og:description" content="Solve each subproblem once: the two preconditions, a method for finding the state and transition, top-down versus bottom-up, the backwards inner loop that distinguishes 0/1 from unbounded knapsack, and the space-rolling that reduces a table to two rows.">
+<meta property="og:url" content="https://samirsahoo.github.io/coding-patterns/patterns/dynamic-programming/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Dynamic Programming">
+<meta name="twitter:description" content="Solve each subproblem once: the two preconditions, a method for finding the state and transition, top-down versus bottom-up, the backwards inner loop that distinguishes 0/1 from unbounded knapsack, and the space-rolling that reduces a table to two rows.">
+<meta name="keywords" content="pattern, dynamic-programming, memoisation, optimisation, knapsack">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-29","description":"Solve each subproblem once: the two preconditions, a method for finding the state and transition, top-down versus bottom-up, the backwards inner loop that distinguishes 0/1 from unbounded knapsack, and the space-rolling that reduces a table to two rows.","headline":"Dynamic Programming","inLanguage":"en","isAccessibleForFree":true,"keywords":"pattern, dynamic-programming, memoisation, optimisation, knapsack","proficiencyLevel":"Advanced","publisher":{"@type":"Organization","name":"Coding Interview Patterns Knowledge Hub"},"url":"https://samirsahoo.github.io/coding-patterns/patterns/dynamic-programming/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/coding-patterns/","name":"Coding Interview Patterns Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/coding-patterns/patterns/","name":"Patterns","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/coding-patterns/patterns/dynamic-programming/","name":"Dynamic programming","position":3}]}
+</script>
+
+<link rel="icon" href="/coding-patterns/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/coding-patterns/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-patterns">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/coding-patterns/" aria-label="Coding Interview Patterns Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/coding-patterns/search/" method="get" data-index="/coding-patterns/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/coding-patterns/learning-paths/">Learning paths</a>
+      <a href="">Glossary</a>
+      <a href="/coding-patterns/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <a class="nav-tree__leaf" href="/coding-patterns/learning-paths/">Learning Paths</a>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/coding-patterns/patterns/">Patterns</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/two-pointers/">Two pointers</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/hash-maps-and-sets/">Hash maps and sets</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/linked-lists/">Linked lists</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/fast-and-slow-pointers/">Fast and slow pointers</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/sliding-windows/">Sliding windows</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/binary-search/">Binary search</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/stacks/">Stacks</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/heaps/">Heaps</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/intervals/">Intervals</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/prefix-sums/">Prefix sums</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/trees/">Trees</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/tries/">Tries</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/graphs/">Graphs</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/backtracking/">Backtracking</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/dynamic-programming/" aria-current="page">Dynamic programming</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/greedy/">Greedy</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/sort-and-search/">Sort and search</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/bit-manipulation/">Bit manipulation</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/math-and-geometry/">Math and geometry</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/coding-patterns/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/coding-patterns/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/coding-patterns/">Home</a></li>
+    <li><a href="/coding-patterns/patterns/">Patterns</a></li>
+    <li><span aria-current="page">Dynamic programming</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Dynamic Programming</h1><p class="article__lede" itemprop="description">Solve each subproblem once: the two preconditions, a method for finding the state and transition, top-down versus bottom-up, the backwards inner loop that distinguishes 0/1 from unbounded knapsack, and the space-rolling that reduces a table to two rows.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--advanced">Advanced</span></li>
+  <li>10 min read</li>
+  <li>Reviewed <time datetime="2026-11-29">November 29, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/coding-patterns/tags/pattern/">#Pattern</a><a class="tag" href="/coding-patterns/tags/dynamic-programming/">#Dynamic-Programming</a><a class="tag" href="/coding-patterns/tags/memoisation/">#Memoisation</a><a class="tag" href="/coding-patterns/tags/optimisation/">#Optimisation</a><a class="tag" href="/coding-patterns/tags/knapsack/">#Knapsack</a>
+  </li>
+</ul>
+
+    </header>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#when-to-reach-for-it">When to reach for it</a></li>
+    <li><a href="#the-method">The method</a></li>
+    <li><a href="#the-template">The template</a></li>
+    <li><a href="#top-down-or-bottom-up">Top-down or bottom-up?</a></li>
+    <li><a href="#complexity">Complexity</a></li>
+    <li><a href="#worked-problems">Worked problems</a>
+      <ul>
+        <li><a href="#the-backwards-inner-loop-01-versus-unbounded">The backwards inner loop: 0/1 versus unbounded</a></li>
+        <li><a href="#longest-common-subsequence">Longest common subsequence</a></li>
+        <li><a href="#kadanes-algorithm">Kadane&rsquo;s algorithm</a></li>
+        <li><a href="#longest-increasing-subsequence-two-solutions">Longest increasing subsequence: two solutions</a></li>
+        <li><a href="#house-robber-and-take-or-skip">House robber and take-or-skip</a></li>
+        <li><a href="#partition-into-two-equal-halves">Partition into two equal halves</a></li>
+      </ul>
+    </li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="simple-definition">Simple definition<a class="heading-anchor" href="#simple-definition" aria-label="Link to this section">#</a></h2>
+<p>Dynamic programming solves each subproblem <strong>once</strong> and reuses the answer. It applies when two conditions both hold:</p>
+<ul>
+<li><strong>Optimal substructure</strong> — the best answer is built from best answers to smaller subproblems.</li>
+<li><strong>Overlapping subproblems</strong> — the same subproblem recurs many times.</li>
+</ul>
+<p>Without the second, plain recursion is already efficient. Without the first, DP produces <strong>wrong answers</strong>, not slow ones — which is the failure mode worth guarding against.</p>
+<h2 id="when-to-reach-for-it">When to reach for it<a class="heading-anchor" href="#when-to-reach-for-it" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Cue in the problem statement</th>
+      <th>Likely DP</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>&ldquo;<strong>How many</strong> ways to…&rdquo;</td>
+      <td>Counting DP</td>
+    </tr>
+    <tr>
+      <td>&ldquo;<strong>Minimum / maximum</strong> cost, length, value&rdquo;</td>
+      <td>Optimisation DP</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Is it <strong>possible</strong> to reach / make / partition&rdquo;</td>
+      <td>Boolean DP</td>
+    </tr>
+    <tr>
+      <td>&ldquo;<strong>Subsequence</strong>&rdquo; (not subarray)</td>
+      <td>1-D or 2-D DP</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Edit distance&rdquo;, &ldquo;longest common subsequence&rdquo;</td>
+      <td>2-D DP over two strings</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Coins&rdquo;, &ldquo;knapsack&rdquo;, &ldquo;subset sum&rdquo;, &ldquo;partition&rdquo;</td>
+      <td>Knapsack family</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Can only move right or down in a grid&rdquo;</td>
+      <td>2-D grid DP</td>
+    </tr>
+    <tr>
+      <td>&ldquo;No two adjacent&rdquo;, &ldquo;cannot pick consecutive&rdquo;</td>
+      <td>Take-or-skip DP</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Buy and sell with constraints&rdquo;</td>
+      <td>State-machine DP</td>
+    </tr>
+    <tr>
+      <td>Input size ~10³–10⁵ with an exponential brute force</td>
+      <td>DP is the intended solution</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">Subarray or subsequence?</span></p>
+  <div class="callout__body"><p>&ldquo;Longest increasing <strong>subarray</strong>&rdquo; is contiguous — a <a href="/coding-patterns/patterns/sliding-windows/">sliding window</a> or a single pass. &ldquo;Longest increasing <strong>subsequence</strong>&rdquo; allows gaps — DP. One word changes the entire approach, and it is the most consequential word in the problem statement.</p></div>
+</aside><h2 id="the-method">The method<a class="heading-anchor" href="#the-method" aria-label="Link to this section">#</a></h2>
+<p>Not &ldquo;spot the recurrence&rdquo;. Four questions, in order:</p>
+<p><strong>1. What is the state?</strong> The smallest set of parameters that identifies a subproblem. If you cannot name it, you cannot write the recurrence. <code>dp[i]</code> = the answer considering the first <code>i</code> elements. <code>dp[i][c]</code> = the answer using the first <code>i</code> items with capacity <code>c</code>.</p>
+<p><strong>2. What is the transition?</strong> How a state is computed from smaller states. This is usually a choice: take it or skip it, match or mismatch, extend or restart.</p>
+<p><strong>3. What are the base cases?</strong> The states with no smaller subproblem. Almost always &ldquo;zero items&rdquo; or &ldquo;empty string&rdquo;, and almost always where the off-by-one lives.</p>
+<p><strong>4. What order?</strong> Bottom-up requires every dependency to be computed first. Top-down handles this automatically, which is why it is the easier starting point.</p>
+<h2 id="the-template">The template<a class="heading-anchor" href="#the-template" aria-label="Link to this section">#</a></h2>
+<figure class="code-file">
+  <figcaption class="code-file__caption">
+    <span class="code-file__name">1-D DP with rolled state</span>
+  </figcaption>
+  <div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="w">    </span><span class="cm">/**
+</span></span></span><span class="line"><span class="cl"><span class="cm">     * Bottom-up, one dimension, with the state rolled down to two variables.
+</span></span></span><span class="line"><span class="cl"><span class="cm">     *
+</span></span></span><span class="line"><span class="cl"><span class="cm">     * &lt;p&gt;State: {@code ways[i]} is the number of ways to reach step i.
+</span></span></span><span class="line"><span class="cl"><span class="cm">     * Transition: {@code ways[i] = ways[i-1] + ways[i-2]}.
+</span></span></span><span class="line"><span class="cl"><span class="cm">     * Base: one way to stand still, one way to take a single step.
+</span></span></span><span class="line"><span class="cl"><span class="cm">     */</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kd">static</span><span class="w"> </span><span class="kt">long</span><span class="w"> </span><span class="nf">climbStairs</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="n">1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="n">1</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="kt">long</span><span class="w"> </span><span class="n">twoBack</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">1</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="kt">long</span><span class="w"> </span><span class="n">oneBack</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">1</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">2</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="n">n</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="kt">long</span><span class="w"> </span><span class="n">current</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">oneBack</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">twoBack</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="n">twoBack</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">oneBack</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="n">oneBack</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">current</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">oneBack</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="p">}</span></span></span></code></pre></div>
+</figure>
+
+<p>The full table would be <code>ways[0..n]</code>. Because each state depends only on the previous two, two variables suffice — <strong>O(1) space instead of O(n)</strong>. That reduction is available whenever the transition has a bounded lookback, and it is the first optimisation to reach for.</p>
+<h2 id="top-down-or-bottom-up">Top-down or bottom-up?<a class="heading-anchor" href="#top-down-or-bottom-up" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      <th>Top-down (memoised recursion)</th>
+      <th>Bottom-up (table)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Write</td>
+      <td>Recursion + a cache — closest to the brute force</td>
+      <td>A loop in dependency order</td>
+    </tr>
+    <tr>
+      <td>Computes</td>
+      <td><strong>Only reachable states</strong></td>
+      <td>Every state</td>
+    </tr>
+    <tr>
+      <td>Order</td>
+      <td>Handled by the call stack</td>
+      <td><strong>You must get it right</strong></td>
+    </tr>
+    <tr>
+      <td>Space</td>
+      <td>O(states) + O(depth) stack</td>
+      <td>O(states), reducible</td>
+    </tr>
+    <tr>
+      <td>Overflow risk</td>
+      <td><strong>Yes</strong>, on deep recursion</td>
+      <td>None</td>
+    </tr>
+    <tr>
+      <td>Easier to derive</td>
+      <td><strong>Yes</strong></td>
+      <td>After the recurrence is known</td>
+    </tr>
+    <tr>
+      <td>Easier to optimise for space</td>
+      <td>No</td>
+      <td><strong>Yes</strong> — rolling arrays</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The practical route: <strong>write the brute-force recursion, add a cache, and you have top-down DP.</strong> Convert to bottom-up only if you need the space optimisation or recursion depth is a risk. Starting from a table requires knowing the recurrence already, which is the hard part you were trying to do.</p>
+<h2 id="complexity">Complexity<a class="heading-anchor" href="#complexity" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Problem</th>
+      <th>Time</th>
+      <th>Space</th>
+      <th>Reducible to</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Climbing stairs / Fibonacci</td>
+      <td>O(n)</td>
+      <td>O(n)</td>
+      <td><strong>O(1)</strong></td>
+    </tr>
+    <tr>
+      <td>Coin change (fewest coins)</td>
+      <td>O(n × amount)</td>
+      <td>O(amount)</td>
+      <td>—</td>
+    </tr>
+    <tr>
+      <td>0/1 knapsack</td>
+      <td>O(n × capacity)</td>
+      <td>O(n × capacity)</td>
+      <td><strong>O(capacity)</strong></td>
+    </tr>
+    <tr>
+      <td>Longest common subsequence</td>
+      <td>O(n × m)</td>
+      <td>O(n × m)</td>
+      <td>O(min(n, m))</td>
+    </tr>
+    <tr>
+      <td>Edit distance</td>
+      <td>O(n × m)</td>
+      <td>O(n × m)</td>
+      <td>O(min(n, m))</td>
+    </tr>
+    <tr>
+      <td>Longest increasing subsequence</td>
+      <td>O(n²) DP, <strong>O(n log n)</strong> patience</td>
+      <td>O(n)</td>
+      <td>—</td>
+    </tr>
+    <tr>
+      <td>Maximum subarray (Kadane)</td>
+      <td>O(n)</td>
+      <td><strong>O(1)</strong></td>
+      <td>—</td>
+    </tr>
+    <tr>
+      <td>House robber</td>
+      <td>O(n)</td>
+      <td><strong>O(1)</strong></td>
+      <td>—</td>
+    </tr>
+    <tr>
+      <td>Partition into equal halves</td>
+      <td>O(n × sum)</td>
+      <td>O(sum)</td>
+      <td>—</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>The knapsack family is pseudo-polynomial.</strong> O(n × capacity) is polynomial in the capacity&rsquo;s <em>value</em>, not in the number of bits needed to write it. For a capacity of 10⁹ the table is unusable, which is why subset-sum is NP-complete despite having a &ldquo;polynomial&rdquo; DP.</p>
+<h2 id="worked-problems">Worked problems<a class="heading-anchor" href="#worked-problems" aria-label="Link to this section">#</a></h2>
+<h3 id="the-backwards-inner-loop-01-versus-unbounded">The backwards inner loop: 0/1 versus unbounded<a class="heading-anchor" href="#the-backwards-inner-loop-01-versus-unbounded" aria-label="Link to this section">#</a></h3>
+<p>The single most important detail in the knapsack family, and it is one character of difference.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="c1">// 0/1 knapsack: each item used AT MOST ONCE</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">weights</span><span class="p">.</span><span class="na">length</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">capacity</span><span class="p">;</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="n">weights</span><span class="o">[</span><span class="n">i</span><span class="o">]</span><span class="p">;</span><span class="w"> </span><span class="n">c</span><span class="o">--</span><span class="p">)</span><span class="w">       </span><span class="c1">// BACKWARDS</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="n">best</span><span class="o">[</span><span class="n">c</span><span class="o">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">max</span><span class="p">(</span><span class="n">best</span><span class="o">[</span><span class="n">c</span><span class="o">]</span><span class="p">,</span><span class="w"> </span><span class="n">best</span><span class="o">[</span><span class="n">c</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">weights</span><span class="o">[</span><span class="n">i</span><span class="o">]]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">values</span><span class="o">[</span><span class="n">i</span><span class="o">]</span><span class="p">);</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c1">// Unbounded: each item reusable</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">coin</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="n">coins</span><span class="p">)</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">coin</span><span class="p">;</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="n">amount</span><span class="p">;</span><span class="w"> </span><span class="n">c</span><span class="o">++</span><span class="p">)</span><span class="w">               </span><span class="c1">// FORWARDS</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="n">best</span><span class="o">[</span><span class="n">c</span><span class="o">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">min</span><span class="p">(</span><span class="n">best</span><span class="o">[</span><span class="n">c</span><span class="o">]</span><span class="p">,</span><span class="w"> </span><span class="n">best</span><span class="o">[</span><span class="n">c</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">coin</span><span class="o">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">1</span><span class="p">);</span><span class="w">
+</span></span></span></code></pre></div><p>The one-row table is being updated in place. Reading <code>best[c - w]</code> <strong>forwards</strong> may read a cell already updated <em>with this same item</em> — so the item is used twice. Reading <strong>backwards</strong> guarantees <code>best[c - w]</code> still holds the previous item&rsquo;s value.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">coin 2, amount 4, FORWARDS:
+</span></span><span class="line"><span class="cl">  c=2: best[2] = best[0]+1 = 1
+</span></span><span class="line"><span class="cl">  c=4: best[4] = best[2]+1 = 2    &lt;- best[2] was just updated: coin 2 used twice (correct for unbounded)
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">weight 2, BACKWARDS:
+</span></span><span class="line"><span class="cl">  c=4: best[4] = best[2]+1   &lt;- best[2] is still from the previous item (correct for 0/1)
+</span></span><span class="line"><span class="cl">  c=2: best[2] = best[0]+1
+</span></span></code></pre></div><p>Getting the direction wrong solves the other problem, and produces a confidently wrong answer.</p>
+<h3 id="longest-common-subsequence">Longest common subsequence<a class="heading-anchor" href="#longest-common-subsequence" aria-label="Link to this section">#</a></h3>
+<p>The canonical 2-D table, and the transition is a clean two-case split:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">        &#34;&#34;  a   c   e
+</span></span><span class="line"><span class="cl">    &#34;&#34;   0  0   0   0
+</span></span><span class="line"><span class="cl">    a    0  1   1   1
+</span></span><span class="line"><span class="cl">    b    0  1   1   1
+</span></span><span class="line"><span class="cl">    c    0  1   2   2
+</span></span><span class="line"><span class="cl">    d    0  1   2   2
+</span></span><span class="line"><span class="cl">    e    0  1   2   3
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">characters match     -&gt; table[i-1][j-1] + 1      (extend the diagonal)
+</span></span><span class="line"><span class="cl">characters differ    -&gt; max(table[i-1][j], table[i][j-1])   (drop one character)
+</span></span></code></pre></div><p>The <code>(n+1) × (m+1)</code> dimensions with a zero row and column remove every boundary special case — the same convention as <a href="/coding-patterns/patterns/prefix-sums/">prefix sums</a>, for the same reason.</p>
+<p><strong>Edit distance</strong> is the same table with three predecessors instead of two: substitute (diagonal), delete (up), insert (left). The base cases differ — row <code>i</code> starts at <code>i</code>, because turning a length-<code>i</code> string into an empty one costs <code>i</code> deletions.</p>
+<h3 id="kadanes-algorithm">Kadane&rsquo;s algorithm<a class="heading-anchor" href="#kadanes-algorithm" aria-label="Link to this section">#</a></h3>
+<p>The smallest useful DP:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="n">endingHere</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Math</span><span class="p">.</span><span class="na">max</span><span class="p">(</span><span class="n">nums</span><span class="o">[</span><span class="n">i</span><span class="o">]</span><span class="p">,</span><span class="w"> </span><span class="n">endingHere</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">nums</span><span class="o">[</span><span class="n">i</span><span class="o">]</span><span class="p">);</span><span class="w">   </span><span class="c1">// restart, or extend</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="n">best</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Math</span><span class="p">.</span><span class="na">max</span><span class="p">(</span><span class="n">best</span><span class="p">,</span><span class="w"> </span><span class="n">endingHere</span><span class="p">);</span><span class="w">
+</span></span></span></code></pre></div><p>The state is &ldquo;best subarray sum <strong>ending at</strong> i&rdquo;, and the transition is a two-way choice: start fresh at <code>i</code>, or extend what came before. O(n) time, O(1) space.</p>
+<p>Note the initialisation from <code>nums[0]</code>, not from <code>0</code>. An all-negative array has a negative answer, and starting at zero returns 0 — a wrong answer for a non-empty-subarray requirement.</p>
+<h3 id="longest-increasing-subsequence-two-solutions">Longest increasing subsequence: two solutions<a class="heading-anchor" href="#longest-increasing-subsequence-two-solutions" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Approach</th>
+      <th>Time</th>
+      <th>How</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>DP</td>
+      <td>O(n²)</td>
+      <td><code>dp[i]</code> = longest ending at i; scan all j &lt; i</td>
+    </tr>
+    <tr>
+      <td><strong>Patience sorting</strong></td>
+      <td><strong>O(n log n)</strong></td>
+      <td>Maintain <code>tails[k]</code> = smallest tail of any length-(k+1) subsequence; binary search the insertion point</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The faster version is worth knowing because it is the standard follow-up. <code>tails</code> is sorted by construction, so <a href="/coding-patterns/patterns/binary-search/">binary search</a> finds where each element belongs; either it extends the longest subsequence or it improves a tail.</p>
+<p>Important caveat: <strong><code>tails</code> is not the subsequence.</strong> Its length is correct and its contents are generally not an actual increasing subsequence of the input. Reconstructing one needs predecessor indices.</p>
+<h3 id="house-robber-and-take-or-skip">House robber and take-or-skip<a class="heading-anchor" href="#house-robber-and-take-or-skip" aria-label="Link to this section">#</a></h3>
+<p>Two running values rather than a table:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="kt">int</span><span class="w"> </span><span class="n">take</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">withoutPrevious</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">v</span><span class="p">;</span><span class="w">                          </span><span class="c1">// take v: skip the previous</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="n">withoutPrevious</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">max</span><span class="p">(</span><span class="n">withoutPrevious</span><span class="p">,</span><span class="w"> </span><span class="n">withPrevious</span><span class="p">);</span><span class="w">    </span><span class="c1">// best not taking v</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="n">withPrevious</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">take</span><span class="p">;</span><span class="w">
+</span></span></span></code></pre></div><p>The take-or-skip shape recurs constantly — &ldquo;no two adjacent&rdquo;, &ldquo;cannot pick consecutive days&rdquo;, &ldquo;delete and earn&rdquo; — and it is always reducible to O(1) space because the lookback is one step.</p>
+<h3 id="partition-into-two-equal-halves">Partition into two equal halves<a class="heading-anchor" href="#partition-into-two-equal-halves" aria-label="Link to this section">#</a></h3>
+<p>Subset-sum in disguise: reachable sums up to <code>total / 2</code>, with a boolean one-row table and the <strong>backwards</strong> loop, since each element is used once.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">total odd -&gt; immediately false     (no integer half exists)
+</span></span></code></pre></div><p>That early return is both a correctness guard and a large saving.</p>
+<h2 id="common-mistakes">Common mistakes<a class="heading-anchor" href="#common-mistakes" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Mistake</th>
+      <th>Consequence</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Forwards inner loop in 0/1 knapsack</strong></td>
+      <td>Items reused; solves the unbounded problem</td>
+    </tr>
+    <tr>
+      <td>Backwards inner loop in unbounded</td>
+      <td>Items used once; solves 0/1</td>
+    </tr>
+    <tr>
+      <td>Initialising Kadane to 0</td>
+      <td>Returns 0 on an all-negative array</td>
+    </tr>
+    <tr>
+      <td>Table of size n instead of n+1</td>
+      <td>Boundary special cases, usually wrong</td>
+    </tr>
+    <tr>
+      <td>Wrong base case in edit distance</td>
+      <td>Off-by-one throughout the table</td>
+    </tr>
+    <tr>
+      <td>DP without optimal substructure</td>
+      <td><strong>Wrong answers</strong>, not slow ones</td>
+    </tr>
+    <tr>
+      <td>DP where subproblems do not overlap</td>
+      <td>Pointless overhead; plain recursion suffices</td>
+    </tr>
+    <tr>
+      <td>Top-down on a deep state space</td>
+      <td>Stack overflow</td>
+    </tr>
+    <tr>
+      <td>Treating pseudo-polynomial as polynomial</td>
+      <td>Unusable when the capacity is large</td>
+    </tr>
+    <tr>
+      <td>Confusing subarray with subsequence</td>
+      <td>Entirely the wrong pattern</td>
+    </tr>
+    <tr>
+      <td>Returning <code>tails</code> as the LIS</td>
+      <td>Right length, wrong sequence</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--mistake" role="note">
+  <p class="callout__title"><span class="callout__label">Common mistake</span><span class="callout__heading">Not every optimisation problem has optimal substructure</span></p>
+  <div class="callout__body"><p>Longest <strong>path</strong> in a general graph has none: the best path to a node is not built from the best paths to its neighbours, because reusing a vertex is forbidden and the subproblems interact. DP applied anyway gives a confident wrong answer. Optimal substructure must be checked, not assumed — and this is the one failure mode where DP does not merely underperform.</p></div>
+</aside><h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>State the two preconditions and what each failure costs.</strong> Optimal substructure — without it, DP gives wrong answers. Overlapping subproblems — without them, DP adds caching overhead for no gain and plain recursion is already fine.</p>
+<p><strong>What four questions do you answer before writing any DP code?</strong> What is the state; what is the transition; what are the base cases; in what order are states computed. If the state cannot be named, the recurrence cannot be written.</p>
+<p><strong>Why is the 0/1 knapsack inner loop backwards?</strong> Because the one-row table is updated in place. Going forwards, <code>best[c − w]</code> may already include the current item, so it is used twice. Going backwards guarantees that cell still holds the previous item&rsquo;s value.</p>
+<p><strong>Why initialise Kadane&rsquo;s algorithm from <code>nums[0]</code> rather than 0?</strong> Because an all-negative array has a negative maximum subarray sum. Starting at 0 returns 0, which is only correct if the empty subarray is allowed.</p>
+<p><strong>How do you get from a brute-force recursion to a DP solution?</strong> Add a cache keyed by the state. That is top-down DP, and it is the easiest route because the recursion already encodes the transition. Convert to a bottom-up table only for the space optimisation or to avoid recursion depth.</p>
+<p><strong>What does &ldquo;pseudo-polynomial&rdquo; mean here?</strong> The knapsack bound O(n × capacity) is polynomial in the capacity&rsquo;s <em>value</em>, not in its number of digits. A capacity of 10⁹ makes the table unusable, which is why subset-sum is NP-complete despite having this DP.</p>
+<p><strong>Give the two LIS solutions and the caveat.</strong> O(n²) DP where <code>dp[i]</code> is the longest subsequence ending at i; or O(n log n) patience sorting, maintaining the smallest tail per length and binary-searching the insertion point. The caveat: the <code>tails</code> array has the right length but is not itself a valid subsequence of the input.</p>
+<p><strong>When does a 2-D DP table reduce to one row, and when does it not?</strong> When each row depends only on the previous one — knapsack, LCS, edit distance all qualify. It does not reduce when the transition reaches back several rows, or when the full table is needed to reconstruct the solution rather than just its value.</p>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/coding-patterns/patterns/backtracking/">Backtracking</a> — the brute force DP replaces, and the right tool when every solution is wanted</li>
+<li><a href="/coding-patterns/patterns/greedy/">Greedy</a> — when a local choice is provably safe, DP is unnecessary</li>
+<li><a href="/coding-patterns/patterns/graphs/">Graphs</a> — DP over a DAG is a topological order</li>
+<li><a href="/coding-patterns/patterns/sliding-windows/">Sliding Windows</a> — the contiguous case, often O(n) without DP</li>
+<li><a href="/coding-patterns/patterns/prefix-sums/">Prefix Sums</a> — the same n+1 indexing convention, for the same reason</li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Richard Bellman. <em>Dynamic Programming</em> (1957) — the original, and the origin of the name.</li>
+<li>Thomas H. Cormen et al. <em>Introduction to Algorithms</em>, 4th edition, chapter 14 — including the proof that longest path lacks optimal substructure.</li>
+<li>Jon Kleinberg and Éva Tardos. <em>Algorithm Design</em>, chapter 6 — the clearest treatment of deriving a recurrence.</li>
+<li>Steven Skiena. <em>The Algorithm Design Manual</em>, 3rd edition, chapter 10.</li>
+<li>David Aldous and Persi Diaconis. <em>Longest Increasing Subsequences: From Patience Sorting to the Baik-Deift-Johansson Theorem</em> (1999) — the O(n log n) method.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/backtracking/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Backtracking</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/greedy/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Greedy</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/graphs/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Graphs</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/binary-search/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Binary search</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/bit-manipulation/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Bit manipulation</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/coding-patterns/patterns/backtracking/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Backtracking</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/coding-patterns/patterns/greedy/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Greedy</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#when-to-reach-for-it">When to reach for it</a></li>
+    <li><a href="#the-method">The method</a></li>
+    <li><a href="#the-template">The template</a></li>
+    <li><a href="#top-down-or-bottom-up">Top-down or bottom-up?</a></li>
+    <li><a href="#complexity">Complexity</a></li>
+    <li><a href="#worked-problems">Worked problems</a>
+      <ul>
+        <li><a href="#the-backwards-inner-loop-01-versus-unbounded">The backwards inner loop: 0/1 versus unbounded</a></li>
+        <li><a href="#longest-common-subsequence">Longest common subsequence</a></li>
+        <li><a href="#kadanes-algorithm">Kadane&rsquo;s algorithm</a></li>
+        <li><a href="#longest-increasing-subsequence-two-solutions">Longest increasing subsequence: two solutions</a></li>
+        <li><a href="#house-robber-and-take-or-skip">House robber and take-or-skip</a></li>
+        <li><a href="#partition-into-two-equal-halves">Partition into two equal halves</a></li>
+      </ul>
+    </li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">Coding Interview Patterns Knowledge Hub</p>
+      <p>Recognise the pattern. Reach for the template. Know the cost.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/coding-patterns/about/">About &amp; conventions</a></li><li><a href="/coding-patterns/tags/">All tags</a></li>
+      <li><a href="/coding-patterns/index.xml">RSS feed</a></li>
+      <li><a href="/coding-patterns/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/coding-patterns/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>

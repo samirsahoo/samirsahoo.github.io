@@ -1,0 +1,596 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Tries · Coding Interview Patterns Knowledge Hub</title>
+<meta name="description" content="Prefix trees: why a trie beats a hash set only for prefix-shaped queries, the end-of-word marker that distinguishes a word from a prefix, wildcard search by branching, and the memory cost that decides between a map and an array of children.">
+<link rel="canonical" href="https://samirsahoo.github.io/coding-patterns/patterns/tries/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="Coding Interview Patterns Knowledge Hub">
+<meta property="og:title" content="Tries">
+<meta property="og:description" content="Prefix trees: why a trie beats a hash set only for prefix-shaped queries, the end-of-word marker that distinguishes a word from a prefix, wildcard search by branching, and the memory cost that decides between a map and an array of children.">
+<meta property="og:url" content="https://samirsahoo.github.io/coding-patterns/patterns/tries/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Tries">
+<meta name="twitter:description" content="Prefix trees: why a trie beats a hash set only for prefix-shaped queries, the end-of-word marker that distinguishes a word from a prefix, wildcard search by branching, and the memory cost that decides between a map and an array of children.">
+<meta name="keywords" content="pattern, tries, strings, prefix, autocomplete">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-29","description":"Prefix trees: why a trie beats a hash set only for prefix-shaped queries, the end-of-word marker that distinguishes a word from a prefix, wildcard search by branching, and the memory cost that decides between a map and an array of children.","headline":"Tries","inLanguage":"en","isAccessibleForFree":true,"keywords":"pattern, tries, strings, prefix, autocomplete","proficiencyLevel":"Intermediate","publisher":{"@type":"Organization","name":"Coding Interview Patterns Knowledge Hub"},"url":"https://samirsahoo.github.io/coding-patterns/patterns/tries/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/coding-patterns/","name":"Coding Interview Patterns Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/coding-patterns/patterns/","name":"Patterns","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/coding-patterns/patterns/tries/","name":"Tries","position":3}]}
+</script>
+
+<link rel="icon" href="/coding-patterns/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/coding-patterns/css/site.min.07f69fff471a750b924bd641ee5a44790130a34abea69e974b67edbd8a2b8724.css" integrity="sha256-B/af/0cadQuSS9ZB7lpEeQEwo0q&#43;pp6XS2ftvYorhyQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-patterns">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/coding-patterns/" aria-label="Coding Interview Patterns Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/coding-patterns/search/" method="get" data-index="/coding-patterns/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/coding-patterns/learning-paths/">Learning paths</a>
+      <a href="">Glossary</a>
+      <a href="/coding-patterns/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <a class="nav-tree__leaf" href="/coding-patterns/learning-paths/">Learning Paths</a>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/coding-patterns/patterns/">Patterns</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/two-pointers/">Two pointers</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/hash-maps-and-sets/">Hash maps and sets</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/linked-lists/">Linked lists</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/fast-and-slow-pointers/">Fast and slow pointers</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/sliding-windows/">Sliding windows</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/binary-search/">Binary search</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/stacks/">Stacks</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/heaps/">Heaps</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/intervals/">Intervals</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/prefix-sums/">Prefix sums</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/trees/">Trees</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/tries/" aria-current="page">Tries</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/graphs/">Graphs</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/backtracking/">Backtracking</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/dynamic-programming/">Dynamic programming</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/greedy/">Greedy</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/sort-and-search/">Sort and search</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/bit-manipulation/">Bit manipulation</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/patterns/math-and-geometry/">Math and geometry</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/coding-patterns/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/coding-patterns/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/coding-patterns/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/coding-patterns/">Home</a></li>
+    <li><a href="/coding-patterns/patterns/">Patterns</a></li>
+    <li><span aria-current="page">Tries</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Tries</h1><p class="article__lede" itemprop="description">Prefix trees: why a trie beats a hash set only for prefix-shaped queries, the end-of-word marker that distinguishes a word from a prefix, wildcard search by branching, and the memory cost that decides between a map and an array of children.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--intermediate">Intermediate</span></li>
+  <li>9 min read</li>
+  <li>Reviewed <time datetime="2026-11-29">November 29, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/coding-patterns/tags/pattern/">#Pattern</a><a class="tag" href="/coding-patterns/tags/tries/">#Tries</a><a class="tag" href="/coding-patterns/tags/strings/">#Strings</a><a class="tag" href="/coding-patterns/tags/prefix/">#Prefix</a><a class="tag" href="/coding-patterns/tags/autocomplete/">#Autocomplete</a>
+  </li>
+</ul>
+
+    </header>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#when-to-reach-for-it">When to reach for it</a></li>
+    <li><a href="#the-template">The template</a></li>
+    <li><a href="#memory-map-of-children-or-array">Memory: map of children or array?</a></li>
+    <li><a href="#complexity">Complexity</a></li>
+    <li><a href="#worked-problems">Worked problems</a>
+      <ul>
+        <li><a href="#autocomplete">Autocomplete</a></li>
+        <li><a href="#wildcard-search">Wildcard search</a></li>
+        <li><a href="#longest-common-prefix">Longest common prefix</a></li>
+        <li><a href="#replace-words-with-their-shortest-root">Replace words with their shortest root</a></li>
+        <li><a href="#word-search-in-a-grid">Word search in a grid</a></li>
+        <li><a href="#binary-tries-for-maximum-xor">Binary tries for maximum XOR</a></li>
+      </ul>
+    </li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="simple-definition">Simple definition<a class="heading-anchor" href="#simple-definition" aria-label="Link to this section">#</a></h2>
+<p>A trie stores strings as paths through a tree, one character per edge, so that strings sharing a prefix share that part of the path.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">insert: car, card, care, cat, do, dog
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">        root
+</span></span><span class="line"><span class="cl">        /   \
+</span></span><span class="line"><span class="cl">       c     d
+</span></span><span class="line"><span class="cl">       |     |
+</span></span><span class="line"><span class="cl">       a     o*
+</span></span><span class="line"><span class="cl">      / \     \
+</span></span><span class="line"><span class="cl">     r*  t*    g*
+</span></span><span class="line"><span class="cl">    / \
+</span></span><span class="line"><span class="cl">   d*  e*                 * marks the end of a word
+</span></span></code></pre></div><p>Lookup costs the <strong>length of the key</strong>, not the size of the dictionary. That is the same as a hash set, so the trie&rsquo;s value is not exact lookup — it is everything <strong>prefix</strong>-shaped, which a hash set cannot do at all.</p>
+<h2 id="when-to-reach-for-it">When to reach for it<a class="heading-anchor" href="#when-to-reach-for-it" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Cue in the problem statement</th>
+      <th>Why a trie</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>&ldquo;<strong>Autocomplete</strong>&rdquo;, &ldquo;all words starting with&rdquo;</td>
+      <td>Walk to the prefix, collect below</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Does any word start with this prefix?&rdquo;</td>
+      <td>One walk, no end-of-word check</td>
+    </tr>
+    <tr>
+      <td>&ldquo;<strong>Longest common prefix</strong> of a set&rdquo;</td>
+      <td>Descend while there is one child</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Search with <strong>wildcards</strong>&rdquo; (<code>.</code> matches any)</td>
+      <td>Branch at the wildcard</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Add and search words&rdquo;, &ldquo;design a dictionary&rdquo;</td>
+      <td>The structure the problem names</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Replace words with their root&rdquo;, &ldquo;word break&rdquo;</td>
+      <td>Walk and stop at the first marker</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Find all dictionary words in a letter grid&rdquo;</td>
+      <td>Trie + <a href="/coding-patterns/patterns/backtracking/">backtracking</a> — prune whole subtrees</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Maximum XOR pair&rdquo;</td>
+      <td>A <strong>binary</strong> trie over bits</td>
+    </tr>
+    <tr>
+      <td>&ldquo;IP routing&rdquo;, &ldquo;longest prefix match&rdquo;</td>
+      <td>The canonical real-world use</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Count distinct prefixes&rdquo;</td>
+      <td>Node count</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">A trie is worth it only for prefix queries</span></p>
+  <div class="callout__body"><p>For exact membership, a <code>HashSet</code> is O(k) to hash the key and uses far less memory. A trie wins when the question involves a <strong>shared prefix</strong> — enumerate everything under it, find the longest one, match with a wildcard, or prune a search by it. If the problem never mentions prefixes, a trie is the wrong tool.</p></div>
+</aside><h2 id="the-template">The template<a class="heading-anchor" href="#the-template" aria-label="Link to this section">#</a></h2>
+<figure class="code-file">
+  <figcaption class="code-file__caption">
+    <span class="code-file__name">Trie insert and search</span>
+  </figcaption>
+  <div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="w">    </span><span class="cm">/** A trie node: one child per next character, plus an end-of-word marker. */</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kd">static</span><span class="w"> </span><span class="kd">final</span><span class="w"> </span><span class="kd">class</span> <span class="nc">Trie</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="kd">private</span><span class="w"> </span><span class="kd">final</span><span class="w"> </span><span class="n">Map</span><span class="o">&lt;</span><span class="n">Character</span><span class="p">,</span><span class="w"> </span><span class="n">Trie</span><span class="o">&gt;</span><span class="w"> </span><span class="n">children</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">HashMap</span><span class="o">&lt;&gt;</span><span class="p">();</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="kd">private</span><span class="w"> </span><span class="kt">boolean</span><span class="w"> </span><span class="n">endOfWord</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="kt">void</span><span class="w"> </span><span class="nf">insert</span><span class="p">(</span><span class="n">String</span><span class="w"> </span><span class="n">word</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="n">Trie</span><span class="w"> </span><span class="n">node</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">this</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">char</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="n">word</span><span class="p">.</span><span class="na">toCharArray</span><span class="p">())</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                </span><span class="n">node</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">node</span><span class="p">.</span><span class="na">children</span><span class="p">.</span><span class="na">computeIfAbsent</span><span class="p">(</span><span class="n">c</span><span class="p">,</span><span class="w"> </span><span class="n">k</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">Trie</span><span class="p">());</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="n">node</span><span class="p">.</span><span class="na">endOfWord</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span><span class="w">          </span><span class="c1">// mark only the final node</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="kt">boolean</span><span class="w"> </span><span class="nf">contains</span><span class="p">(</span><span class="n">String</span><span class="w"> </span><span class="n">word</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="n">Trie</span><span class="w"> </span><span class="n">node</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">walk</span><span class="p">(</span><span class="n">word</span><span class="p">);</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="n">node</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="kc">null</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">node</span><span class="p">.</span><span class="na">endOfWord</span><span class="p">;</span><span class="w">   </span><span class="c1">// the marker is the difference</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="kt">boolean</span><span class="w"> </span><span class="nf">containsPrefix</span><span class="p">(</span><span class="n">String</span><span class="w"> </span><span class="n">prefix</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="n">walk</span><span class="p">(</span><span class="n">prefix</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span><span class="w">    </span><span class="c1">// no endOfWord check</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="kd">private</span><span class="w"> </span><span class="n">Trie</span><span class="w"> </span><span class="nf">walk</span><span class="p">(</span><span class="n">String</span><span class="w"> </span><span class="n">s</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="n">Trie</span><span class="w"> </span><span class="n">node</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">this</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">char</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="na">toCharArray</span><span class="p">())</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                </span><span class="n">node</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">node</span><span class="p">.</span><span class="na">children</span><span class="p">.</span><span class="na">get</span><span class="p">(</span><span class="n">c</span><span class="p">);</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">node</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="kc">null</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                    </span><span class="k">return</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="n">node</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="p">}</span></span></span></code></pre></div>
+</figure>
+
+<p><strong>The <code>endOfWord</code> flag is the whole subtlety.</strong> Without it there is no way to distinguish a stored word from a prefix of one:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">dictionary {&#34;card&#34;}
+</span></span><span class="line"><span class="cl">contains(&#34;car&#34;)       -&gt; false   (the path exists, but no marker)
+</span></span><span class="line"><span class="cl">containsPrefix(&#34;car&#34;) -&gt; true    (the path exists)
+</span></span></code></pre></div><p><code>contains</code> and <code>containsPrefix</code> differ by exactly that one check. Omitting the flag makes every prefix a member, which is the most common trie bug.</p>
+<h2 id="memory-map-of-children-or-array">Memory: map of children or array?<a class="heading-anchor" href="#memory-map-of-children-or-array" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      <th><code>HashMap&lt;Character, Node&gt;</code></th>
+      <th><code>Node[26]</code></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Memory per node</td>
+      <td>~48 bytes + entries</td>
+      <td><strong>~120 bytes, always</strong></td>
+    </tr>
+    <tr>
+      <td>Sparse nodes</td>
+      <td><strong>Cheap</strong></td>
+      <td>Wasteful — 26 null slots</td>
+    </tr>
+    <tr>
+      <td>Dense nodes</td>
+      <td>More overhead per child</td>
+      <td><strong>Cheap</strong></td>
+    </tr>
+    <tr>
+      <td>Alphabet</td>
+      <td><strong>Any</strong> — Unicode, mixed case</td>
+      <td>Fixed, lowercase only</td>
+    </tr>
+    <tr>
+      <td>Child lookup</td>
+      <td>Hash — fast, with overhead</td>
+      <td><strong>Array index — fastest</strong></td>
+    </tr>
+    <tr>
+      <td>Iterate children in order</td>
+      <td>Needs sorting</td>
+      <td><strong>Already ordered</strong></td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The arithmetic that decides it: a trie over n words of average length k has at most <code>n × k</code> nodes, usually far fewer after prefix sharing.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">100 000 English words, average length 8, ~250 000 nodes after sharing
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">map of children:   250 000 x (48 + ~2 entries x 32)  ~= 28 MB
+</span></span><span class="line"><span class="cl">array of 26:       250 000 x 120                      ~= 30 MB
+</span></span></code></pre></div><p>Similar at this size, and they diverge at the extremes: the array wins on a dense lowercase dictionary with fast lookups and ordered children; the map wins on a sparse or large alphabet. For interviews, the map is the safer default because it does not constrain the alphabet, and the examples here use it.</p>
+<h2 id="complexity">Complexity<a class="heading-anchor" href="#complexity" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Operation</th>
+      <th>Time</th>
+      <th>Space</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Insert a word of length k</td>
+      <td>O(k)</td>
+      <td>O(k) new nodes worst case</td>
+    </tr>
+    <tr>
+      <td>Exact search</td>
+      <td>O(k)</td>
+      <td>O(1)</td>
+    </tr>
+    <tr>
+      <td>Prefix existence</td>
+      <td>O(k)</td>
+      <td>O(1)</td>
+    </tr>
+    <tr>
+      <td><strong>All words with a prefix</strong></td>
+      <td>O(k + total output length)</td>
+      <td>O(output)</td>
+    </tr>
+    <tr>
+      <td>Longest common prefix of the set</td>
+      <td>O(length of the answer)</td>
+      <td>O(1)</td>
+    </tr>
+    <tr>
+      <td>Wildcard search, w wildcards</td>
+      <td><strong>O(26^w × k)</strong> worst case</td>
+      <td>O(k) stack</td>
+    </tr>
+    <tr>
+      <td>Build from n words</td>
+      <td>O(n × k)</td>
+      <td>O(n × k) nodes</td>
+    </tr>
+    <tr>
+      <td>Delete a word</td>
+      <td>O(k), plus pruning</td>
+      <td>O(1)</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The wildcard row is the one to flag: each <code>.</code> branches across every child, so a pattern of all wildcards degenerates into a full traversal. <code>&quot;...&quot;</code> over an English dictionary is fine; <code>&quot;.........&quot;</code> is not.</p>
+<h2 id="worked-problems">Worked problems<a class="heading-anchor" href="#worked-problems" aria-label="Link to this section">#</a></h2>
+<h3 id="autocomplete">Autocomplete<a class="heading-anchor" href="#autocomplete" aria-label="Link to this section">#</a></h3>
+<p>Walk to the prefix node, then collect every word below it. The collection is a depth-first traversal with a mutable path and a backtrack:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="n">path</span><span class="p">.</span><span class="na">append</span><span class="p">(</span><span class="n">c</span><span class="p">);</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="n">collect</span><span class="p">(</span><span class="n">child</span><span class="p">,</span><span class="w"> </span><span class="n">path</span><span class="p">,</span><span class="w"> </span><span class="n">out</span><span class="p">);</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="n">path</span><span class="p">.</span><span class="na">deleteCharAt</span><span class="p">(</span><span class="n">path</span><span class="p">.</span><span class="na">length</span><span class="p">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">1</span><span class="p">);</span><span class="w">   </span><span class="c1">// backtrack</span><span class="w">
+</span></span></span></code></pre></div><p>That append/recurse/remove shape is <a href="/coding-patterns/patterns/backtracking/">backtracking</a>, and using a single <code>StringBuilder</code> rather than building a new string per node is what keeps it O(total output) instead of O(output × length).</p>
+<p>Iterating children <strong>in sorted order</strong> gives alphabetical results for free — which an array-of-26 trie provides naturally and a <code>HashMap</code> needs an explicit sort for.</p>
+<p>For a production autocomplete the top-k completions are <strong>cached at each node</strong> rather than collected on demand; see the <a href="https://samirsahoo.github.io/system-design/case-studies/search-autocomplete/" rel="noopener">autocomplete system design</a> for why, and what it costs in memory.</p>
+<h3 id="wildcard-search">Wildcard search<a class="heading-anchor" href="#wildcard-search" aria-label="Link to this section">#</a></h3>
+<p>A <code>.</code> means try every child:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">c</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="sc">&#39;.&#39;</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">Node</span><span class="w"> </span><span class="n">child</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="n">node</span><span class="p">.</span><span class="na">children</span><span class="p">.</span><span class="na">values</span><span class="p">())</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">matches</span><span class="p">(</span><span class="n">child</span><span class="p">,</span><span class="w"> </span><span class="n">pattern</span><span class="p">,</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">1</span><span class="p">))</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="kc">false</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="p">}</span><span class="w">
+</span></span></span></code></pre></div><p>Note what is returned on success: <code>node.endOfWord</code> at the end of the pattern, not <code>true</code>. <code>&quot;c.&quot;</code> must fail on a dictionary of <code>{car, cat}</code> because no two-letter word exists, even though the path <code>c → a</code> does.</p>
+<h3 id="longest-common-prefix">Longest common prefix<a class="heading-anchor" href="#longest-common-prefix" aria-label="Link to this section">#</a></h3>
+<p>Descend while the current node has exactly one child <strong>and</strong> no word ends there:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">node</span><span class="p">.</span><span class="na">children</span><span class="p">.</span><span class="na">size</span><span class="p">()</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">1</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="o">!</span><span class="n">node</span><span class="p">.</span><span class="na">endOfWord</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span><span class="w">
+</span></span></span></code></pre></div><p>The <code>!endOfWord</code> clause is essential. With <code>{&quot;do&quot;, &quot;dog&quot;}</code> the answer is <code>&quot;do&quot;</code>, and the node after <code>o</code> has one child (<code>g</code>) — without the check, the walk continues and wrongly returns <code>&quot;dog&quot;</code>.</p>
+<h3 id="replace-words-with-their-shortest-root">Replace words with their shortest root<a class="heading-anchor" href="#replace-words-with-their-shortest-root" aria-label="Link to this section">#</a></h3>
+<p>Walk each word through the dictionary trie and stop at the <strong>first</strong> <code>endOfWord</code>:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">dictionary {cat, bat, rat}
+</span></span><span class="line"><span class="cl">&#34;cattle&#34;  -&gt; c, a, t -&gt; marker -&gt; &#34;cat&#34;
+</span></span><span class="line"><span class="cl">&#34;was&#34;     -&gt; no &#39;w&#39; child      -&gt; &#34;was&#34; unchanged
+</span></span></code></pre></div><p>Stopping at the first marker is what makes it the <em>shortest</em> root. Continuing to the end of the word would find the longest, which is a different problem.</p>
+<h3 id="word-search-in-a-grid">Word search in a grid<a class="heading-anchor" href="#word-search-in-a-grid" aria-label="Link to this section">#</a></h3>
+<p>The composition worth knowing: a trie plus backtracking over the grid. Without a trie you run one search per dictionary word. With one, you walk the grid <strong>once</strong>, carrying a trie node alongside, and abandon a path the moment the trie has no matching child.</p>
+<p>That pruning is the gain. A grid path spelling <code>&quot;zqx&quot;</code> is abandoned after three characters because no dictionary word starts that way, rather than being tested against every word.</p>
+<h3 id="binary-tries-for-maximum-xor">Binary tries for maximum XOR<a class="heading-anchor" href="#binary-tries-for-maximum-xor" aria-label="Link to this section">#</a></h3>
+<p>Insert each number as its 32-bit path. To maximise <code>x XOR y</code>, walk from the most significant bit preferring the <strong>opposite</strong> bit of <code>x</code> at every step, falling back when that child is absent. O(32) per query, where the pairwise scan is O(n²).</p>
+<p>A useful reminder that a trie need not be over letters — any sequence of symbols works, and bits are a sequence of symbols.</p>
+<h2 id="common-mistakes">Common mistakes<a class="heading-anchor" href="#common-mistakes" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Mistake</th>
+      <th>Consequence</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>No end-of-word marker</strong></td>
+      <td>Every prefix reports as a stored word</td>
+    </tr>
+    <tr>
+      <td><code>contains</code> not checking the marker</td>
+      <td>Same failure</td>
+    </tr>
+    <tr>
+      <td><code>containsPrefix</code> checking the marker</td>
+      <td>Prefixes of stored words report as absent</td>
+    </tr>
+    <tr>
+      <td>Omitting <code>!endOfWord</code> in longest-common-prefix</td>
+      <td>Overshoots past a shorter word</td>
+    </tr>
+    <tr>
+      <td>Building a new string per node when collecting</td>
+      <td>O(output × length) instead of O(output)</td>
+    </tr>
+    <tr>
+      <td>Forgetting to backtrack the path buffer</td>
+      <td>Corrupted accumulated results</td>
+    </tr>
+    <tr>
+      <td>Returning <code>true</code> instead of <code>node.endOfWord</code> at the end of a wildcard match</td>
+      <td>Matches prefixes, not words</td>
+    </tr>
+    <tr>
+      <td>A trie for exact membership only</td>
+      <td>Correct, and far more memory than a hash set</td>
+    </tr>
+    <tr>
+      <td>Unbounded wildcards</td>
+      <td>O(26^w); a long all-wildcard pattern is a full traversal</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--mistake" role="note">
+  <p class="callout__title"><span class="callout__label">Common mistake</span><span class="callout__heading">The one test that catches the marker bug</span></p>
+  <div class="callout__body"><p>Insert <code>&quot;card&quot;</code> only, then check <code>contains(&quot;car&quot;)</code>. It must be <code>false</code> and <code>containsPrefix(&quot;car&quot;)</code> must be <code>true</code>. Any trie that returns <code>true</code> for both has no working end-of-word marker, and every other test will pass.</p></div>
+</aside><h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>What does a trie give you that a hash set does not?</strong> Prefix queries. Both do exact lookup in O(k), but only a trie can enumerate everything under a prefix, find the longest common prefix, match wildcards, or prune a search by prefix. Without a prefix question, the hash set is better and smaller.</p>
+<p><strong>Why is the end-of-word marker necessary?</strong> Because the path for a prefix of a stored word exists in the trie. With <code>{&quot;card&quot;}</code> inserted, the path <code>c → a → r</code> exists but <code>&quot;car&quot;</code> is not a word. The marker is the only thing distinguishing the two.</p>
+<p><strong>How do <code>contains</code> and <code>containsPrefix</code> differ?</strong> By exactly one check: both walk the path, and <code>contains</code> additionally requires <code>endOfWord</code> at the final node.</p>
+<p><strong>Why does longest-common-prefix need the <code>!endOfWord</code> clause?</strong> Because a word can end at a node that still has one child. With <code>{&quot;do&quot;, &quot;dog&quot;}</code>, the answer is <code>&quot;do&quot;</code>; without the check the walk continues through <code>g</code> and returns <code>&quot;dog&quot;</code>.</p>
+<p><strong>What is the worst case for wildcard search?</strong> O(26^w × k) for w wildcards, because each <code>.</code> branches over every child. A pattern that is mostly wildcards degenerates into a full traversal of the trie.</p>
+<p><strong>Map of children or array of 26?</strong> The array is faster, keeps children ordered, and wastes 26 slots per node; the map is compact on sparse nodes and supports any alphabet. At dictionary scale the memory is comparable, so choose by alphabet and by whether ordered iteration is needed.</p>
+<p><strong>How does a trie speed up finding dictionary words in a letter grid?</strong> It turns one search per word into a single grid traversal carrying a trie node, abandoning a path as soon as the trie has no matching child. The pruning is the whole gain.</p>
+<p><strong>Give a non-string use of a trie.</strong> A binary trie over the bits of integers, for maximum-XOR queries: walk from the most significant bit preferring the opposite bit, giving O(32) per query against an O(n²) pairwise scan.</p>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/coding-patterns/patterns/trees/">Trees</a> — a trie is a tree; the traversal shapes transfer</li>
+<li><a href="/coding-patterns/patterns/hash-maps-and-sets/">Hash Maps and Sets</a> — the right choice when there are no prefix queries</li>
+<li><a href="/coding-patterns/patterns/backtracking/">Backtracking</a> — collecting words, and grid search with trie pruning</li>
+<li><a href="/coding-patterns/patterns/bit-manipulation/">Bit Manipulation</a> — binary tries for XOR problems</li>
+<li><a href="https://samirsahoo.github.io/system-design/case-studies/search-autocomplete/" rel="noopener">Search autocomplete system design</a> — the same structure at production scale</li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Edward Fredkin. <em>Trie Memory</em> (CACM, 1960) — the original, and the source of the name.</li>
+<li>Donald Knuth. <em>The Art of Computer Programming</em>, Volume 3, section 6.3 — digital searching.</li>
+<li>Robert Sedgewick and Kevin Wayne. <em>Algorithms</em>, 4th edition, chapter 5 — tries, ternary search tries and the memory comparison.</li>
+<li>Daniel Morrison. <em>PATRICIA — Practical Algorithm To Retrieve Information Coded In Alphanumeric</em> (1968) — the compressed variant used in IP routing.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/trees/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Trees</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/hash-maps-and-sets/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Hash maps and sets</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/backtracking/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Backtracking</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/sliding-windows/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Sliding windows</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/coding-patterns/patterns/two-pointers/">
+        <span class="card__eyebrow">Patterns</span>
+        <span class="card__title">Two pointers</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/coding-patterns/patterns/trees/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Trees</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/coding-patterns/patterns/graphs/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Graphs</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#when-to-reach-for-it">When to reach for it</a></li>
+    <li><a href="#the-template">The template</a></li>
+    <li><a href="#memory-map-of-children-or-array">Memory: map of children or array?</a></li>
+    <li><a href="#complexity">Complexity</a></li>
+    <li><a href="#worked-problems">Worked problems</a>
+      <ul>
+        <li><a href="#autocomplete">Autocomplete</a></li>
+        <li><a href="#wildcard-search">Wildcard search</a></li>
+        <li><a href="#longest-common-prefix">Longest common prefix</a></li>
+        <li><a href="#replace-words-with-their-shortest-root">Replace words with their shortest root</a></li>
+        <li><a href="#word-search-in-a-grid">Word search in a grid</a></li>
+        <li><a href="#binary-tries-for-maximum-xor">Binary tries for maximum XOR</a></li>
+      </ul>
+    </li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">Coding Interview Patterns Knowledge Hub</p>
+      <p>Recognise the pattern. Reach for the template. Know the cost.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/coding-patterns/about/">About &amp; conventions</a></li><li><a href="/coding-patterns/tags/">All tags</a></li>
+      <li><a href="/coding-patterns/index.xml">RSS feed</a></li>
+      <li><a href="/coding-patterns/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/coding-patterns/js/main.min.b8880115c301c86b51e1d59805622e2e67af72ccf988badc1bf4a6835b473b0e.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+</body>
+</html>
