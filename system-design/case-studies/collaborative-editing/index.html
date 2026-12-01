@@ -21,7 +21,7 @@
 <meta name="twitter:description" content="A real-time collaborative document editor designed with the 18-step framework: why naive last-write-wins fails, operational transformation with a central server and revision log, CRDTs as the peer-to-peer alternative, WebSocket sessions per document, presence and cursors, snapshots, offline edits, permissions and scaling by document.">
 <meta name="keywords" content="system-design, case-study, collaboration, operational-transformation, crdt">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"A real-time collaborative document editor designed with the 18-step framework: why naive last-write-wins fails, operational transformation with a central server and revision log, CRDTs as the peer-to-peer alternative, WebSocket sessions per document, presence and cursors, snapshots, offline edits, permissions and scaling by document.","headline":"Designing Collaborative Editing (Google Docs)","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, case-study, collaboration, operational-transformation, crdt","proficiencyLevel":"Advanced","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/case-studies/collaborative-editing/"}
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-12-01","description":"A real-time collaborative document editor designed with the 18-step framework: why naive last-write-wins fails, operational transformation with a central server and revision log, CRDTs as the peer-to-peer alternative, WebSocket sessions per document, presence and cursors, snapshots, offline edits, permissions and scaling by document.","headline":"Designing Collaborative Editing (Google Docs)","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, case-study, collaboration, operational-transformation, crdt","proficiencyLevel":"Advanced","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/case-studies/collaborative-editing/"}
 </script>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/","name":"System Design Case Studies","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/collaborative-editing/","name":"Collaborative Editing","position":3}]}
@@ -170,8 +170,8 @@
       <h1 itemprop="headline">Designing Collaborative Editing (Google Docs)</h1><p class="article__lede" itemprop="description">A real-time collaborative document editor designed with the 18-step framework: why naive last-write-wins fails, operational transformation with a central server and revision log, CRDTs as the peer-to-peer alternative, WebSocket sessions per document, presence and cursors, snapshots, offline edits, permissions and scaling by document.</p>
 <ul class="article-meta" aria-label="Article details">
   <li><span class="badge badge--advanced">Advanced</span></li>
-  <li>5 min read</li>
-  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li>12 min read</li>
+  <li>Reviewed <time datetime="2026-12-01">December 1, 2026</time></li>
   <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/case-study/">#Case-Study</a><a class="tag" href="/system-design/tags/collaboration/">#Collaboration</a><a class="tag" href="/system-design/tags/operational-transformation/">#Operational-Transformation</a><a class="tag" href="/system-design/tags/crdt/">#Crdt</a>
   </li>
 </ul>
@@ -193,12 +193,17 @@
     <li><a href="#operational-transformation-ot">Operational transformation (OT)</a></li>
     <li><a href="#crdts-the-alternative">CRDTs: the alternative</a></li>
     <li><a href="#high-level-architecture">High-level architecture</a></li>
+    <li><a href="#deep-dive-ot-and-crdt-compared-honestly">Deep dive: OT and CRDT compared honestly</a></li>
+    <li><a href="#deep-dive-intention-preservation-not-just-convergence">Deep dive: intention preservation, not just convergence</a></li>
+    <li><a href="#deep-dive-cursors-presence-and-the-rest-of-the-product">Deep dive: cursors, presence and the rest of the product</a></li>
     <li><a href="#offline-editing">Offline editing</a></li>
     <li><a href="#version-history">Version history</a></li>
     <li><a href="#permissions-and-security">Permissions and security</a></li>
     <li><a href="#failure-handling">Failure handling</a></li>
     <li><a href="#trade-offs">Trade-offs</a></li>
     <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#deep-dive-scaling-by-document-and-the-limit-of-that">Deep dive: scaling by document, and the limit of that</a></li>
+    <li><a href="#deep-dive-permissions-that-change-mid-session">Deep dive: permissions that change mid-session</a></li>
     <li><a href="#summary">Summary</a></li>
     <li><a href="#related-topics">Related topics</a></li>
     <li><a href="#references">References</a></li>
@@ -310,6 +315,154 @@
 <li><strong>Snapshots</strong> every N operations make loading fast: load the latest snapshot and replay the log tail.</li>
 <li><strong>Presence and cursors</strong> are ephemeral, broadcast but not persisted, and throttled.</li>
 </ul>
+<h2 id="deep-dive-ot-and-crdt-compared-honestly">Deep dive: OT and CRDT compared honestly<a class="heading-anchor" href="#deep-dive-ot-and-crdt-compared-honestly" aria-label="Link to this section">#</a></h2>
+<p>Both guarantee convergence. They differ in where the complexity sits, and the choice is usually made by the product&rsquo;s requirements rather than by elegance.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      <th><strong>Operational transformation</strong></th>
+      <th><strong>CRDT</strong></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Convergence by</td>
+      <td><strong>Transforming</strong> operations against concurrent ones</td>
+      <td>Making the merge <strong>commutative</strong> by construction</td>
+    </tr>
+    <tr>
+      <td>Needs a central server</td>
+      <td><strong>Effectively yes</strong> — to order operations</td>
+      <td><strong>No</strong> — peer-to-peer works</td>
+    </tr>
+    <tr>
+      <td>Operation size</td>
+      <td>Small: position, length, content</td>
+      <td>Small</td>
+    </tr>
+    <tr>
+      <td><strong>Document size</strong></td>
+      <td>Equal to the text</td>
+      <td><strong>Larger</strong> — per-character metadata</td>
+    </tr>
+    <tr>
+      <td>Correctness burden</td>
+      <td><strong>The transform functions</strong> — O(n²) pairs, hard to prove</td>
+      <td>The data type&rsquo;s algebra, proved once</td>
+    </tr>
+    <tr>
+      <td>Mature ecosystem</td>
+      <td>Yes — decades of production use</td>
+      <td>Yes, and more recent</td>
+    </tr>
+    <tr>
+      <td>Offline for days</td>
+      <td>Painful — a long transform chain</td>
+      <td><strong>Natural</strong></td>
+    </tr>
+    <tr>
+      <td>Undo</td>
+      <td><strong>Well understood</strong></td>
+      <td>Harder; &ldquo;undo&rdquo; is not a CRDT operation</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Two points decide most real choices.</p>
+<p><strong>OT&rsquo;s difficulty is combinatorial.</strong> With <em>k</em> operation types you need a transform function for every ordered pair — insert against insert, insert against delete, delete against delete, and each against formatting operations. Published OT algorithms have had correctness bugs found years after deployment, because the proof obligation grows quadratically with the operation set. Adding a new operation type means writing and proving its transform against every existing one.</p>
+<p><strong>CRDT&rsquo;s cost is metadata, and it accumulates.</strong> Each character carries an identifier, and tombstones for deleted characters cannot be removed while any replica might still reference them. A document edited heavily over years can carry metadata several times the size of its visible text. Garbage collection requires knowing that every replica has seen a deletion — which is straightforward with a central server and genuinely hard without one.</p>
+<p>So: <strong>OT where a server is already required and undo matters</strong> — which is most document editors. <strong>CRDT where offline or peer-to-peer operation is a requirement</strong> — local-first applications, and anything that must work without a server.</p>
+<h2 id="deep-dive-intention-preservation-not-just-convergence">Deep dive: intention preservation, not just convergence<a class="heading-anchor" href="#deep-dive-intention-preservation-not-just-convergence" aria-label="Link to this section">#</a></h2>
+<p>Convergence is the easy half. Every replica agreeing on <code>&quot;abc&quot;</code> is worthless if the user meant <code>&quot;acb&quot;</code>.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">document:  &#34;AC&#34;
+</span></span><span class="line"><span class="cl">user 1 inserts &#34;B&#34; at position 1   -&gt; &#34;ABC&#34;
+</span></span><span class="line"><span class="cl">user 2 inserts &#34;X&#34; at position 1   -&gt; &#34;AXC&#34;
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">both converge to &#34;ABXC&#34; or &#34;AXBC&#34; -- both are convergent
+</span></span><span class="line"><span class="cl">which one preserved intent?
+</span></span></code></pre></div><p>Neither is wrong, and the system has to pick deterministically, which is what a tiebreak on site identifier is for. The cases where intent genuinely breaks are subtler:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Scenario</th>
+      <th>Convergent outcome that violates intent</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Two users bold overlapping ranges</td>
+      <td>One range silently loses its formatting</td>
+    </tr>
+    <tr>
+      <td>One deletes a sentence while another edits a word inside it</td>
+      <td>The edit survives as orphaned characters inside nothing</td>
+    </tr>
+    <tr>
+      <td>One indents a list item, another reorders the list</td>
+      <td>The item lands at the wrong nesting level</td>
+    </tr>
+    <tr>
+      <td>Two users type at the same position</td>
+      <td>Characters interleave: <code>&quot;HWeolrllod&quot;</code></td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>That last one is the recognisable failure, and it is why <strong>operations are applied at character granularity but tiebroken by site id rather than by arrival</strong> — interleaving happens when concurrent runs are merged character by character instead of being kept contiguous. Modern CRDT text types specifically address it, and the earlier ones did not.</p>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">The hard requirement is not convergence</span></p>
+  <div class="callout__body"><p>Any deterministic merge rule converges — including &ldquo;last writer wins on the whole document&rdquo;, which converges by destroying one user&rsquo;s work. The requirement is convergence <strong>plus</strong> preserving what each user was trying to do, and that is what makes this problem hard rather than merely fiddly.</p></div>
+</aside><h2 id="deep-dive-cursors-presence-and-the-rest-of-the-product">Deep dive: cursors, presence and the rest of the product<a class="heading-anchor" href="#deep-dive-cursors-presence-and-the-rest-of-the-product" aria-label="Link to this section">#</a></h2>
+<p>The merge algorithm is perhaps half the system. The other half is what makes it feel collaborative, and it has its own engineering.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Feature</th>
+      <th>Mechanism</th>
+      <th>Cost</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Remote cursors</strong></td>
+      <td>Positions broadcast on change, <strong>transformed</strong> by every incoming operation</td>
+      <td>High message rate; the transform is the same machinery as for edits</td>
+    </tr>
+    <tr>
+      <td><strong>Selections</strong></td>
+      <td>A range, transformed the same way</td>
+      <td>As above</td>
+    </tr>
+    <tr>
+      <td>Presence</td>
+      <td>Who is in the document, via a heartbeat on the connection</td>
+      <td>Low; TTL-based cleanup</td>
+    </tr>
+    <tr>
+      <td>Typing indicators</td>
+      <td>Debounced flag</td>
+      <td>Low</td>
+    </tr>
+    <tr>
+      <td>Comments anchored to text</td>
+      <td>A range that must survive edits around it</td>
+      <td><strong>Anchors drift or orphan</strong> when the text they point at is deleted</td>
+    </tr>
+    <tr>
+      <td>Version history</td>
+      <td>Periodic snapshots plus the operation log</td>
+      <td>Storage; snapshot interval is the trade</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Cursor positions must be transformed, not just forwarded.</strong> A cursor at position 50 is at position 51 after someone inserts a character before it. Sending the raw number means every remote cursor drifts as soon as anyone types above it — a visible, constant wrongness, and the single most common bug in a first implementation.</p>
+<p><strong>Comment anchors are the hardest of these.</strong> A comment on &ldquo;the third paragraph&rdquo; must stay attached when text is inserted before it, and has nowhere to go when that paragraph is deleted. The usual resolution is to anchor to character identifiers rather than offsets — which CRDTs provide naturally and OT does not — and to mark a comment orphaned rather than silently relocating it.</p>
+<p><strong>Version history costs storage and bounds recovery.</strong> The operation log is the source of truth; snapshots make opening a document fast. Snapshot every <em>n</em> operations and keep the log between snapshots, and the trade is explicit: more frequent snapshots mean faster loads and more storage, and the log length between them is how much work replay costs after a crash.</p>
 <h2 id="offline-editing">Offline editing<a class="heading-anchor" href="#offline-editing" aria-label="Link to this section">#</a></h2>
 <p>Clients queue local operations with their base revision. On reconnect they send the queue; the server transforms them against everything that happened meanwhile. Long offline periods produce large transformations; CRDT-based designs handle this more naturally.</p>
 <h2 id="version-history">Version history<a class="heading-anchor" href="#version-history" aria-label="Link to this section">#</a></h2>
@@ -328,6 +481,71 @@
 <p><strong>How do two users editing the same word converge?</strong> The server totally orders the operations and transforms the later one against the earlier, so both clients apply equivalent changes.</p>
 <p><strong>How would you support 1,000 viewers of a live document?</strong> Fan out operations through a broadcast tier separate from the collab owner; viewers do not send operations.</p>
 <p><strong>Why not just lock paragraphs?</strong> Locks block collaboration, need lock timeouts and fail offline; OT and CRDTs let everyone edit concurrently.</p>
+<h2 id="deep-dive-scaling-by-document-and-the-limit-of-that">Deep dive: scaling by document, and the limit of that<a class="heading-anchor" href="#deep-dive-scaling-by-document-and-the-limit-of-that" aria-label="Link to this section">#</a></h2>
+<p>Documents are independent, so the system scales horizontally by routing each document to one owning server — which is both the main simplification and the main constraint.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Property</th>
+      <th>Consequence</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>One owner per document</td>
+      <td>Ordering is trivial; no distributed consensus per edit</td>
+    </tr>
+    <tr>
+      <td>Documents are independent</td>
+      <td>Add servers to serve more documents, linearly</td>
+    </tr>
+    <tr>
+      <td><strong>A single document is bounded by one server</strong></td>
+      <td>A document with thousands of concurrent editors has no horizontal escape</td>
+    </tr>
+    <tr>
+      <td>Ownership transfers on failure</td>
+      <td>A lease and a replay of snapshot plus log tail</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The limit is real and worth stating in a design: <strong>a document is a single-writer system by construction.</strong> Mitigations, in order of how much they change the product:</p>
+<ul>
+<li><strong>Separate the viewer fan-out from the editor path.</strong> Thousands of read-only viewers do not need the owning server; broadcast operations through a fan-out tier, as in a <a href="/system-design/case-studies/chat-system/">chat system</a>&rsquo;s channel fan-out.</li>
+<li><strong>Throttle presence and cursor traffic</strong>, which dominates message volume once editor count rises — batch at 10–20 updates per second rather than per keystroke.</li>
+<li><strong>Partition the document itself</strong> into independently owned sections. This works for a spreadsheet or a design canvas, where edits are spatially separable, and badly for prose, where an edit can span the whole document.</li>
+</ul>
+<p>Failure handling follows from the lease: when an owner dies, its lease expires, another server loads the latest snapshot and replays the log tail, and clients reconnect and resend unacknowledged operations, deduplicated by client operation id. The visible cost is a pause of a few seconds — and the reason clients must retain unacknowledged operations rather than assuming they landed.</p>
+<h2 id="deep-dive-permissions-that-change-mid-session">Deep dive: permissions that change mid-session<a class="heading-anchor" href="#deep-dive-permissions-that-change-mid-session" aria-label="Link to this section">#</a></h2>
+<p>Access is not checked once. A collaborator&rsquo;s permission can be revoked while their editor is open and their WebSocket is live, so the check has to run in two places.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Check point</th>
+      <th>Catches</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Session join</strong></td>
+      <td>Someone who never had access</td>
+    </tr>
+    <tr>
+      <td><strong>Every incoming operation</strong></td>
+      <td>Someone whose access was <strong>revoked mid-session</strong></td>
+    </tr>
+    <tr>
+      <td>Fan-out of operations</td>
+      <td>Nothing — a viewer may receive, just not send</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Checking only at join leaves a revoked editor writing to the document until they reload, which can be hours. Checking per operation costs a cached authorisation lookup per edit, which is why the permission is cached on the owning server with a short TTL and invalidated explicitly when an access-control change is made — the one place where explicit invalidation is worth its cost, because the staleness window is a security window.</p>
+<p>Viewers are the asymmetric case: they receive the broadcast stream and their operations are rejected, so downgrading an editor to a viewer need not disconnect them.</p>
 <h2 id="summary">Summary<a class="heading-anchor" href="#summary" aria-label="Link to this section">#</a></h2>
 <ul>
 <li>Convergence of concurrent edits is the core problem.</li>
@@ -410,12 +628,17 @@
     <li><a href="#operational-transformation-ot">Operational transformation (OT)</a></li>
     <li><a href="#crdts-the-alternative">CRDTs: the alternative</a></li>
     <li><a href="#high-level-architecture">High-level architecture</a></li>
+    <li><a href="#deep-dive-ot-and-crdt-compared-honestly">Deep dive: OT and CRDT compared honestly</a></li>
+    <li><a href="#deep-dive-intention-preservation-not-just-convergence">Deep dive: intention preservation, not just convergence</a></li>
+    <li><a href="#deep-dive-cursors-presence-and-the-rest-of-the-product">Deep dive: cursors, presence and the rest of the product</a></li>
     <li><a href="#offline-editing">Offline editing</a></li>
     <li><a href="#version-history">Version history</a></li>
     <li><a href="#permissions-and-security">Permissions and security</a></li>
     <li><a href="#failure-handling">Failure handling</a></li>
     <li><a href="#trade-offs">Trade-offs</a></li>
     <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#deep-dive-scaling-by-document-and-the-limit-of-that">Deep dive: scaling by document, and the limit of that</a></li>
+    <li><a href="#deep-dive-permissions-that-change-mid-session">Deep dive: permissions that change mid-session</a></li>
     <li><a href="#summary">Summary</a></li>
     <li><a href="#related-topics">Related topics</a></li>
     <li><a href="#references">References</a></li>

@@ -21,7 +21,7 @@
 <meta name="twitter:description" content="What the CAP theorem actually says (and what it does not), why &#39;pick two of three&#39; is misleading, CP versus AP systems during a partition, the latency-consistency trade-off that PACELC adds for normal operation, tunable consistency, and how to use these ideas in a system design discussion.">
 <meta name="keywords" content="system-design, cap-theorem, consistency, availability, distributed-systems">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"What the CAP theorem actually says (and what it does not), why 'pick two of three' is misleading, CP versus AP systems during a partition, the latency-consistency trade-off that PACELC adds for normal operation, tunable consistency, and how to use these ideas in a system design discussion.","headline":"CAP Theorem and PACELC","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, cap-theorem, consistency, availability, distributed-systems","proficiencyLevel":"Intermediate","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/building-blocks/cap-theorem-and-pacelc/"}
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-12-01","description":"What the CAP theorem actually says (and what it does not), why 'pick two of three' is misleading, CP versus AP systems during a partition, the latency-consistency trade-off that PACELC adds for normal operation, tunable consistency, and how to use these ideas in a system design discussion.","headline":"CAP Theorem and PACELC","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, cap-theorem, consistency, availability, distributed-systems","proficiencyLevel":"Intermediate","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/building-blocks/cap-theorem-and-pacelc/"}
 </script>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/","name":"System Design Building Blocks","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/cap-theorem-and-pacelc/","name":"CAP and PACELC","position":3}]}
@@ -170,8 +170,8 @@
       <h1 itemprop="headline">CAP Theorem and PACELC</h1><p class="article__lede" itemprop="description">What the CAP theorem actually says (and what it does not), why &#39;pick two of three&#39; is misleading, CP versus AP systems during a partition, the latency-consistency trade-off that PACELC adds for normal operation, tunable consistency, and how to use these ideas in a system design discussion.</p>
 <ul class="article-meta" aria-label="Article details">
   <li><span class="badge badge--intermediate">Intermediate</span></li>
-  <li>5 min read</li>
-  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li>11 min read</li>
+  <li>Reviewed <time datetime="2026-12-01">December 1, 2026</time></li>
   <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/cap-theorem/">#Cap-Theorem</a><a class="tag" href="/system-design/tags/consistency/">#Consistency</a><a class="tag" href="/system-design/tags/availability/">#Availability</a><a class="tag" href="/system-design/tags/distributed-systems/">#Distributed-Systems</a>
   </li>
 </ul>
@@ -188,8 +188,13 @@
     <li><a href="#what-cap-does-not-say">What CAP does not say</a></li>
     <li><a href="#pacelc-latency-versus-consistency">PACELC: latency versus consistency</a></li>
     <li><a href="#using-cap-and-pacelc-in-a-design-discussion">Using CAP and PACELC in a design discussion</a></li>
+    <li><a href="#deep-dive-the-consistency-models-cap-flattens">Deep dive: the consistency models CAP flattens</a></li>
+    <li><a href="#deep-dive-quorums-as-the-tunable-dial">Deep dive: quorums as the tunable dial</a></li>
+    <li><a href="#deep-dive-what-a-partition-actually-looks-like">Deep dive: what a partition actually looks like</a></li>
     <li><a href="#common-mistakes">Common mistakes</a></li>
     <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#deep-dive-what-the-theorem-does-not-say">Deep dive: what the theorem does not say</a></li>
+    <li><a href="#deep-dive-choosing-per-operation-with-the-question-that-decides-it">Deep dive: choosing per operation, with the question that decides it</a></li>
     <li><a href="#related-topics">Related topics</a></li>
     <li><a href="#references">References</a></li>
   </ul>
@@ -315,7 +320,159 @@
 <li><strong>State the latency cost</strong> of strong consistency, especially across regions (a cross-continent quorum adds ~100 ms).</li>
 <li><strong>Mention mitigations:</strong> read-your-writes routing, idempotent retries, conflict resolution (CRDTs), and reconciliation jobs.</li>
 </ol>
-<h2 id="common-mistakes">Common mistakes<a class="heading-anchor" href="#common-mistakes" aria-label="Link to this section">#</a></h2>
+<h2 id="deep-dive-the-consistency-models-cap-flattens">Deep dive: the consistency models CAP flattens<a class="heading-anchor" href="#deep-dive-the-consistency-models-cap-flattens" aria-label="Link to this section">#</a></h2>
+<p>CAP&rsquo;s &ldquo;C&rdquo; is <strong>linearizability</strong> — the strongest single-object guarantee. Treating consistency as one binary property is why CAP is so often misapplied, because real systems choose from a spectrum, and the cost falls steeply as you move down it.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Model</th>
+      <th>Guarantee</th>
+      <th>Needs coordination</th>
+      <th>Example use</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Linearizable</strong></td>
+      <td>Every read sees the latest completed write, as if one copy existed</td>
+      <td><strong>Per operation</strong></td>
+      <td>Account balance, inventory decrement, unique-name claim</td>
+    </tr>
+    <tr>
+      <td>Sequential</td>
+      <td>All nodes observe operations in one shared order</td>
+      <td>Ordered log or leader</td>
+      <td>Audit trails, event streams</td>
+    </tr>
+    <tr>
+      <td><strong>Causal</strong></td>
+      <td>Causally related operations are ordered; concurrent ones may differ per observer</td>
+      <td>Version vectors, no consensus</td>
+      <td>Comments under a post, collaborative edits</td>
+    </tr>
+    <tr>
+      <td><strong>Read-your-writes</strong></td>
+      <td>A client always sees its own writes</td>
+      <td>Route that client&rsquo;s reads to a caught-up replica</td>
+      <td>Profile edits, post-then-view</td>
+    </tr>
+    <tr>
+      <td>Monotonic reads</td>
+      <td>A client never sees time run backwards</td>
+      <td>Sticky routing to one replica</td>
+      <td>Feeds, dashboards, leaderboards</td>
+    </tr>
+    <tr>
+      <td><strong>Eventual</strong></td>
+      <td>Replicas converge, given time and no new writes</td>
+      <td>None</td>
+      <td>View counts, search indexes, analytics</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Two points that matter in a design discussion.</p>
+<p><strong>Causal consistency is the strongest model available without consensus.</strong> That makes it the sweet spot for a great deal of collaborative and social functionality: it is cheap, it is available under partition, and it still prevents the anomalies users actually notice — a reply appearing before the comment it answers.</p>
+<p><strong>Read-your-writes is usually what people mean by &ldquo;strongly consistent&rdquo;.</strong> When a product owner says a change must be visible immediately, they almost always mean <em>to the person who made it</em>, not to every user globally. That is a per-client guarantee costing a routing rule, not a per-operation guarantee costing a consensus round. Establishing which one is required is the single most useful clarifying question in this area.</p>
+<h2 id="deep-dive-quorums-as-the-tunable-dial">Deep dive: quorums as the tunable dial<a class="heading-anchor" href="#deep-dive-quorums-as-the-tunable-dial" aria-label="Link to this section">#</a></h2>
+<p>Leaderless replication exposes the trade as three numbers — N replicas, W acknowledgements to write, R responses to read:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>N</th>
+      <th>W</th>
+      <th>R</th>
+      <th><code>W+R&gt;N</code>?</th>
+      <th>Survives</th>
+      <th>Reads see the latest acknowledged write</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>3</td>
+      <td>1</td>
+      <td>1</td>
+      <td>No</td>
+      <td>2 node failures either side</td>
+      <td><strong>No</strong></td>
+    </tr>
+    <tr>
+      <td>3</td>
+      <td>2</td>
+      <td>2</td>
+      <td><strong>Yes</strong></td>
+      <td>1 failure on both paths</td>
+      <td><strong>Yes</strong></td>
+    </tr>
+    <tr>
+      <td>3</td>
+      <td>3</td>
+      <td>1</td>
+      <td>Yes</td>
+      <td>Reads survive 2 failures; <strong>writes need all 3</strong></td>
+      <td>Yes</td>
+    </tr>
+    <tr>
+      <td>3</td>
+      <td>1</td>
+      <td>3</td>
+      <td>Yes</td>
+      <td>Writes survive 2 failures; <strong>reads need all 3</strong></td>
+      <td>Yes</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><code>W=R=2</code> is the usual choice because it is the only overlapping configuration tolerating one failure on <em>both</em> paths. The others trade one side&rsquo;s availability for the other&rsquo;s.</p>
+<p>What the overlap actually buys, stated precisely: the read set and write set must share a node, and that node saw the latest acknowledged write. It does <strong>not</strong> provide linearizability — a write that failed with fewer than W acknowledgements may still sit on one replica and be returned by a later read, and concurrent writes have no defined order. See <a href="/system-design/case-studies/distributed-key-value-store/">distributed key-value store</a> for the full treatment.</p>
+<p>And <strong>sloppy quorums suspend the guarantee</strong>. To keep writes available during a partition, a system may accept them on any W reachable nodes, including nodes that do not own the key, with hinted handoff to deliver them later. That restores availability and means <code>W+R&gt;N</code> holds only once the hints are delivered — worth saying whenever hinted handoff is mentioned.</p>
+<h2 id="deep-dive-what-a-partition-actually-looks-like">Deep dive: what a partition actually looks like<a class="heading-anchor" href="#deep-dive-what-a-partition-actually-looks-like" aria-label="Link to this section">#</a></h2>
+<p>CAP&rsquo;s &ldquo;partition&rdquo; suggests a clean split into two halves. Real failures are messier, and the messier ones are harder to handle:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Failure</th>
+      <th>Behaviour</th>
+      <th>Why it is worse than a clean split</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Clean split</td>
+      <td>Two groups, no traffic between them</td>
+      <td>The textbook case; majority quorum handles it</td>
+    </tr>
+    <tr>
+      <td><strong>Asymmetric partition</strong></td>
+      <td>A can reach B, B cannot reach A</td>
+      <td>Failure detectors disagree about who is dead</td>
+    </tr>
+    <tr>
+      <td><strong>Grey failure</strong></td>
+      <td>Packets flow, with 40% loss and seconds of latency</td>
+      <td>Nodes are &ldquo;up&rdquo; by every health check and useless in practice</td>
+    </tr>
+    <tr>
+      <td>Slow node</td>
+      <td>Responds in 30 s instead of 5 ms</td>
+      <td>Indistinguishable from a partition, and it rejoins</td>
+    </tr>
+    <tr>
+      <td>Clock skew</td>
+      <td>Timestamps disagree by minutes</td>
+      <td>Breaks last-write-wins silently</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>A slow node is indistinguishable from a dead one.</strong> That is the fundamental limit — no timeout can tell them apart — and it is why consensus protocols use leases and fencing tokens rather than trusting a liveness check. A leader that was partitioned must be unable to act on its stale belief that it is still leader.</p>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">The practical reframing</span></p>
+  <div class="callout__body"><p>CAP is a proof about an impossibility, and it is a poor design tool. The useful questions are: <strong>what consistency does each operation need</strong> (almost never linearizability for all of them), <strong>what latency does the normal case have to meet</strong> (PACELC&rsquo;s else branch, which is where the system spends its life), and <strong>what does the system do when a node is slow rather than dead</strong> (which is the failure you will actually get).</p></div>
+</aside><h2 id="common-mistakes">Common mistakes<a class="heading-anchor" href="#common-mistakes" aria-label="Link to this section">#</a></h2>
 <aside class="callout callout--mistake" role="note">
   <p class="callout__title"><span class="callout__label">Common mistake</span><span class="callout__heading">Claiming a system is &ldquo;CA&rdquo;</span></p>
   <div class="callout__body"><p>Any system communicating over a network must handle partitions. &ldquo;CA&rdquo; usually means &ldquo;a single-node database&rdquo;, which is not distributed at all.</p></div>
@@ -335,6 +492,96 @@ The trade-off during normal operation: even without partitions, stronger consist
 CP: ZooKeeper or etcd. AP: Cassandra or DynamoDB with default settings.</p>
 <p><strong>Which data in an e-commerce system needs CP behaviour?</strong>
 Inventory decrements, payments and balances, and unique identifiers; product reviews and recommendations can be AP.</p>
+<h2 id="deep-dive-what-the-theorem-does-not-say">Deep dive: what the theorem does not say<a class="heading-anchor" href="#deep-dive-what-the-theorem-does-not-say" aria-label="Link to this section">#</a></h2>
+<p>CAP is quoted more often than it is applied correctly, and the misreadings all lead somewhere expensive.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Misreading</th>
+      <th>What is actually true</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>&ldquo;Pick two of three&rdquo;</td>
+      <td><strong>P is not optional</strong> — networks partition whether you plan for it or not. The choice is C or A <strong>during</strong> a partition</td>
+    </tr>
+    <tr>
+      <td>&ldquo;This database is AP&rdquo;</td>
+      <td>A database offers <strong>both</strong>, per operation. The same cluster runs a quorum read (C) and a local read (A)</td>
+    </tr>
+    <tr>
+      <td>&ldquo;CP means correct&rdquo;</td>
+      <td>CP means <em>linearizable</em>. A CP system still returns stale data if you read from the wrong place</td>
+    </tr>
+    <tr>
+      <td>&ldquo;AP means lost data&rdquo;</td>
+      <td>AP means temporarily divergent, then reconciled. Nothing is lost if the merge is well defined</td>
+    </tr>
+    <tr>
+      <td>&ldquo;CAP covers latency&rdquo;</td>
+      <td>It does not — which is exactly the gap <strong>PACELC</strong> fills</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The practical reframing: <strong>the granularity of the choice is the operation, not the system</strong>. In one application, &ldquo;has this user paid?&rdquo; wants a quorum read and &ldquo;what is this user&rsquo;s display name?&rdquo; does not, and both can run against the same cluster with different consistency levels.</p>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">Availability in CAP is not uptime</span></p>
+  <div class="callout__body"><p>CAP availability means <strong>every request to a non-failed node returns a non-error response</strong>. A node that returns &ldquo;I cannot reach a quorum, try later&rdquo; is unavailable in CAP terms even though the process is running and healthy. That is why a CP system&rsquo;s dashboards can look green while clients see errors — and why &ldquo;available&rdquo; in a service-level objective and &ldquo;available&rdquo; in CAP are different words.</p></div>
+</aside><h2 id="deep-dive-choosing-per-operation-with-the-question-that-decides-it">Deep dive: choosing per operation, with the question that decides it<a class="heading-anchor" href="#deep-dive-choosing-per-operation-with-the-question-that-decides-it" aria-label="Link to this section">#</a></h2>
+<p>The useful discipline is to ask, for each operation: <strong>what does a stale or divergent answer cost?</strong></p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Operation</th>
+      <th>Stale answer costs</th>
+      <th>Choice</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Read a product description</td>
+      <td>Nothing noticeable</td>
+      <td><strong>Availability</strong>, local read</td>
+    </tr>
+    <tr>
+      <td>Read a follower count</td>
+      <td>A slightly wrong number</td>
+      <td><strong>Availability</strong></td>
+    </tr>
+    <tr>
+      <td>Read an account balance for display</td>
+      <td>Mild confusion</td>
+      <td>Availability, with the timestamp shown</td>
+    </tr>
+    <tr>
+      <td><strong>Check a balance before a withdrawal</strong></td>
+      <td><strong>Money created</strong></td>
+      <td><strong>Consistency</strong>, quorum read</td>
+    </tr>
+    <tr>
+      <td><strong>Claim a unique username</strong></td>
+      <td>Two users with one name</td>
+      <td><strong>Consistency</strong>, conditional write</td>
+    </tr>
+    <tr>
+      <td><strong>Decrement last-unit inventory</strong></td>
+      <td>An oversell to apologise for</td>
+      <td><strong>Consistency</strong></td>
+    </tr>
+    <tr>
+      <td>Append to an audit log</td>
+      <td>Nothing — ordering is by timestamp</td>
+      <td>Availability</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The pattern across the consistency rows: <strong>every one is a read that a write depends on</strong>. That is the test. A read whose result is only displayed can be stale; a read whose result decides a write cannot, because the decision outlives the staleness.</p>
+<p>And the cheaper alternative worth naming: many apparent consistency requirements dissolve into a <strong>conditional write</strong>. Instead of reading the balance and then writing, write with the expected balance as a condition and let the store reject a conflict. That is one round trip, needs no distributed lock, and is correct under concurrency — which is why <code>UPDATE ... WHERE balance = :expected</code> appears throughout the case studies in this hub.</p>
 <h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
 <ul>
 <li><a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/consistency-and-consensus/" rel="noopener">Consistency and Consensus</a></li>
@@ -411,8 +658,13 @@ Inventory decrements, payments and balances, and unique identifiers; product rev
     <li><a href="#what-cap-does-not-say">What CAP does not say</a></li>
     <li><a href="#pacelc-latency-versus-consistency">PACELC: latency versus consistency</a></li>
     <li><a href="#using-cap-and-pacelc-in-a-design-discussion">Using CAP and PACELC in a design discussion</a></li>
+    <li><a href="#deep-dive-the-consistency-models-cap-flattens">Deep dive: the consistency models CAP flattens</a></li>
+    <li><a href="#deep-dive-quorums-as-the-tunable-dial">Deep dive: quorums as the tunable dial</a></li>
+    <li><a href="#deep-dive-what-a-partition-actually-looks-like">Deep dive: what a partition actually looks like</a></li>
     <li><a href="#common-mistakes">Common mistakes</a></li>
     <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#deep-dive-what-the-theorem-does-not-say">Deep dive: what the theorem does not say</a></li>
+    <li><a href="#deep-dive-choosing-per-operation-with-the-question-that-decides-it">Deep dive: choosing per operation, with the question that decides it</a></li>
     <li><a href="#related-topics">Related topics</a></li>
     <li><a href="#references">References</a></li>
   </ul>

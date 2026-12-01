@@ -21,7 +21,7 @@
 <meta name="twitter:description" content="Reducing the risk of releasing software: big-bang multi-service deployment, rolling updates, blue-green switches, canary releases with automated analysis, A/B testing, shadow traffic and feature flags — cost, rollback speed and risk compared, plus database changes and backward compatibility during deployments.">
 <meta name="keywords" content="system-design, deployment, devops, reliability, ci-cd">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"Reducing the risk of releasing software: big-bang multi-service deployment, rolling updates, blue-green switches, canary releases with automated analysis, A/B testing, shadow traffic and feature flags — cost, rollback speed and risk compared, plus database changes and backward compatibility during deployments.","headline":"Deployment Strategies: Rolling, Blue-Green, Canary and Feature Flags","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, deployment, devops, reliability, ci-cd","proficiencyLevel":"Intermediate","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/building-blocks/deployment-strategies/"}
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-12-01","description":"Reducing the risk of releasing software: big-bang multi-service deployment, rolling updates, blue-green switches, canary releases with automated analysis, A/B testing, shadow traffic and feature flags — cost, rollback speed and risk compared, plus database changes and backward compatibility during deployments.","headline":"Deployment Strategies: Rolling, Blue-Green, Canary and Feature Flags","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, deployment, devops, reliability, ci-cd","proficiencyLevel":"Intermediate","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/building-blocks/deployment-strategies/"}
 </script>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/","name":"System Design Building Blocks","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/deployment-strategies/","name":"Deployment strategies","position":3}]}
@@ -170,8 +170,8 @@
       <h1 itemprop="headline">Deployment Strategies: Rolling, Blue-Green, Canary and Feature Flags</h1><p class="article__lede" itemprop="description">Reducing the risk of releasing software: big-bang multi-service deployment, rolling updates, blue-green switches, canary releases with automated analysis, A/B testing, shadow traffic and feature flags — cost, rollback speed and risk compared, plus database changes and backward compatibility during deployments.</p>
 <ul class="article-meta" aria-label="Article details">
   <li><span class="badge badge--intermediate">Intermediate</span></li>
-  <li>5 min read</li>
-  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li>11 min read</li>
+  <li>Reviewed <time datetime="2026-12-01">December 1, 2026</time></li>
   <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/deployment/">#Deployment</a><a class="tag" href="/system-design/tags/devops/">#Devops</a><a class="tag" href="/system-design/tags/reliability/">#Reliability</a><a class="tag" href="/system-design/tags/ci-cd/">#Ci-Cd</a>
   </li>
 </ul>
@@ -193,9 +193,13 @@
     <li><a href="#canary-releases">Canary releases</a></li>
     <li><a href="#feature-flags">Feature flags</a></li>
     <li><a href="#database-changes-during-deployment">Database changes during deployment</a></li>
+    <li><a href="#deep-dive-backward-compatible-schema-changes">Deep dive: backward-compatible schema changes</a></li>
+    <li><a href="#deep-dive-rollback-is-the-feature">Deep dive: rollback is the feature</a></li>
+    <li><a href="#deep-dive-what-to-watch-during-a-ramp-and-when-to-stop">Deep dive: what to watch during a ramp, and when to stop</a></li>
     <li><a href="#choosing">Choosing</a></li>
     <li><a href="#common-mistakes">Common mistakes</a></li>
     <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#deep-dive-choosing-a-strategy-from-the-constraints">Deep dive: choosing a strategy from the constraints</a></li>
     <li><a href="#related-topics">Related topics</a></li>
     <li><a href="#references">References</a></li>
   </ul>
@@ -304,6 +308,242 @@
 <li><strong>Contract:</strong> stop writing the old structure, then drop it in a later release.</li>
 </ol>
 <p>The same compatibility rules apply to API payloads and messages; see <a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/encoding-and-schema-evolution/" rel="noopener">Encoding and Schema Evolution</a> and <a href="https://samirsahoo.github.io/design-patterns-hub/spring/data/auditing-and-migrations/" rel="noopener">Auditing and Migrations</a>.</p>
+<h2 id="deep-dive-backward-compatible-schema-changes">Deep dive: backward-compatible schema changes<a class="heading-anchor" href="#deep-dive-backward-compatible-schema-changes" aria-label="Link to this section">#</a></h2>
+<p>The constraint nobody can deploy around: during any rolling release, <strong>old and new code run simultaneously against the same database</strong>. A migration that only the new code understands breaks the old code still serving traffic.</p>
+<p>So every schema change is split into stages, each independently deployable. The canonical case — renaming a column:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Stage</th>
+      <th>Database</th>
+      <th>Code</th>
+      <th>Safe to roll back?</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>1</td>
+      <td>Add the new column, nullable</td>
+      <td>Unchanged</td>
+      <td>Yes</td>
+    </tr>
+    <tr>
+      <td>2</td>
+      <td>—</td>
+      <td>Write <strong>both</strong>, read the old</td>
+      <td>Yes</td>
+    </tr>
+    <tr>
+      <td>3</td>
+      <td>Backfill the new column</td>
+      <td>Unchanged</td>
+      <td>Yes</td>
+    </tr>
+    <tr>
+      <td>4</td>
+      <td>—</td>
+      <td>Write both, read the <strong>new</strong></td>
+      <td>Yes</td>
+    </tr>
+    <tr>
+      <td>5</td>
+      <td>—</td>
+      <td>Write <strong>only</strong> the new</td>
+      <td>Yes</td>
+    </tr>
+    <tr>
+      <td>6</td>
+      <td>Drop the old column</td>
+      <td>Unchanged</td>
+      <td><strong>No</strong></td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Six deployments to rename a column. That is the actual cost of zero-downtime, and it is why experienced teams avoid renames rather than performing them.</p>
+<p>The rules that generalise:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Change</th>
+      <th>Safe?</th>
+      <th>Note</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Add</strong> a nullable column</td>
+      <td><strong>Yes</strong></td>
+      <td>The default safe change</td>
+    </tr>
+    <tr>
+      <td>Add a column with a default</td>
+      <td>Usually</td>
+      <td>On some engines this rewrites the whole table and locks it</td>
+    </tr>
+    <tr>
+      <td><strong>Add</strong> an index</td>
+      <td>Yes, <strong>concurrently</strong></td>
+      <td>A plain <code>CREATE INDEX</code> locks writes; always use the concurrent form</td>
+    </tr>
+    <tr>
+      <td>Add a table</td>
+      <td>Yes</td>
+      <td></td>
+    </tr>
+    <tr>
+      <td><strong>Drop</strong> a column</td>
+      <td><strong>No</strong> — expand/contract</td>
+      <td>Old code still selects it</td>
+    </tr>
+    <tr>
+      <td><strong>Rename</strong> anything</td>
+      <td><strong>No</strong> — expand/contract</td>
+      <td>Six stages, as above</td>
+    </tr>
+    <tr>
+      <td>Narrow a type or add <code>NOT NULL</code></td>
+      <td><strong>No</strong></td>
+      <td>Old code writes values that now fail</td>
+    </tr>
+    <tr>
+      <td>Widen a type</td>
+      <td>Usually yes</td>
+      <td></td>
+    </tr>
+    <tr>
+      <td>Add a foreign key or unique constraint</td>
+      <td><strong>No</strong></td>
+      <td>Old code writes rows that violate it</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--warning" role="note">
+  <p class="callout__title"><span class="callout__label">Warning</span><span class="callout__heading">The expand/contract rule</span></p>
+  <div class="callout__body"><p><strong>Expand first, contract last, and never in the same release.</strong> Add the new thing, migrate the readers, migrate the writers, then remove the old thing — with a deployment boundary between each step. A single release that adds a column and makes it required is a guaranteed outage during the rollout window, however brief that window is.</p></div>
+</aside><p><strong>Long-running migrations need their own handling.</strong> Backfilling 500 million rows in one statement holds locks for hours. Do it in batches with a bounded rate, tracking progress so it can be resumed, and keep it out of the deployment&rsquo;s critical path entirely — the deploy must not wait for it.</p>
+<h2 id="deep-dive-rollback-is-the-feature">Deep dive: rollback is the feature<a class="heading-anchor" href="#deep-dive-rollback-is-the-feature" aria-label="Link to this section">#</a></h2>
+<p>A deployment strategy is judged by how fast it reverses, not how fast it ships.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Strategy</th>
+      <th>Rollback mechanism</th>
+      <th>Time to full rollback</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Rolling</td>
+      <td>Redeploy the previous version</td>
+      <td><strong>Minutes</strong> — as slow as the roll forward</td>
+    </tr>
+    <tr>
+      <td><strong>Blue-green</strong></td>
+      <td>Switch the router back</td>
+      <td><strong>Seconds</strong></td>
+    </tr>
+    <tr>
+      <td><strong>Canary</strong></td>
+      <td>Stop the ramp, drain the canary</td>
+      <td><strong>Seconds</strong> — and only a small share was ever exposed</td>
+    </tr>
+    <tr>
+      <td>Feature flag</td>
+      <td>Flip the flag</td>
+      <td><strong>Seconds, no deploy at all</strong></td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Rolling back a rolling update is the slow case, because it is another rolling update — and it is the default strategy, which is worth noticing.</p>
+<p>Three things make rollback real rather than theoretical:</p>
+<p><strong>The previous version must still be deployable.</strong> That means the artefact is retained, its configuration is retained, and the schema it expects is still present — which is exactly what expand/contract guarantees and what a premature column drop destroys.</p>
+<p><strong>Rollback must be rehearsed.</strong> A path exercised for the first time during an incident is not a rollback path. Roll something back deliberately, on a quiet afternoon, and time it.</p>
+<p><strong>Some things cannot be rolled back</strong>, and they should be identified in advance:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Irreversible</th>
+      <th>Why</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>A dropped column or table</td>
+      <td>The data is gone</td>
+    </tr>
+    <tr>
+      <td>A completed data migration that transformed values</td>
+      <td>The original form no longer exists</td>
+    </tr>
+    <tr>
+      <td>A published message consumed by another system</td>
+      <td>Already acted on</td>
+    </tr>
+    <tr>
+      <td>An outbound email, payment or push notification</td>
+      <td>Already left</td>
+    </tr>
+    <tr>
+      <td>A schema change the old code cannot read</td>
+      <td>Old code can no longer run</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>For those, the answer is a <strong>forward fix</strong>, and knowing in advance which category a release falls into changes how carefully it is reviewed.</p>
+<h2 id="deep-dive-what-to-watch-during-a-ramp-and-when-to-stop">Deep dive: what to watch during a ramp, and when to stop<a class="heading-anchor" href="#deep-dive-what-to-watch-during-a-ramp-and-when-to-stop" aria-label="Link to this section">#</a></h2>
+<p>A canary release is only as good as the signal that decides whether to continue.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Metric</th>
+      <th>Why it works during a ramp</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Error rate</strong>, canary versus baseline</td>
+      <td>Moves within seconds; the primary gate</td>
+    </tr>
+    <tr>
+      <td><strong>p99 latency</strong>, compared per endpoint</td>
+      <td>Catches a regression an average hides</td>
+    </tr>
+    <tr>
+      <td>Saturation — CPU, memory, connection pool</td>
+      <td>Catches a leak before it becomes an outage</td>
+    </tr>
+    <tr>
+      <td><strong>Business guardrail</strong> — conversion, engagement, hide rate</td>
+      <td>Catches the change that works and is worse</td>
+    </tr>
+    <tr>
+      <td>Downstream dependency error rate</td>
+      <td>Catches new load patterns on a shared service</td>
+    </tr>
+    <tr>
+      <td>Log error volume by new message</td>
+      <td>Catches exceptions that are caught and swallowed</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Two properties the gate needs.</p>
+<p><strong>Compare against a concurrent baseline, not against yesterday.</strong> Traffic mix varies by hour and day, so &ldquo;error rate is 0.3%&rdquo; means nothing without the control group&rsquo;s figure at the same moment. The canary and the baseline must be measured over the same window.</p>
+<p><strong>Automate the rollback.</strong> A human watching a dashboard is slower than the damage. Gate the ramp on error rate and latency compared against the baseline, and have the system halt and revert on its own — a human decides whether to <em>continue</em>, not whether to <em>stop</em>.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">1%  for 10 minutes   -&gt; errors, latency, saturation
+</span></span><span class="line"><span class="cl">5%  for 30 minutes   -&gt; add business guardrails; enough volume to see them
+</span></span><span class="line"><span class="cl">25% for 2 hours      -&gt; enough to see memory and connection leaks
+</span></span><span class="line"><span class="cl">100%
+</span></span></code></pre></div><p>The duration at each step is set by <strong>how long the slowest signal takes to appear</strong>. A memory leak needs hours; a latency regression needs minutes. Ramping faster than the slowest metric you care about means not actually gating on it.</p>
 <h2 id="choosing">Choosing<a class="heading-anchor" href="#choosing" aria-label="Link to this section">#</a></h2>
 <ul>
 <li><strong>Most services:</strong> rolling updates with readiness checks, plus feature flags for risky features.</li>
@@ -332,7 +572,59 @@ A canary validates a release&rsquo;s health before full rollout; an A/B test com
 Old and new versions of the code run simultaneously against the same schema.</p>
 <p><strong>What do feature flags decouple?</strong>
 Deploying code from releasing features to users.</p>
-<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<h2 id="deep-dive-choosing-a-strategy-from-the-constraints">Deep dive: choosing a strategy from the constraints<a class="heading-anchor" href="#deep-dive-choosing-a-strategy-from-the-constraints" aria-label="Link to this section">#</a></h2>
+<p>The strategies are not a ranking. Each is the right answer under specific constraints, and the constraints are what to state in a design.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Strategy</th>
+      <th>Extra capacity</th>
+      <th>Rollback speed</th>
+      <th>Suits</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Rolling</strong></td>
+      <td>A few percent</td>
+      <td>Minutes — roll forward or back instance by instance</td>
+      <td>The default for stateless services</td>
+    </tr>
+    <tr>
+      <td><strong>Blue-green</strong></td>
+      <td><strong>100%</strong> — a full second environment</td>
+      <td><strong>Seconds</strong> — flip the router back</td>
+      <td>Releases that must be reversible instantly</td>
+    </tr>
+    <tr>
+      <td><strong>Canary</strong></td>
+      <td>A few percent</td>
+      <td>Seconds for the canary cohort</td>
+      <td>Changes whose effect must be <strong>measured</strong> before full exposure</td>
+    </tr>
+    <tr>
+      <td><strong>Shadow / dark launch</strong></td>
+      <td>100% of the new path, no user impact</td>
+      <td>Not applicable — no traffic is served</td>
+      <td>Validating a rewrite against real traffic</td>
+    </tr>
+    <tr>
+      <td><strong>Feature flag</strong></td>
+      <td>None</td>
+      <td><strong>Instant</strong>, no deploy</td>
+      <td>Decoupling release from deploy</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Two relationships matter more than the individual rows.</p>
+<p><strong>Feature flags and deployment strategies solve different problems, and the flag is usually the better lever.</strong> A deployment strategy controls which <em>code</em> is running; a flag controls which <em>behaviour</em> is active. Shipping new code dark behind a flag means the risky moment is a configuration change that reverts in seconds without a deploy, build or rollback. The cost is flag debt — every flag is a branch that must eventually be removed, and a codebase with a hundred stale flags has untestable combinatorial behaviour.</p>
+<p><strong>Canary is the only strategy that produces information.</strong> Rolling and blue-green reduce exposure; canary measures it. That makes the metric comparison the actual design work: the canary&rsquo;s error rate, latency percentiles and business metrics against the baseline, over enough traffic for the difference to be significant. A canary nobody compares is a rolling deploy with extra steps.</p>
+<aside class="callout callout--warning" role="note">
+  <p class="callout__title"><span class="callout__label">Warning</span><span class="callout__heading">A database migration does not roll back with the code</span></p>
+  <div class="callout__body"><p>Blue-green gives a seconds-long code rollback and <strong>nothing</strong> for the schema. Once a column is dropped or a type narrowed, reverting the application does not restore the data. That asymmetry is why schema changes go through expand-contract — every intermediate state must work with both the old and the new code — and why the rollback plan for a release containing a migration has to be written before the migration runs.</p></div>
+</aside><h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
 <ul>
 <li><a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/encoding-and-schema-evolution/" rel="noopener">Encoding and Schema Evolution</a></li>
 <li><a href="https://samirsahoo.github.io/design-patterns-hub/spring/boot/actuator-and-custom-endpoints/" rel="noopener">Actuator and Custom Endpoints</a></li>
@@ -406,9 +698,13 @@ Deploying code from releasing features to users.</p>
     <li><a href="#canary-releases">Canary releases</a></li>
     <li><a href="#feature-flags">Feature flags</a></li>
     <li><a href="#database-changes-during-deployment">Database changes during deployment</a></li>
+    <li><a href="#deep-dive-backward-compatible-schema-changes">Deep dive: backward-compatible schema changes</a></li>
+    <li><a href="#deep-dive-rollback-is-the-feature">Deep dive: rollback is the feature</a></li>
+    <li><a href="#deep-dive-what-to-watch-during-a-ramp-and-when-to-stop">Deep dive: what to watch during a ramp, and when to stop</a></li>
     <li><a href="#choosing">Choosing</a></li>
     <li><a href="#common-mistakes">Common mistakes</a></li>
     <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#deep-dive-choosing-a-strategy-from-the-constraints">Deep dive: choosing a strategy from the constraints</a></li>
     <li><a href="#related-topics">Related topics</a></li>
     <li><a href="#references">References</a></li>
   </ul>

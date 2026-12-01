@@ -21,7 +21,7 @@
 <meta name="twitter:description" content="How servers push data to clients over HTTP: short polling, long polling (hanging GET), WebSockets for full-duplex communication, and Server-Sent Events for one-way streams — how each works, overhead, scaling stateful connections, fallbacks, and Spring support.">
 <meta name="keywords" content="system-design, websockets, networking, real-time, http">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"How servers push data to clients over HTTP: short polling, long polling (hanging GET), WebSockets for full-duplex communication, and Server-Sent Events for one-way streams — how each works, overhead, scaling stateful connections, fallbacks, and Spring support.","headline":"Long Polling, WebSockets and Server-Sent Events","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, websockets, networking, real-time, http","proficiencyLevel":"Intermediate","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/building-blocks/real-time-communication/"}
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-12-01","description":"How servers push data to clients over HTTP: short polling, long polling (hanging GET), WebSockets for full-duplex communication, and Server-Sent Events for one-way streams — how each works, overhead, scaling stateful connections, fallbacks, and Spring support.","headline":"Long Polling, WebSockets and Server-Sent Events","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, websockets, networking, real-time, http","proficiencyLevel":"Intermediate","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/building-blocks/real-time-communication/"}
 </script>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/","name":"System Design Building Blocks","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/real-time-communication/","name":"Real-time communication","position":3}]}
@@ -170,8 +170,8 @@
       <h1 itemprop="headline">Long Polling, WebSockets and Server-Sent Events</h1><p class="article__lede" itemprop="description">How servers push data to clients over HTTP: short polling, long polling (hanging GET), WebSockets for full-duplex communication, and Server-Sent Events for one-way streams — how each works, overhead, scaling stateful connections, fallbacks, and Spring support.</p>
 <ul class="article-meta" aria-label="Article details">
   <li><span class="badge badge--intermediate">Intermediate</span></li>
-  <li>5 min read</li>
-  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li>11 min read</li>
+  <li>Reviewed <time datetime="2026-12-01">December 1, 2026</time></li>
   <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/websockets/">#Websockets</a><a class="tag" href="/system-design/tags/networking/">#Networking</a><a class="tag" href="/system-design/tags/real-time/">#Real-Time</a><a class="tag" href="/system-design/tags/http/">#Http</a>
   </li>
 </ul>
@@ -193,9 +193,25 @@
     <li><a href="#server-sent-events">Server-Sent Events</a></li>
     <li><a href="#choosing">Choosing</a></li>
     <li><a href="#scaling-persistent-connections">Scaling persistent connections</a></li>
+    <li><a href="#deep-dive-the-cost-of-a-connection">Deep dive: the cost of a connection</a>
+      <ul>
+        <li><a href="#heartbeats-and-why-they-are-mandatory">Heartbeats, and why they are mandatory</a></li>
+      </ul>
+    </li>
+    <li><a href="#deep-dive-fan-out-across-many-servers">Deep dive: fan-out across many servers</a>
+      <ul>
+        <li><a href="#deploys-are-the-hard-operational-problem">Deploys are the hard operational problem</a></li>
+      </ul>
+    </li>
     <li><a href="#in-spring">In Spring</a></li>
+    <li><a href="#deep-dive-delivery-guarantees-over-a-connection">Deep dive: delivery guarantees over a connection</a>
+      <ul>
+        <li><a href="#what-the-network-does-to-long-lived-connections">What the network does to long-lived connections</a></li>
+      </ul>
+    </li>
     <li><a href="#common-mistakes">Common mistakes</a></li>
     <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#deep-dive-choosing-in-one-table">Deep dive: choosing, in one table</a></li>
     <li><a href="#related-topics">Related topics</a></li>
     <li><a href="#references">References</a></li>
   </ul>
@@ -321,13 +337,213 @@
     WS2 &lt;--&gt; PS
     API[Chat API] --&gt; PS</pre>
 </figure>
-<h2 id="in-spring">In Spring<a class="heading-anchor" href="#in-spring" aria-label="Link to this section">#</a></h2>
+<h2 id="deep-dive-the-cost-of-a-connection">Deep dive: the cost of a connection<a class="heading-anchor" href="#deep-dive-the-cost-of-a-connection" aria-label="Link to this section">#</a></h2>
+<p>Persistent connections are cheap individually and expensive in aggregate, and the aggregate is what decides the architecture.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Resource</th>
+      <th>Per connection</th>
+      <th>At 1 M connections</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Kernel socket structures</td>
+      <td>~2–4 KB</td>
+      <td>2–4 GB</td>
+    </tr>
+    <tr>
+      <td>Send and receive buffers</td>
+      <td>~8–10 KB (tunable)</td>
+      <td><strong>8–10 GB</strong></td>
+    </tr>
+    <tr>
+      <td>TLS session state</td>
+      <td>~5–10 KB</td>
+      <td>5–10 GB</td>
+    </tr>
+    <tr>
+      <td>Application object</td>
+      <td>1–5 KB</td>
+      <td>1–5 GB</td>
+    </tr>
+    <tr>
+      <td>File descriptor</td>
+      <td>1</td>
+      <td>1 M — above every default limit</td>
+    </tr>
+    <tr>
+      <td><strong>Total</strong></td>
+      <td><strong>~20–30 KB</strong></td>
+      <td><strong>~20–30 GB</strong></td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>So <strong>memory, not CPU, is the binding constraint</strong>, and reaching ~50,000 connections per machine requires deliberate work:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">ulimit -n                       raise the file-descriptor limit (default 1024)
+</span></span><span class="line"><span class="cl">net.core.somaxconn              raise the accept backlog
+</span></span><span class="line"><span class="cl">net.ipv4.tcp_rmem / tcp_wmem    shrink per-socket buffers — the largest saving
+</span></span><span class="line"><span class="cl">event-driven I/O                epoll or kqueue; a thread per connection does not scale
+</span></span></code></pre></div><p><strong>A thread-per-connection model is the thing that fails first.</strong> At 1 MB of stack per thread, 50,000 connections is 50 GB of stack before any buffers. Event-driven I/O — one thread serving thousands of sockets — is not an optimisation here, it is the precondition.</p>
+<h3 id="heartbeats-and-why-they-are-mandatory">Heartbeats, and why they are mandatory<a class="heading-anchor" href="#heartbeats-and-why-they-are-mandatory" aria-label="Link to this section">#</a></h3>
+<p>A TCP connection whose peer has vanished — a laptop lid closed, a phone leaving coverage — stays open on the server indefinitely. The OS will not tell you, because no FIN was ever sent. Those half-open connections accumulate until the server runs out of memory.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">ping every 30 s, expect a pong within 10 s
+</span></span><span class="line"><span class="cl">3 missed pongs  -&gt; close the connection and free its resources
+</span></span></code></pre></div><p>The trade: shorter intervals detect dead peers sooner and cost more traffic and more mobile radio wake-ups, which is a battery cost on the client. 30 seconds is the common compromise. <strong>Rely on application-level heartbeats, not TCP keepalive</strong>, whose default is two hours on most systems and often unconfigurable in a managed environment.</p>
+<h2 id="deep-dive-fan-out-across-many-servers">Deep dive: fan-out across many servers<a class="heading-anchor" href="#deep-dive-fan-out-across-many-servers" aria-label="Link to this section">#</a></h2>
+<p>One server cannot hold a million connections, so connections are spread across a fleet — and that immediately creates a routing problem. A message for user B must reach whichever server holds B&rsquo;s socket.</p>
+<figure class="diagram" aria-label="Routing a message to the server holding the recipient"><figcaption class="diagram__title">Routing a message to the server holding the recipient</figcaption>
+  <pre class="mermaid">flowchart LR
+    A((&#34;User A&#34;)) --&gt; S1[&#34;Connection server 1&#34;]
+    S1 --&gt; PUB[(&#34;Pub/sub or registry&#34;)]
+    PUB --&gt; S2[&#34;Connection server 2&#34;]
+    S2 --&gt; B((&#34;User B&#34;))
+    S1 -. &#34;which server has B?&#34; .-&gt; PUB</pre>
+</figure>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Approach</th>
+      <th>How</th>
+      <th>Trade-off</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Central registry</strong></td>
+      <td><code>user -&gt; server</code> in Redis, TTL refreshed by heartbeat</td>
+      <td>One lookup per delivery; the TTL cleans up after a dead server without anyone noticing</td>
+    </tr>
+    <tr>
+      <td><strong>Pub/sub, channel per user</strong></td>
+      <td>Each server subscribes for its connected users</td>
+      <td>No registry read on the hot path; <strong>subscription churn</strong> becomes the cost</td>
+    </tr>
+    <tr>
+      <td>Consistent hashing on user id</td>
+      <td>The server is computed, not looked up</td>
+      <td>No registry at all; reconnects cannot land anywhere convenient, and rebalancing moves live connections</td>
+    </tr>
+    <tr>
+      <td>Broadcast to all servers</td>
+      <td>Every server checks whether it holds the user</td>
+      <td>No registry; N× the internal traffic</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>A central registry with heartbeat-refreshed TTLs is the usual answer, and the subscription-churn figure for the pub/sub alternative is worth computing before choosing it — at 10 million concurrent users with five-minute sessions and 40 subscriptions each, that is millions of subscribe operations a second. See <a href="/system-design/case-studies/nearby-friends/">nearby friends</a> for that arithmetic worked through.</p>
+<h3 id="deploys-are-the-hard-operational-problem">Deploys are the hard operational problem<a class="heading-anchor" href="#deploys-are-the-hard-operational-problem" aria-label="Link to this section">#</a></h3>
+<p>Restarting a connection server disconnects everyone on it, and they all reconnect at once.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">50 000 clients disconnected
+</span></span><span class="line"><span class="cl">each reconnect: TLS handshake + auth + registry write + state sync
+</span></span><span class="line"><span class="cl">-&gt; a correlated spike across the whole dependency chain
+</span></span></code></pre></div><p>Four mitigations, and all four are usually needed:</p>
+<ul>
+<li><strong>Jittered client backoff.</strong> Without it, every client reconnects in the same 100 ms.</li>
+<li><strong>Per-server admission limits</strong>, so the surviving servers are not all overwhelmed at once.</li>
+<li><strong>Rolling deploys</strong> sized so only a small share of the fleet restarts at a time.</li>
+<li><strong>Grace-period state retention</strong>, so a client reconnecting within a few seconds does not pay full re-establishment cost.</li>
+</ul>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">Keep the connection tier thin</span></p>
+  <div class="callout__body"><p>Because every deployment disconnects every attached client, the component holding sockets should be the <strong>least frequently deployed</strong> component in the system. Business logic belongs in stateless services behind it, which can be deployed freely. That is an architectural decision driven entirely by the cost of a reconnect storm.</p></div>
+</aside><h2 id="in-spring">In Spring<a class="heading-anchor" href="#in-spring" aria-label="Link to this section">#</a></h2>
 <ul>
 <li><strong>WebSockets:</strong> <code>spring-websocket</code> with a raw <code>WebSocketHandler</code>, or STOMP over WebSocket with <code>@MessageMapping</code> and a simple or external (RabbitMQ) broker relay.</li>
 <li><strong>SSE:</strong> return <code>SseEmitter</code> from Spring MVC, or a <code>Flux&lt;ServerSentEvent&lt;T&gt;&gt;</code> from WebFlux.</li>
 <li><strong>Long polling:</strong> <code>DeferredResult</code> in Spring MVC completes the response later from another thread.</li>
 </ul>
 <p>See <a href="https://samirsahoo.github.io/design-patterns-hub/spring/web/webflux-and-reactive-programming/" rel="noopener">Spring WebFlux and Project Reactor</a>.</p>
+<h2 id="deep-dive-delivery-guarantees-over-a-connection">Deep dive: delivery guarantees over a connection<a class="heading-anchor" href="#deep-dive-delivery-guarantees-over-a-connection" aria-label="Link to this section">#</a></h2>
+<p>A WebSocket gives you an ordered byte stream and <strong>no application-level delivery guarantee whatsoever</strong>. If the connection drops mid-message, the server has already &ldquo;sent&rdquo; it and the client never saw it. Designing as though a push is delivered is the most consequential mistake in this area.</p>
+<p>What actually happens on a drop:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">server: send message 4 -&gt; TCP buffer -&gt; connection dies
+</span></span><span class="line"><span class="cl">server: believes 4 was sent
+</span></span><span class="line"><span class="cl">client: reconnects, has messages 1, 2, 3
+</span></span><span class="line"><span class="cl">        message 4 is gone, and nobody knows
+</span></span></code></pre></div><p>So any system where lost messages matter needs <strong>a sequence number and a resume protocol</strong>:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Mechanism</th>
+      <th>Detail</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Monotonic sequence per connection or per user</strong></td>
+      <td>The client knows what it has</td>
+    </tr>
+    <tr>
+      <td><strong>Client sends its last-seen sequence on reconnect</strong></td>
+      <td><code>{&quot;resume&quot;: 3}</code></td>
+    </tr>
+    <tr>
+      <td><strong>Server replays from there</strong></td>
+      <td>Requires a buffer or a durable store</td>
+    </tr>
+    <tr>
+      <td><strong>Client deduplicates by sequence</strong></td>
+      <td>A replay after a lost acknowledgement is harmless</td>
+    </tr>
+    <tr>
+      <td>Server-side buffer with a bound</td>
+      <td>Beyond it, the client must do a full resync</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>That buffer bound is the real design decision. Holding every message for every disconnected client is unbounded, so the server keeps a window — say the last 100 messages or 5 minutes — and tells a client that has fallen further behind to <strong>resynchronise from the authoritative store</strong> instead. That is exactly why a <a href="/system-design/case-studies/chat-system/">chat system</a> persists every message before attempting delivery and treats the connection as a fast path rather than the source of truth.</p>
+<p><strong>Acknowledgements run in both directions.</strong> A client-to-server message needs the same treatment: the client holds it until the server acknowledges, retrying on reconnect with an idempotency key so a retry after a lost acknowledgement does not duplicate it.</p>
+<aside class="callout callout--warning" role="note">
+  <p class="callout__title"><span class="callout__label">Warning</span><span class="callout__heading">Do not treat a successful <code>send()</code> as delivery</span></p>
+  <div class="callout__body"><p>It means the bytes entered a kernel buffer. For anything the user would notice losing — a message, an order, a bid — the push is a latency optimisation layered over a durable store, never the mechanism of record. Design the resync path first, then add the push.</p></div>
+</aside><h3 id="what-the-network-does-to-long-lived-connections">What the network does to long-lived connections<a class="heading-anchor" href="#what-the-network-does-to-long-lived-connections" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Obstacle</th>
+      <th>Effect</th>
+      <th>Handling</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Corporate proxies</strong></td>
+      <td>Block or strip WebSocket upgrades</td>
+      <td>Serve over 443 with TLS; fall back to SSE or long polling</td>
+    </tr>
+    <tr>
+      <td><strong>Idle timeouts</strong> in load balancers and NATs</td>
+      <td>Connection silently closed after 60–300 s of silence</td>
+      <td>Heartbeat <strong>more frequently than the shortest timeout in the path</strong></td>
+    </tr>
+    <tr>
+      <td>Mobile network handover</td>
+      <td>New IP, connection dies</td>
+      <td>Fast reconnect with resume</td>
+    </tr>
+    <tr>
+      <td>Captive portals</td>
+      <td>Connection established, traffic intercepted</td>
+      <td>Application-level heartbeat detects it; TCP does not</td>
+    </tr>
+    <tr>
+      <td>Battery optimisation on mobile</td>
+      <td>OS suspends the socket in the background</td>
+      <td>Push notifications for background delivery, not the socket</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The idle-timeout row is the one that produces mysterious disconnections every few minutes in production: a load balancer with a 60-second idle timeout kills a connection that is healthy but quiet, and only an application heartbeat shorter than that keeps it alive. Knowing every timeout along the path — client, NAT, proxy, load balancer, server — and setting the heartbeat below the smallest of them is a configuration detail that causes real outages when missed.</p>
 <h2 id="common-mistakes">Common mistakes<a class="heading-anchor" href="#common-mistakes" aria-label="Link to this section">#</a></h2>
 <aside class="callout callout--mistake" role="note">
   <p class="callout__title"><span class="callout__label">Common mistake</span><span class="callout__heading">Choosing WebSockets for one-way notifications</span></p>
@@ -346,6 +562,52 @@ After the HTTP upgrade handshake, both client and server can send frames indepen
 For one-way server-to-client streams, where its plain-HTTP transport and automatic reconnection simplify infrastructure.</p>
 <p><strong>How do you deliver a message to a user connected to a different server?</strong>
 Through a pub/sub backplane or a presence registry that routes the message to the server holding the user&rsquo;s connection.</p>
+<h2 id="deep-dive-choosing-in-one-table">Deep dive: choosing, in one table<a class="heading-anchor" href="#deep-dive-choosing-in-one-table" aria-label="Link to this section">#</a></h2>
+<p>The decision rests on direction and frequency, and nothing else.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Need</th>
+      <th>Mechanism</th>
+      <th>Why</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Server pushes, client never sends</td>
+      <td><strong>Server-sent events</strong></td>
+      <td>Plain HTTP, automatic reconnection with <code>Last-Event-ID</code>, far simpler</td>
+    </tr>
+    <tr>
+      <td><strong>Both directions, frequent</strong></td>
+      <td><strong>WebSocket</strong></td>
+      <td>Full duplex, low per-message overhead</td>
+    </tr>
+    <tr>
+      <td>Both directions, infrequent</td>
+      <td>HTTP requests plus SSE</td>
+      <td>Avoids a long-lived connection entirely</td>
+    </tr>
+    <tr>
+      <td>Updates every few seconds are fine</td>
+      <td><strong>Polling</strong></td>
+      <td>No connection state, trivially scalable, cacheable</td>
+    </tr>
+    <tr>
+      <td>Low-latency media</td>
+      <td>WebRTC</td>
+      <td>UDP, loss-tolerant</td>
+    </tr>
+    <tr>
+      <td>Delivery when the app is closed</td>
+      <td><strong>Push notifications</strong></td>
+      <td>Only mechanism the OS keeps alive</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Start at the bottom of that list and move up only when the requirement forces it.</strong> Polling at a 5-second interval is stateless, survives any deploy, caches at the edge, and needs none of the heartbeat, resume and reconnect machinery above. A great many &ldquo;real-time&rdquo; requirements are satisfied by it, and adopting WebSockets adds per-connection state to every layer of the stack.</p>
 <h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
 <ul>
 <li><a href="https://samirsahoo.github.io/design-patterns-hub/spring/web/webflux-and-reactive-programming/" rel="noopener">Spring WebFlux and Project Reactor</a></li>
@@ -420,9 +682,25 @@ Through a pub/sub backplane or a presence registry that routes the message to th
     <li><a href="#server-sent-events">Server-Sent Events</a></li>
     <li><a href="#choosing">Choosing</a></li>
     <li><a href="#scaling-persistent-connections">Scaling persistent connections</a></li>
+    <li><a href="#deep-dive-the-cost-of-a-connection">Deep dive: the cost of a connection</a>
+      <ul>
+        <li><a href="#heartbeats-and-why-they-are-mandatory">Heartbeats, and why they are mandatory</a></li>
+      </ul>
+    </li>
+    <li><a href="#deep-dive-fan-out-across-many-servers">Deep dive: fan-out across many servers</a>
+      <ul>
+        <li><a href="#deploys-are-the-hard-operational-problem">Deploys are the hard operational problem</a></li>
+      </ul>
+    </li>
     <li><a href="#in-spring">In Spring</a></li>
+    <li><a href="#deep-dive-delivery-guarantees-over-a-connection">Deep dive: delivery guarantees over a connection</a>
+      <ul>
+        <li><a href="#what-the-network-does-to-long-lived-connections">What the network does to long-lived connections</a></li>
+      </ul>
+    </li>
     <li><a href="#common-mistakes">Common mistakes</a></li>
     <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#deep-dive-choosing-in-one-table">Deep dive: choosing, in one table</a></li>
     <li><a href="#related-topics">Related topics</a></li>
     <li><a href="#references">References</a></li>
   </ul>

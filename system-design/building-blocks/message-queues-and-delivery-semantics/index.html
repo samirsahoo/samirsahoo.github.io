@@ -21,7 +21,7 @@
 <meta name="twitter:description" content="Why systems put queues between components, point-to-point queues versus publish-subscribe topics, message queues versus event streaming platforms, at-most-once, at-least-once and exactly-once delivery with idempotent consumers, ordering, dead-letter queues, back-pressure, and why Kafka is fast (sequential I/O and zero copy).">
 <meta name="keywords" content="system-design, messaging, kafka, rabbitmq, asynchronous">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"Why systems put queues between components, point-to-point queues versus publish-subscribe topics, message queues versus event streaming platforms, at-most-once, at-least-once and exactly-once delivery with idempotent consumers, ordering, dead-letter queues, back-pressure, and why Kafka is fast (sequential I/O and zero copy).","headline":"Message Queues and Delivery Semantics","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, messaging, kafka, rabbitmq, asynchronous","proficiencyLevel":"Intermediate","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/building-blocks/message-queues-and-delivery-semantics/"}
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-12-01","description":"Why systems put queues between components, point-to-point queues versus publish-subscribe topics, message queues versus event streaming platforms, at-most-once, at-least-once and exactly-once delivery with idempotent consumers, ordering, dead-letter queues, back-pressure, and why Kafka is fast (sequential I/O and zero copy).","headline":"Message Queues and Delivery Semantics","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, messaging, kafka, rabbitmq, asynchronous","proficiencyLevel":"Intermediate","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/building-blocks/message-queues-and-delivery-semantics/"}
 </script>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/","name":"System Design Building Blocks","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/message-queues-and-delivery-semantics/","name":"Queues and delivery semantics","position":3}]}
@@ -170,8 +170,8 @@
       <h1 itemprop="headline">Message Queues and Delivery Semantics</h1><p class="article__lede" itemprop="description">Why systems put queues between components, point-to-point queues versus publish-subscribe topics, message queues versus event streaming platforms, at-most-once, at-least-once and exactly-once delivery with idempotent consumers, ordering, dead-letter queues, back-pressure, and why Kafka is fast (sequential I/O and zero copy).</p>
 <ul class="article-meta" aria-label="Article details">
   <li><span class="badge badge--intermediate">Intermediate</span></li>
-  <li>6 min read</li>
-  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li>11 min read</li>
+  <li>Reviewed <time datetime="2026-12-01">December 1, 2026</time></li>
   <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/messaging/">#Messaging</a><a class="tag" href="/system-design/tags/kafka/">#Kafka</a><a class="tag" href="/system-design/tags/rabbitmq/">#Rabbitmq</a><a class="tag" href="/system-design/tags/asynchronous/">#Asynchronous</a>
   </li>
 </ul>
@@ -199,8 +199,12 @@
     <li><a href="#failure-handling">Failure handling</a></li>
     <li><a href="#push-versus-pull">Push versus pull</a></li>
     <li><a href="#why-is-kafka-fast">Why is Kafka fast?</a></li>
+    <li><a href="#deep-dive-what-a-queue-actually-costs">Deep dive: what a queue actually costs</a></li>
+    <li><a href="#deep-dive-making-a-consumer-idempotent">Deep dive: making a consumer idempotent</a></li>
+    <li><a href="#deep-dive-the-dead-letter-queue-and-the-poison-message">Deep dive: the dead-letter queue and the poison message</a></li>
     <li><a href="#common-mistakes">Common mistakes</a></li>
     <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#deep-dive-queue-or-log-and-why-it-changes-the-design">Deep dive: queue or log, and why it changes the design</a></li>
     <li><a href="#related-topics">Related topics</a></li>
     <li><a href="#references">References</a></li>
   </ul>
@@ -427,6 +431,109 @@
 <li><strong>Zero copy.</strong> Without it, sending data to a consumer copies it disk → OS cache → application buffer → socket buffer → network card. With <code>sendfile()</code>, the OS copies directly from the page cache to the network card, skipping the application and halving the copies (around 65% less time in their example).</li>
 </ol>
 <p>Batching, compression of message batches, and partitioning across brokers add to the throughput.</p>
+<h2 id="deep-dive-what-a-queue-actually-costs">Deep dive: what a queue actually costs<a class="heading-anchor" href="#deep-dive-what-a-queue-actually-costs" aria-label="Link to this section">#</a></h2>
+<p>A queue is presented as decoupling. It is, and it buys that with four permanent costs.</p>
+<p><strong>Eventual consistency becomes visible to users.</strong> The write returns before the work is done, so the user is told &ldquo;your order is confirmed&rdquo; while the confirmation email, the inventory decrement and the analytics event are still in flight. Every downstream read may show a state that has not caught up, and the interface has to be honest about it — a status of <code>PROCESSING</code> rather than a silent lie.</p>
+<p><strong>Debugging becomes multi-hop.</strong> A synchronous failure gives you a stack trace. An asynchronous one gives you a message that vanished somewhere between six services. <strong>A correlation id propagated through every message header</strong> is not optional — without it, &ldquo;where did order 99f2a1 get stuck?&rdquo; is unanswerable.</p>
+<p><strong>Backlogs are invisible until they are enormous.</strong> A synchronous system under load gets slow, which someone notices immediately. An asynchronous one absorbs the load silently and the queue grows. By the time anyone looks, the backlog is six hours deep.</p>
+<p><strong>Duplicates are guaranteed, so consumers must be idempotent.</strong> This is the cost people accept in principle and skip in practice, and it is the subject of the next section.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Cost</th>
+      <th>Mitigation</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Visible eventual consistency</td>
+      <td>Model the intermediate state explicitly in the API</td>
+    </tr>
+    <tr>
+      <td>Multi-hop debugging</td>
+      <td>Correlation ids in every message, propagated through every hop</td>
+    </tr>
+    <tr>
+      <td>Silent backlogs</td>
+      <td>Alert on <strong>consumer lag in time</strong>, not messages</td>
+    </tr>
+    <tr>
+      <td>Duplicates</td>
+      <td>Idempotent consumers; see below</td>
+    </tr>
+    <tr>
+      <td>Out-of-order delivery</td>
+      <td>Partition by the key that needs ordering, or make handlers order-independent</td>
+    </tr>
+    <tr>
+      <td>One more thing to operate</td>
+      <td>Managed service, or accept the operational load</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">Alert on lag in time, not in messages</span></p>
+  <div class="callout__body"><p>&ldquo;40,000 messages behind&rdquo; means nothing without the consumption rate. At 10,000 a second that is four seconds; at 10 a second it is over an hour. Lag measured in <strong>time</strong> is immediately actionable and comparable across topics, and it is the metric that catches a stalled consumer before users do.</p></div>
+</aside><h2 id="deep-dive-making-a-consumer-idempotent">Deep dive: making a consumer idempotent<a class="heading-anchor" href="#deep-dive-making-a-consumer-idempotent" aria-label="Link to this section">#</a></h2>
+<p>At-least-once delivery means every consumer will eventually see the same message twice. There are four ways to make that harmless, in increasing order of cost.</p>
+<p><strong>1. The operation is naturally idempotent.</strong> <code>SET status = 'SHIPPED'</code> applied twice is the same as once. <code>balance = balance - 10</code> is not. Where the operation can be expressed as an assignment rather than an increment, nothing else is needed — and reaching for that formulation first is the cheapest possible fix.</p>
+<p><strong>2. A conditional update.</strong> Make the write depend on the current state, so the second attempt affects no rows:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-sql" data-lang="sql"><span class="line"><span class="cl"><span class="k">UPDATE</span><span class="w"> </span><span class="n">orders</span><span class="w"> </span><span class="k">SET</span><span class="w"> </span><span class="n">status</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">&#39;SHIPPED&#39;</span><span class="p">,</span><span class="w"> </span><span class="n">shipped_at</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">now</span><span class="p">()</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">:</span><span class="n">id</span><span class="w"> </span><span class="k">AND</span><span class="w"> </span><span class="n">status</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">&#39;PAID&#39;</span><span class="p">;</span><span class="w">     </span><span class="c1">-- zero rows on a replay
+</span></span></span></code></pre></div><p>Free, and it doubles as a guard against out-of-order delivery.</p>
+<p><strong>3. A deduplication store.</strong> Record each processed message id and skip repeats:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-sql" data-lang="sql"><span class="line"><span class="cl"><span class="k">INSERT</span><span class="w"> </span><span class="k">INTO</span><span class="w"> </span><span class="n">processed</span><span class="w"> </span><span class="p">(</span><span class="n">message_id</span><span class="p">)</span><span class="w"> </span><span class="k">VALUES</span><span class="w"> </span><span class="p">(:</span><span class="n">id</span><span class="p">);</span><span class="w">   </span><span class="c1">-- unique constraint
+</span></span></span><span class="line"><span class="cl"><span class="c1">-- violation means already handled: acknowledge and return
+</span></span></span></code></pre></div><p>The decision is the <strong>retention window</strong>. Keeping ids forever is unbounded growth; keeping them for an hour means a redelivery after a two-hour outage is processed twice. Size it from the longest plausible redelivery delay — the broker&rsquo;s retention, plus the longest outage you intend to survive — and state the number.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">1 M messages/day, 7-day window, 16-byte id
+</span></span><span class="line"><span class="cl">= 7 M x 16 B = 112 MB plus index    -&gt; trivially affordable
+</span></span></code></pre></div><p><strong>4. Transactional processing.</strong> Make the state change and the offset commit atomic, so a replay cannot see a half-applied effect. Within one system this is achievable — see <a href="/system-design/case-studies/distributed-message-queue/">exactly-once semantics</a>. Across a system boundary it is not, and option 2 or 3 is the answer.</p>
+<aside class="callout callout--warning" role="note">
+  <p class="callout__title"><span class="callout__label">Warning</span><span class="callout__heading">A retry is not the only source of duplicates</span></p>
+  <div class="callout__body"><p>Consumers also reprocess after a rebalance, after a crash between the side effect and the offset commit, and after a broker redelivers on a lost acknowledgement. Any of those produces a duplicate without a single retry being issued, which is why &ldquo;we do not retry&rdquo; is never a reason to skip idempotency.</p></div>
+</aside><h2 id="deep-dive-the-dead-letter-queue-and-the-poison-message">Deep dive: the dead-letter queue and the poison message<a class="heading-anchor" href="#deep-dive-the-dead-letter-queue-and-the-poison-message" aria-label="Link to this section">#</a></h2>
+<p>One message that always fails is a denial-of-service against your own consumer. Without a dead-letter path, the consumer retries it forever and every message behind it waits.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">partition: [bad, m2, m3, m4, ... 40 000 more]
+</span></span><span class="line"><span class="cl">consumer: process bad -&gt; exception -&gt; retry -&gt; exception -&gt; ...
+</span></span><span class="line"><span class="cl">-&gt; the partition never advances
+</span></span></code></pre></div><p>The handling, and all three parts are needed:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Step</th>
+      <th>Detail</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Bounded retries</strong> with backoff</td>
+      <td>3–5 attempts, exponential, with jitter</td>
+    </tr>
+    <tr>
+      <td><strong>Route to a dead-letter queue</strong></td>
+      <td>The message plus the error, the stack, the attempt count and the original topic and offset</td>
+    </tr>
+    <tr>
+      <td><strong>Advance past it</strong></td>
+      <td>The consumer commits and moves on — otherwise the queue is still blocked</td>
+    </tr>
+    <tr>
+      <td><strong>Alert on DLQ arrivals</strong></td>
+      <td>A DLQ nobody watches is a silent data-loss channel</td>
+    </tr>
+    <tr>
+      <td><strong>A replay path</strong></td>
+      <td>Fix the bug, then re-inject. This has to exist before you need it</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Two distinctions worth making.</p>
+<p><strong>Separate retryable from non-retryable failures.</strong> A timeout against a downstream service should be retried; a message that fails schema validation never will succeed, so retrying it five times just delays the inevitable. Classify the exception and dead-letter the permanent ones immediately.</p>
+<p><strong>A DLQ is a queue of bugs, not an error log.</strong> Every message in it represents work that was accepted and not done. The replay path is what makes it a recovery mechanism rather than a graveyard, and the alert is what makes anyone look.</p>
 <h2 id="common-mistakes">Common mistakes<a class="heading-anchor" href="#common-mistakes" aria-label="Link to this section">#</a></h2>
 <aside class="callout callout--mistake" role="note">
   <p class="callout__title"><span class="callout__label">Common mistake</span><span class="callout__heading">Assuming exactly-once delivery from the broker</span></p>
@@ -448,6 +555,53 @@ Within a partition; messages with the same key go to the same partition.</p>
 A queue for messages that repeatedly fail processing, so they do not block others and can be inspected.</p>
 <p><strong>Why is Kafka fast?</strong>
 Sequential disk I/O on append-only logs, zero-copy transfer from page cache to network, batching and compression.</p>
+<h2 id="deep-dive-queue-or-log-and-why-it-changes-the-design">Deep dive: queue or log, and why it changes the design<a class="heading-anchor" href="#deep-dive-queue-or-log-and-why-it-changes-the-design" aria-label="Link to this section">#</a></h2>
+<p>&ldquo;Message queue&rdquo; covers two different data structures whose guarantees differ enough that choosing the wrong one is an architectural mistake.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      <th><strong>Queue</strong> (work distribution)</th>
+      <th><strong>Log</strong> (durable stream)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>A message is</td>
+      <td><strong>Consumed and removed</strong></td>
+      <td><strong>Retained</strong>; each consumer tracks an offset</td>
+    </tr>
+    <tr>
+      <td>Consumers</td>
+      <td>Compete — each message goes to one</td>
+      <td><strong>Independent</strong> — every group sees everything</td>
+    </tr>
+    <tr>
+      <td>Replay</td>
+      <td>Not possible once acknowledged</td>
+      <td><strong>Replay from any offset</strong></td>
+    </tr>
+    <tr>
+      <td>Ordering</td>
+      <td>Per queue, and lost under concurrency</td>
+      <td><strong>Strict within a partition</strong></td>
+    </tr>
+    <tr>
+      <td>Adding a consumer</td>
+      <td>Takes work from the others</td>
+      <td><strong>Costs the producer nothing</strong></td>
+    </tr>
+    <tr>
+      <td>Scaling a consumer</td>
+      <td>Add workers freely</td>
+      <td>Bounded by <strong>partition count</strong></td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The decisive question: <strong>does anything else need to see these messages, now or later?</strong> If the answer is no — a job to resize an image, send an email, process a payment — a queue is simpler, and competing consumers scale without planning partitions. If the answer is yes, or might become yes, a log is the only option that supports it, because a consumed message cannot be given to a consumer that did not exist yet.</p>
+<p>The log&rsquo;s cost is <strong>partition count as a capacity decision made up front</strong>. Ordering holds within a partition, so parallelism is capped by partitions, and repartitioning changes which key lands where. A queue has no such ceiling and no such ordering.</p>
 <h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
 <ul>
 <li><a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/stream-processing/" rel="noopener">Stream Processing</a></li>
@@ -529,8 +683,12 @@ Sequential disk I/O on append-only logs, zero-copy transfer from page cache to n
     <li><a href="#failure-handling">Failure handling</a></li>
     <li><a href="#push-versus-pull">Push versus pull</a></li>
     <li><a href="#why-is-kafka-fast">Why is Kafka fast?</a></li>
+    <li><a href="#deep-dive-what-a-queue-actually-costs">Deep dive: what a queue actually costs</a></li>
+    <li><a href="#deep-dive-making-a-consumer-idempotent">Deep dive: making a consumer idempotent</a></li>
+    <li><a href="#deep-dive-the-dead-letter-queue-and-the-poison-message">Deep dive: the dead-letter queue and the poison message</a></li>
     <li><a href="#common-mistakes">Common mistakes</a></li>
     <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#deep-dive-queue-or-log-and-why-it-changes-the-design">Deep dive: queue or log, and why it changes the design</a></li>
     <li><a href="#related-topics">Related topics</a></li>
     <li><a href="#references">References</a></li>
   </ul>

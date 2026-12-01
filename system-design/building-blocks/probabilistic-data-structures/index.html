@@ -21,7 +21,7 @@
 <meta name="twitter:description" content="Answering membership, counting and frequency questions over huge data sets in tiny, fixed memory by accepting small, bounded errors: Bloom filters (and counting and cuckoo filters), HyperLogLog for distinct counts, Count-Min Sketch for heavy hitters, and where each appears in system design — with formulas and Java code.">
 <meta name="keywords" content="system-design, data-structures, bloom-filter, hyperloglog, algorithms">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"Answering membership, counting and frequency questions over huge data sets in tiny, fixed memory by accepting small, bounded errors: Bloom filters (and counting and cuckoo filters), HyperLogLog for distinct counts, Count-Min Sketch for heavy hitters, and where each appears in system design — with formulas and Java code.","headline":"Probabilistic Data Structures: Bloom Filters, HyperLogLog and Count-Min Sketch","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, data-structures, bloom-filter, hyperloglog, algorithms","proficiencyLevel":"Intermediate","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/building-blocks/probabilistic-data-structures/"}
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-12-01","description":"Answering membership, counting and frequency questions over huge data sets in tiny, fixed memory by accepting small, bounded errors: Bloom filters (and counting and cuckoo filters), HyperLogLog for distinct counts, Count-Min Sketch for heavy hitters, and where each appears in system design — with formulas and Java code.","headline":"Probabilistic Data Structures: Bloom Filters, HyperLogLog and Count-Min Sketch","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, data-structures, bloom-filter, hyperloglog, algorithms","proficiencyLevel":"Intermediate","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/building-blocks/probabilistic-data-structures/"}
 </script>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/","name":"System Design Building Blocks","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/probabilistic-data-structures/","name":"Probabilistic data structures","position":3}]}
@@ -170,9 +170,9 @@
       <h1 itemprop="headline">Probabilistic Data Structures: Bloom Filters, HyperLogLog and Count-Min Sketch</h1><p class="article__lede" itemprop="description">Answering membership, counting and frequency questions over huge data sets in tiny, fixed memory by accepting small, bounded errors: Bloom filters (and counting and cuckoo filters), HyperLogLog for distinct counts, Count-Min Sketch for heavy hitters, and where each appears in system design — with formulas and Java code.</p>
 <ul class="article-meta" aria-label="Article details">
   <li><span class="badge badge--intermediate">Intermediate</span></li>
-  <li>6 min read</li>
+  <li>11 min read</li>
   <li>Java 21</li>
-  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li>Reviewed <time datetime="2026-12-01">December 1, 2026</time></li>
   <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/data-structures/">#Data-Structures</a><a class="tag" href="/system-design/tags/bloom-filter/">#Bloom-Filter</a><a class="tag" href="/system-design/tags/hyperloglog/">#Hyperloglog</a><a class="tag" href="/system-design/tags/algorithms/">#Algorithms</a>
   </li>
 </ul>
@@ -193,8 +193,16 @@
     <li><a href="#count-min-sketch">Count-Min Sketch</a></li>
     <li><a href="#other-members-of-the-family">Other members of the family</a></li>
     <li><a href="#choosing">Choosing</a></li>
+    <li><a href="#deep-dive-sizing-a-bloom-filter">Deep dive: sizing a Bloom filter</a>
+      <ul>
+        <li><a href="#which-direction-is-the-error-and-is-that-safe">Which direction is the error, and is that safe?</a></li>
+      </ul>
+    </li>
+    <li><a href="#deep-dive-hyperloglog-and-why-counting-distinct-is-hard">Deep dive: HyperLogLog, and why counting distinct is hard</a></li>
+    <li><a href="#deep-dive-count-min-sketch-and-the-overcount-guarantee">Deep dive: Count-Min Sketch and the overcount guarantee</a></li>
     <li><a href="#common-mistakes">Common mistakes</a></li>
     <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#deep-dive-where-these-actually-appear">Deep dive: where these actually appear</a></li>
     <li><a href="#summary">Summary</a></li>
     <li><a href="#related-topics">Related topics</a></li>
     <li><a href="#references">References</a></li>
@@ -313,6 +321,186 @@
     F -- no --&gt; P{Percentiles?}
     P -- yes --&gt; TD[t-digest / DDSketch]</pre>
 </figure>
+<h2 id="deep-dive-sizing-a-bloom-filter">Deep dive: sizing a Bloom filter<a class="heading-anchor" href="#deep-dive-sizing-a-bloom-filter" aria-label="Link to this section">#</a></h2>
+<p>The two parameters are derived, not guessed. For <code>n</code> expected items and a target false-positive rate <code>p</code>:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">bits needed      m = -n ln(p) / (ln 2)^2
+</span></span><span class="line"><span class="cl">hash functions   k = (m / n) ln 2
+</span></span><span class="line"><span class="cl">bits per item    m / n = -ln(p) / (ln 2)^2 = -1.44 log2(p)
+</span></span></code></pre></div><p>The last line is the one to remember, because it makes the trade legible:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>False-positive rate</th>
+      <th>Bits per item</th>
+      <th>1 M items</th>
+      <th>1 B items</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>10%</td>
+      <td>4.8</td>
+      <td>600 KB</td>
+      <td>600 MB</td>
+    </tr>
+    <tr>
+      <td><strong>1%</strong></td>
+      <td><strong>9.6</strong></td>
+      <td><strong>1.2 MB</strong></td>
+      <td><strong>1.2 GB</strong></td>
+    </tr>
+    <tr>
+      <td><strong>0.1%</strong></td>
+      <td><strong>14.4</strong></td>
+      <td><strong>1.8 MB</strong></td>
+      <td><strong>1.8 GB</strong></td>
+    </tr>
+    <tr>
+      <td>0.01%</td>
+      <td>19.2</td>
+      <td>2.4 MB</td>
+      <td>2.4 GB</td>
+    </tr>
+    <tr>
+      <td>0.001%</td>
+      <td>24</td>
+      <td>3 MB</td>
+      <td>3 GB</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Two things stand out. <strong>Each additional order of magnitude of accuracy costs about 4.8 bits per item</strong> — a linear cost for an exponential improvement, which is why Bloom filters are so effective. And the comparison that justifies them: an exact hash set of 1 billion 60-byte URLs needs around 60 GB plus table overhead, against <strong>1.8 GB</strong> at a 0.1% false-positive rate. That is the difference between a cluster and one machine.</p>
+<aside class="callout callout--warning" role="note">
+  <p class="callout__title"><span class="callout__label">Warning</span><span class="callout__heading">Exceeding the planned <code>n</code> degrades silently</span></p>
+  <div class="callout__body"><p>The false-positive rate is only the designed value at the designed capacity. Insert 10× more items and the filter fills, the rate climbs toward 100%, and nothing raises an error — every query simply starts answering &ldquo;possibly present&rdquo;. <strong>Monitor the fill ratio</strong>, and size for peak rather than current volume. A filter cannot be resized without rebuilding from the source data.</p></div>
+</aside><h3 id="which-direction-is-the-error-and-is-that-safe">Which direction is the error, and is that safe?<a class="heading-anchor" href="#which-direction-is-the-error-and-is-that-safe" aria-label="Link to this section">#</a></h3>
+<p>A Bloom filter&rsquo;s asymmetry is the thing to reason about: &ldquo;definitely not present&rdquo; is <strong>certain</strong>, &ldquo;possibly present&rdquo; may be wrong. Whether that is acceptable depends entirely on which answer triggers the expensive path.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Use</th>
+      <th>A false positive causes</th>
+      <th>Safe?</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Skip a disk lookup</strong> (LSM tree)</td>
+      <td>An unnecessary disk read</td>
+      <td><strong>Yes</strong> — a wasted read, correct result</td>
+    </tr>
+    <tr>
+      <td><strong>Avoid a cache-penetration query</strong></td>
+      <td>An unnecessary database query</td>
+      <td><strong>Yes</strong></td>
+    </tr>
+    <tr>
+      <td><strong>Crawler URL dedup</strong></td>
+      <td>A page is <strong>skipped</strong></td>
+      <td>Acceptable at 0.1%; a stated loss</td>
+    </tr>
+    <tr>
+      <td>Is this password breached?</td>
+      <td>A good password is rejected</td>
+      <td>Mildly annoying</td>
+    </tr>
+    <tr>
+      <td><strong>Has this user already voted?</strong></td>
+      <td>A legitimate vote is <strong>refused</strong></td>
+      <td><strong>No</strong> — needs an exact check</td>
+    </tr>
+    <tr>
+      <td><strong>Is this transaction a duplicate?</strong></td>
+      <td>A real payment is dropped</td>
+      <td><strong>No</strong> — needs an exact check</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The rule: a false positive must only ever cause <strong>extra work</strong>, never a wrong decision. Where it would cause a wrong decision, the filter goes in <em>front</em> of an exact store — &ldquo;possibly present&rdquo; falls through to the authoritative check, and only &ldquo;definitely not&rdquo; is trusted.</p>
+<h2 id="deep-dive-hyperloglog-and-why-counting-distinct-is-hard">Deep dive: HyperLogLog, and why counting distinct is hard<a class="heading-anchor" href="#deep-dive-hyperloglog-and-why-counting-distinct-is-hard" aria-label="Link to this section">#</a></h2>
+<p>Counting distinct values exactly requires remembering every one of them:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">1 billion distinct 16-byte user ids, exact set   = 16 GB + overhead
+</span></span><span class="line"><span class="cl">HyperLogLog, 1.6% standard error                = 12 KB
+</span></span></code></pre></div><p>Six orders of magnitude, and the intuition behind it is worth being able to give.</p>
+<p>Hash each item to a bit string. In a uniformly random stream, a hash beginning with <em>k</em> zeros appears roughly once every 2^k items — so <strong>the longest run of leading zeros seen is an estimate of the logarithm of the cardinality</strong>. One such estimate is extremely noisy, so HyperLogLog splits the hash space into <code>m</code> registers, tracks the maximum run per register, and takes a harmonic mean across them. Error falls as <code>1.04 / √m</code>:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Registers</th>
+      <th>Memory</th>
+      <th>Standard error</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>1,024</td>
+      <td>1 KB</td>
+      <td>3.25%</td>
+    </tr>
+    <tr>
+      <td><strong>4,096</strong></td>
+      <td><strong>4 KB</strong></td>
+      <td><strong>1.63%</strong></td>
+    </tr>
+    <tr>
+      <td>16,384</td>
+      <td>16 KB</td>
+      <td>0.81%</td>
+    </tr>
+    <tr>
+      <td>65,536</td>
+      <td>64 KB</td>
+      <td>0.41%</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The property that makes it genuinely useful in a distributed system: <strong>registers merge by taking the element-wise maximum</strong>, so partial sketches from different shards or time windows combine exactly, with no loss and no coordination. That is why &ldquo;unique visitors this month&rdquo; can be computed by merging 30 daily sketches rather than re-reading a month of logs — and why &ldquo;unique across these three regions&rdquo; is a merge rather than a distributed join.</p>
+<p>What it cannot do: tell you <strong>whether a specific item</strong> was seen. It counts; it does not remember. Pair it with a Bloom filter if both questions matter.</p>
+<h2 id="deep-dive-count-min-sketch-and-the-overcount-guarantee">Deep dive: Count-Min Sketch and the overcount guarantee<a class="heading-anchor" href="#deep-dive-count-min-sketch-and-the-overcount-guarantee" aria-label="Link to this section">#</a></h2>
+<p>Count-Min Sketch estimates <strong>frequencies</strong> in fixed memory, using <code>d</code> hash functions into <code>w</code> counters each. An update increments one counter per row; a query takes the <strong>minimum</strong> across rows.</p>
+<p>The minimum is the key choice. Every counter a key maps to includes that key&rsquo;s true count plus collisions from other keys, so each row gives an <strong>overestimate</strong> — and the smallest of <code>d</code> overestimates is the tightest bound available. The guarantee is therefore one-sided:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">estimate &gt;= true count,  always
+</span></span><span class="line"><span class="cl">estimate &lt;= true count + (error bound), with high probability
+</span></span></code></pre></div><p><strong>It never undercounts.</strong> That asymmetry decides where it is usable: finding heavy hitters is safe, because a genuinely frequent key cannot be missed. Deciding whether a key appeared <em>at all</em> is not, because a key with a true count of zero can report a positive value.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Use</th>
+      <th>Fits?</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Top-k / heavy hitters — trending items, hot keys</td>
+      <td><strong>Yes</strong> — a frequent item is never missed</td>
+    </tr>
+    <tr>
+      <td>Per-key rate limiting, approximate</td>
+      <td>Yes, erring toward over-limiting</td>
+    </tr>
+    <tr>
+      <td>Traffic anomaly detection</td>
+      <td>Yes</td>
+    </tr>
+    <tr>
+      <td><strong>Exact billing or counting</strong></td>
+      <td><strong>No</strong> — it overcounts</td>
+    </tr>
+    <tr>
+      <td>&ldquo;Did this appear at all?&rdquo;</td>
+      <td><strong>No</strong> — use a Bloom filter</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>And the limitation worth naming: <strong>collisions hurt rare keys most</strong>. A key appearing twice, sharing counters with a key appearing a million times, can report a large value. Count-Min Sketch is accurate about the head of the distribution and unreliable about the tail — which is exactly the opposite of what a long-tail analysis needs.</p>
 <h2 id="common-mistakes">Common mistakes<a class="heading-anchor" href="#common-mistakes" aria-label="Link to this section">#</a></h2>
 <aside class="callout callout--mistake" role="note">
   <p class="callout__title"><span class="callout__label">Common mistake</span><span class="callout__heading">Using a Bloom filter where false positives are unacceptable</span></p>
@@ -333,6 +521,57 @@ They are tiny and mergeable: per-server or per-hour sketches combine into an exa
 It only overestimates, because hash collisions add to counters.</p>
 <p><strong>Which structure would you use to find the top 100 search queries in a stream?</strong>
 A Count-Min Sketch with a min-heap of the current top candidates.</p>
+<h2 id="deep-dive-where-these-actually-appear">Deep dive: where these actually appear<a class="heading-anchor" href="#deep-dive-where-these-actually-appear" aria-label="Link to this section">#</a></h2>
+<p>Worth knowing because they turn up in systems you use rather than only in interview answers.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>System</th>
+      <th>Structure</th>
+      <th>Purpose</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>LSM-tree storage engines</strong></td>
+      <td>Bloom filter per SST file</td>
+      <td><strong>Skip a disk read</strong> for a key that is not in the file</td>
+    </tr>
+    <tr>
+      <td>CDNs and caches</td>
+      <td>Bloom filter</td>
+      <td>Avoid a lookup for an object known absent</td>
+    </tr>
+    <tr>
+      <td>Web crawlers</td>
+      <td>Bloom filter</td>
+      <td>URL deduplication across billions of URLs</td>
+    </tr>
+    <tr>
+      <td><strong>Analytics &ldquo;unique users&rdquo;</strong></td>
+      <td><strong>HyperLogLog</strong></td>
+      <td>Cardinality without storing identifiers</td>
+    </tr>
+    <tr>
+      <td>Databases&rsquo; query planners</td>
+      <td>HyperLogLog, sketches</td>
+      <td>Estimate distinct values to choose a join strategy</td>
+    </tr>
+    <tr>
+      <td>Network telemetry</td>
+      <td>Count-Min Sketch</td>
+      <td>Heavy-hitter detection on a traffic stream</td>
+    </tr>
+    <tr>
+      <td><strong>Rate limiting at scale</strong></td>
+      <td>Count-Min Sketch</td>
+      <td>Approximate per-key counting in fixed memory</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The unifying property: each trades a <strong>bounded, quantified</strong> error for memory that does not grow with the data. That is only a good trade when the error&rsquo;s direction is harmless, which is why the question to ask about any of them is not &ldquo;how accurate is it?&rdquo; but &ldquo;<strong>what happens when it is wrong?</strong>&rdquo;</p>
 <h2 id="summary">Summary<a class="heading-anchor" href="#summary" aria-label="Link to this section">#</a></h2>
 <ul>
 <li>Trade a small, bounded error for huge memory savings.</li>
@@ -410,8 +649,16 @@ A Count-Min Sketch with a min-heap of the current top candidates.</p>
     <li><a href="#count-min-sketch">Count-Min Sketch</a></li>
     <li><a href="#other-members-of-the-family">Other members of the family</a></li>
     <li><a href="#choosing">Choosing</a></li>
+    <li><a href="#deep-dive-sizing-a-bloom-filter">Deep dive: sizing a Bloom filter</a>
+      <ul>
+        <li><a href="#which-direction-is-the-error-and-is-that-safe">Which direction is the error, and is that safe?</a></li>
+      </ul>
+    </li>
+    <li><a href="#deep-dive-hyperloglog-and-why-counting-distinct-is-hard">Deep dive: HyperLogLog, and why counting distinct is hard</a></li>
+    <li><a href="#deep-dive-count-min-sketch-and-the-overcount-guarantee">Deep dive: Count-Min Sketch and the overcount guarantee</a></li>
     <li><a href="#common-mistakes">Common mistakes</a></li>
     <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#deep-dive-where-these-actually-appear">Deep dive: where these actually appear</a></li>
     <li><a href="#summary">Summary</a></li>
     <li><a href="#related-topics">Related topics</a></li>
     <li><a href="#references">References</a></li>

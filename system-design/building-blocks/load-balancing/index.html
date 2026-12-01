@@ -21,7 +21,7 @@
 <meta name="twitter:description" content="How traffic is spread across servers: where load balancers sit, layer 4 versus layer 7, algorithms (round robin, weighted, least connections, least response time, IP hash, consistent hashing), health checks, smart clients versus hardware and software balancers like HAProxy, redundant balancers, and forward versus reverse proxies.">
 <meta name="keywords" content="system-design, load-balancing, networking, proxies, scalability">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"How traffic is spread across servers: where load balancers sit, layer 4 versus layer 7, algorithms (round robin, weighted, least connections, least response time, IP hash, consistent hashing), health checks, smart clients versus hardware and software balancers like HAProxy, redundant balancers, and forward versus reverse proxies.","headline":"Load Balancing and Proxies","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, load-balancing, networking, proxies, scalability","proficiencyLevel":"Beginner","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/building-blocks/load-balancing/"}
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-12-01","description":"How traffic is spread across servers: where load balancers sit, layer 4 versus layer 7, algorithms (round robin, weighted, least connections, least response time, IP hash, consistent hashing), health checks, smart clients versus hardware and software balancers like HAProxy, redundant balancers, and forward versus reverse proxies.","headline":"Load Balancing and Proxies","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, load-balancing, networking, proxies, scalability","proficiencyLevel":"Beginner","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/building-blocks/load-balancing/"}
 </script>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/","name":"System Design Building Blocks","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/load-balancing/","name":"Load balancing and proxies","position":3}]}
@@ -170,8 +170,8 @@
       <h1 itemprop="headline">Load Balancing and Proxies</h1><p class="article__lede" itemprop="description">How traffic is spread across servers: where load balancers sit, layer 4 versus layer 7, algorithms (round robin, weighted, least connections, least response time, IP hash, consistent hashing), health checks, smart clients versus hardware and software balancers like HAProxy, redundant balancers, and forward versus reverse proxies.</p>
 <ul class="article-meta" aria-label="Article details">
   <li><span class="badge badge--beginner">Beginner</span></li>
-  <li>5 min read</li>
-  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li>11 min read</li>
+  <li>Reviewed <time datetime="2026-12-01">December 1, 2026</time></li>
   <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/load-balancing/">#Load-Balancing</a><a class="tag" href="/system-design/tags/networking/">#Networking</a><a class="tag" href="/system-design/tags/proxies/">#Proxies</a><a class="tag" href="/system-design/tags/scalability/">#Scalability</a>
   </li>
 </ul>
@@ -194,8 +194,12 @@
     <li><a href="#kinds-of-load-balancer">Kinds of load balancer</a></li>
     <li><a href="#avoiding-a-single-point-of-failure">Avoiding a single point of failure</a></li>
     <li><a href="#forward-and-reverse-proxies">Forward and reverse proxies</a></li>
+    <li><a href="#deep-dive-what-a-load-balancer-costs-you">Deep dive: what a load balancer costs you</a></li>
+    <li><a href="#deep-dive-least-connections-is-usually-better-than-round-robin">Deep dive: least connections is usually better than round robin</a></li>
+    <li><a href="#deep-dive-health-checks-that-actually-work">Deep dive: health checks that actually work</a></li>
     <li><a href="#common-mistakes">Common mistakes</a></li>
     <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#deep-dive-layer-4-against-layer-7">Deep dive: layer 4 against layer 7</a></li>
     <li><a href="#related-topics">Related topics</a></li>
     <li><a href="#references">References</a></li>
   </ul>
@@ -402,6 +406,145 @@
 </table>
 </div>
 <p>The handwritten notes add a useful use of proxies: <strong>collapsed forwarding</strong>. A proxy that receives many identical requests (the same object) at once can forward one request and share the response, or combine requests for nearby data into one, reducing load on the origin — especially useful when caching is limited.</p>
+<h2 id="deep-dive-what-a-load-balancer-costs-you">Deep dive: what a load balancer costs you<a class="heading-anchor" href="#deep-dive-what-a-load-balancer-costs-you" aria-label="Link to this section">#</a></h2>
+<p>Adding a load balancer is presented as free capacity. It is not — it introduces four constraints that shape everything behind it.</p>
+<p><strong>Your servers can no longer hold state.</strong> Any in-memory session, cache or upload buffer is now on one of N machines, and the next request may not land there. The options are sticky sessions (which undermine even distribution and break on a server loss), externalised state in Redis or a database (an extra dependency on every request), or genuinely stateless services with state in a token. The third is the right answer and it is a design constraint, not a configuration flag.</p>
+<p><strong>Connection counts multiply.</strong> With a layer-7 load balancer terminating client connections and opening its own to the backends, the backend sees connections from the load balancer rather than from clients. That is usually good — connection pooling means 10,000 client connections become 200 backend ones — and it means the load balancer is now the component that runs out of ephemeral ports or file descriptors first.</p>
+<p><strong>The client&rsquo;s IP disappears.</strong> The backend sees the load balancer&rsquo;s address. Anything depending on the real client IP — rate limiting, geolocation, audit logging, abuse detection — must read <code>X-Forwarded-For</code> instead, and must <strong>not trust it blindly</strong>: a client can send a forged header, so the load balancer has to overwrite rather than append the first hop, and the backend must only trust the header when it arrives from a known proxy.</p>
+<p><strong>You have added a hop.</strong> A layer-7 load balancer parses the request, which costs latency and CPU. Within a data centre that is a fraction of a millisecond and worth it; on a chain of three proxies it is not.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Cost</th>
+      <th>Mitigation</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Servers must be stateless</td>
+      <td>Externalise session state, or carry it in a signed token</td>
+    </tr>
+    <tr>
+      <td>Client IP hidden</td>
+      <td><code>X-Forwarded-For</code>, overwritten at the trusted edge</td>
+    </tr>
+    <tr>
+      <td>TLS terminated at the edge</td>
+      <td>Re-encrypt to the backend if the network is untrusted</td>
+    </tr>
+    <tr>
+      <td>Added latency per hop</td>
+      <td>Minimise hops; use layer 4 where layer 7 features are unused</td>
+    </tr>
+    <tr>
+      <td>The LB itself can saturate</td>
+      <td>Watch its connection count and CPU, not just the backends'</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h2 id="deep-dive-least-connections-is-usually-better-than-round-robin">Deep dive: least connections is usually better than round robin<a class="heading-anchor" href="#deep-dive-least-connections-is-usually-better-than-round-robin" aria-label="Link to this section">#</a></h2>
+<p>Round robin is the default and it assumes every request costs the same. It rarely does.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">requests: 1ms, 1ms, 900ms, 1ms, 1ms, 900ms  across 2 servers, round robin
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">server A: 1ms, 900ms, 1ms   -&gt; busy for 902ms
+</span></span><span class="line"><span class="cl">server B: 1ms, 1ms, 900ms   -&gt; busy for 902ms
+</span></span></code></pre></div><p>That looks fine until the distribution is skewed. With a long tail of expensive requests, round robin keeps feeding work to a server already processing a 900 ms request, because it counts <em>requests sent</em> rather than <em>work outstanding</em>.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Algorithm</th>
+      <th>Distributes by</th>
+      <th>Right when</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Round robin</strong></td>
+      <td>Request count</td>
+      <td>Requests are uniform and cheap</td>
+    </tr>
+    <tr>
+      <td><strong>Weighted round robin</strong></td>
+      <td>Count, scaled per server</td>
+      <td>Servers have different capacity</td>
+    </tr>
+    <tr>
+      <td><strong>Least connections</strong></td>
+      <td><strong>Outstanding connections</strong></td>
+      <td>Request cost varies — the usual case</td>
+    </tr>
+    <tr>
+      <td>Weighted least connections</td>
+      <td>Outstanding, scaled by capacity</td>
+      <td>Both vary</td>
+    </tr>
+    <tr>
+      <td><strong>Least response time</strong></td>
+      <td>Outstanding plus observed latency</td>
+      <td>Backend performance differs and drifts</td>
+    </tr>
+    <tr>
+      <td><strong>Consistent hash</strong> on a key</td>
+      <td>A key&rsquo;s hash</td>
+      <td>Cache affinity matters — see <a href="/system-design/building-blocks/consistent-hashing/">consistent hashing</a></td>
+    </tr>
+    <tr>
+      <td>Random, with two choices</td>
+      <td>Random pick of 2, take the less loaded</td>
+      <td>Nearly as good as least-connections, far cheaper to coordinate</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>&ldquo;Power of two random choices&rdquo;</strong> deserves a mention because it is the practical answer at scale: pick two backends at random and send to the less loaded of the two. It needs no global state, and it reduces the maximum load from O(log n / log log n) above average down to O(log log n) — nearly the quality of true least-connections at a fraction of the coordination cost. It is what large distributed proxies actually do.</p>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">Default to least connections, not round robin</span></p>
+  <div class="callout__body"><p>Round robin is the right choice only when every request costs about the same. For a mixed workload — cheap reads alongside occasional expensive queries — least connections tracks the thing that matters, which is how much work each backend still owes.</p></div>
+</aside><h2 id="deep-dive-health-checks-that-actually-work">Deep dive: health checks that actually work<a class="heading-anchor" href="#deep-dive-health-checks-that-actually-work" aria-label="Link to this section">#</a></h2>
+<p>A health check that returns 200 whenever the process is alive is nearly useless: a server with a dead database connection pool passes it and receives traffic it cannot serve.</p>
+<p>Three levels, and the distinction is load-bearing:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Check</th>
+      <th>Answers</th>
+      <th>Used for</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Liveness</strong></td>
+      <td>Is the process running?</td>
+      <td>Restart decisions</td>
+    </tr>
+    <tr>
+      <td><strong>Readiness</strong></td>
+      <td>Can it serve a request <em>right now</em>?</td>
+      <td><strong>Load balancer membership</strong></td>
+    </tr>
+    <tr>
+      <td><strong>Deep / dependency</strong></td>
+      <td>Are its dependencies healthy?</td>
+      <td>Alerting — see the warning below</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Readiness is the one the load balancer should use.</strong> It should fail while the process is still warming up (JIT, cache priming, connection pool filling) and while it is draining for shutdown, and it should pass otherwise.</p>
+<aside class="callout callout--warning" role="note">
+  <p class="callout__title"><span class="callout__label">Warning</span><span class="callout__heading">A deep health check can take down the whole fleet</span></p>
+  <div class="callout__body"><p>If the readiness check verifies the database, then a brief database blip fails every server&rsquo;s check at once, the load balancer removes all of them, and a recoverable dependency problem becomes a total outage. Readiness should test only what <em>this instance</em> controls. Dependency health belongs in alerting, not in load-balancer membership.</p></div>
+</aside><p>Four parameters, and the trade is explicit:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">interval          5s     how often to check
+</span></span><span class="line"><span class="cl">timeout           2s     must be &lt; interval
+</span></span><span class="line"><span class="cl">unhealthy after   3      consecutive failures before removal  (15s to detect)
+</span></span><span class="line"><span class="cl">healthy after     2      consecutive successes before return  (avoid flapping)
+</span></span></code></pre></div><p>Aggressive settings detect failures faster and eject healthy servers on a transient blip. Conservative settings keep sending traffic to a dead server for longer. There is no setting that avoids both, which is why the numbers are tuned per service rather than copied.</p>
+<p><strong>Draining is the half people forget.</strong> On deploy or scale-in, the instance should fail readiness, keep serving in-flight requests until they finish, and only then exit. Without a drain period, every deploy drops the requests in flight — invisible in aggregate metrics, and a real error rate for users.</p>
 <h2 id="common-mistakes">Common mistakes<a class="heading-anchor" href="#common-mistakes" aria-label="Link to this section">#</a></h2>
 <aside class="callout callout--mistake" role="note">
   <p class="callout__title"><span class="callout__label">Common mistake</span><span class="callout__heading">Health checks that check too much</span></p>
@@ -423,6 +566,53 @@ A client library that load-balances itself: it holds the server list, detects un
 Run a redundant pair (active-passive with a floating IP, or active-active), or use a managed multi-zone balancer.</p>
 <p><strong>Forward versus reverse proxy?</strong>
 A forward proxy represents clients to servers; a reverse proxy represents servers to clients.</p>
+<h2 id="deep-dive-layer-4-against-layer-7">Deep dive: layer 4 against layer 7<a class="heading-anchor" href="#deep-dive-layer-4-against-layer-7" aria-label="Link to this section">#</a></h2>
+<p>The layer the balancer operates at determines what it can decide, and the choice is usually settled by whether routing needs to see the request.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      <th><strong>Layer 4</strong> (transport)</th>
+      <th><strong>Layer 7</strong> (application)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Sees</td>
+      <td>IP addresses and ports</td>
+      <td><strong>The full HTTP request</strong> — path, headers, cookies</td>
+    </tr>
+    <tr>
+      <td>Can route by</td>
+      <td>Connection tuple only</td>
+      <td><strong>Path, host, header, cookie, method</strong></td>
+    </tr>
+    <tr>
+      <td>Throughput</td>
+      <td><strong>Very high</strong> — little per-packet work</td>
+      <td>Lower; parses every request</td>
+    </tr>
+    <tr>
+      <td>TLS</td>
+      <td><strong>Passes through</strong> to the backend</td>
+      <td><strong>Terminates</strong> — so it can read the request</td>
+    </tr>
+    <tr>
+      <td>Retries a failed request</td>
+      <td><strong>No</strong> — it has no notion of a request</td>
+      <td><strong>Yes</strong>, safely for idempotent methods</td>
+    </tr>
+    <tr>
+      <td>Per-request load balancing over HTTP/2</td>
+      <td>No — one connection, one backend</td>
+      <td><strong>Yes</strong> — multiplexed streams spread across backends</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The last row is easy to miss and causes real imbalance: with a layer 4 balancer and HTTP/2, a client opens one long-lived connection and <strong>every</strong> request on it goes to the same backend. Connection-level balancing becomes meaningless, and a few heavy clients can concentrate on one instance. Layer 7 balancing, which distributes individual streams, is what fixes it.</p>
+<p>So: <strong>layer 4 where raw throughput matters and routing is trivial</strong>; <strong>layer 7 wherever routing depends on the request</strong> — path-based routing to different services, canary by header, sticky sessions by cookie, or per-request retries.</p>
 <h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
 <ul>
 <li><a href="https://samirsahoo.github.io/design-patterns-hub/microservices/fundamentals/api-gateway/" rel="noopener">API Gateway with Spring Cloud Gateway</a></li>
@@ -499,8 +689,12 @@ A forward proxy represents clients to servers; a reverse proxy represents server
     <li><a href="#kinds-of-load-balancer">Kinds of load balancer</a></li>
     <li><a href="#avoiding-a-single-point-of-failure">Avoiding a single point of failure</a></li>
     <li><a href="#forward-and-reverse-proxies">Forward and reverse proxies</a></li>
+    <li><a href="#deep-dive-what-a-load-balancer-costs-you">Deep dive: what a load balancer costs you</a></li>
+    <li><a href="#deep-dive-least-connections-is-usually-better-than-round-robin">Deep dive: least connections is usually better than round robin</a></li>
+    <li><a href="#deep-dive-health-checks-that-actually-work">Deep dive: health checks that actually work</a></li>
     <li><a href="#common-mistakes">Common mistakes</a></li>
     <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#deep-dive-layer-4-against-layer-7">Deep dive: layer 4 against layer 7</a></li>
     <li><a href="#related-topics">Related topics</a></li>
     <li><a href="#references">References</a></li>
   </ul>

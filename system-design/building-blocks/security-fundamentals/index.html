@@ -21,7 +21,7 @@
 <meta name="twitter:description" content="Three security building blocks every system design needs: how HTTPS and TLS work (handshake, certificates, why it switches from asymmetric to symmetric encryption), how to store passwords safely (salts, slow adaptive hashing with bcrypt, scrypt and Argon2), and securing API access with tokens or HMAC request signatures.">
 <meta name="keywords" content="system-design, security, tls, passwords, api-security">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"Three security building blocks every system design needs: how HTTPS and TLS work (handshake, certificates, why it switches from asymmetric to symmetric encryption), how to store passwords safely (salts, slow adaptive hashing with bcrypt, scrypt and Argon2), and securing API access with tokens or HMAC request signatures.","headline":"HTTPS, Password Storage and API Request Signing","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, security, tls, passwords, api-security","proficiencyLevel":"Intermediate","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/building-blocks/security-fundamentals/"}
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-12-01","description":"Three security building blocks every system design needs: how HTTPS and TLS work (handshake, certificates, why it switches from asymmetric to symmetric encryption), how to store passwords safely (salts, slow adaptive hashing with bcrypt, scrypt and Argon2), and securing API access with tokens or HMAC request signatures.","headline":"HTTPS, Password Storage and API Request Signing","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, security, tls, passwords, api-security","proficiencyLevel":"Intermediate","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/building-blocks/security-fundamentals/"}
 </script>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/","name":"System Design Building Blocks","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/security-fundamentals/","name":"Security fundamentals","position":3}]}
@@ -170,9 +170,9 @@
       <h1 itemprop="headline">HTTPS, Password Storage and API Request Signing</h1><p class="article__lede" itemprop="description">Three security building blocks every system design needs: how HTTPS and TLS work (handshake, certificates, why it switches from asymmetric to symmetric encryption), how to store passwords safely (salts, slow adaptive hashing with bcrypt, scrypt and Argon2), and securing API access with tokens or HMAC request signatures.</p>
 <ul class="article-meta" aria-label="Article details">
   <li><span class="badge badge--intermediate">Intermediate</span></li>
-  <li>6 min read</li>
+  <li>11 min read</li>
   <li>Java 21</li>
-  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li>Reviewed <time datetime="2026-12-01">December 1, 2026</time></li>
   <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/security/">#Security</a><a class="tag" href="/system-design/tags/tls/">#Tls</a><a class="tag" href="/system-design/tags/passwords/">#Passwords</a><a class="tag" href="/system-design/tags/api-security/">#Api-Security</a>
   </li>
 </ul>
@@ -196,8 +196,12 @@
         <li><a href="#hmac-request-signing">HMAC request signing</a></li>
       </ul>
     </li>
+    <li><a href="#deep-dive-tokens-sessions-and-where-to-put-them">Deep dive: tokens, sessions, and where to put them</a></li>
+    <li><a href="#deep-dive-authentication-authorisation-and-the-one-that-is-usually-missing">Deep dive: authentication, authorisation, and the one that is usually missing</a></li>
+    <li><a href="#deep-dive-rate-limiting-and-abuse-as-a-security-control">Deep dive: rate limiting and abuse as a security control</a></li>
     <li><a href="#common-mistakes">Common mistakes</a></li>
     <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#deep-dive-defence-in-depth-concretely">Deep dive: defence in depth, concretely</a></li>
     <li><a href="#related-topics">Related topics</a></li>
     <li><a href="#references">References</a></li>
   </ul>
@@ -354,6 +358,188 @@
 </table>
 </div>
 <p><strong>Webhooks</strong> use the same idea in reverse: the provider signs the payload so the receiver can verify it came from the provider.</p>
+<h2 id="deep-dive-tokens-sessions-and-where-to-put-them">Deep dive: tokens, sessions, and where to put them<a class="heading-anchor" href="#deep-dive-tokens-sessions-and-where-to-put-them" aria-label="Link to this section">#</a></h2>
+<p>The choice between a server-side session and a self-contained token is a trade between revocation and statelessness, and it is usually made by accident.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      <th><strong>Server-side session</strong></th>
+      <th><strong>Self-contained token (JWT)</strong></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Server holds state</td>
+      <td>Yes — a session store</td>
+      <td><strong>No</strong></td>
+    </tr>
+    <tr>
+      <td>Validation</td>
+      <td>A store lookup per request</td>
+      <td><strong>Signature check, local</strong></td>
+    </tr>
+    <tr>
+      <td><strong>Revocation</strong></td>
+      <td><strong>Immediate</strong> — delete the session</td>
+      <td><strong>Hard</strong> — valid until it expires</td>
+    </tr>
+    <tr>
+      <td>Size</td>
+      <td>A small opaque id</td>
+      <td>Larger; grows with claims</td>
+    </tr>
+    <tr>
+      <td>Scales across services</td>
+      <td>Needs a shared store</td>
+      <td><strong>Naturally</strong></td>
+    </tr>
+    <tr>
+      <td>Contains user data</td>
+      <td>No</td>
+      <td>Yes — <strong>readable by anyone holding it</strong></td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--warning" role="note">
+  <p class="callout__title"><span class="callout__label">Warning</span><span class="callout__heading">A JWT cannot be revoked</span></p>
+  <div class="callout__body"><p>That is the whole trade. Logging out, changing a password, or discovering a compromised account does not invalidate an already-issued token — it remains valid until expiry. The standard resolution is <strong>short-lived access tokens (5–15 minutes) plus a long-lived refresh token</strong> that <em>is</em> server-side state and <em>can</em> be revoked. A one-hour access token means a compromised session stays live for up to an hour after you detect it.</p></div>
+</aside><p>Three further details that are regularly wrong.</p>
+<p><strong>A JWT is signed, not encrypted.</strong> Anyone holding it can read every claim. Putting an email address, a role list or an internal id in a token is disclosing it to the client and to anything that logs the header.</p>
+<p><strong><code>alg: none</code> must be rejected explicitly.</strong> The specification permits an unsigned token, and libraries that honour the token&rsquo;s own <code>alg</code> header have accepted attacker-supplied unsigned tokens. Pin the expected algorithm server-side and reject anything else — this has been a real vulnerability in multiple widely-used libraries.</p>
+<p><strong>Where the token is stored decides which attack it is exposed to:</strong></p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Storage</th>
+      <th>Vulnerable to</th>
+      <th>Note</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>localStorage</code></td>
+      <td><strong>XSS</strong> — any injected script can read it</td>
+      <td>Convenient and the weakest option</td>
+    </tr>
+    <tr>
+      <td>JavaScript-readable cookie</td>
+      <td>XSS</td>
+      <td>Same exposure</td>
+    </tr>
+    <tr>
+      <td><strong><code>HttpOnly</code>, <code>Secure</code>, <code>SameSite</code> cookie</strong></td>
+      <td><strong>CSRF</strong>, which is mitigable</td>
+      <td>The better default</td>
+    </tr>
+    <tr>
+      <td>In-memory only</td>
+      <td>Lost on reload</td>
+      <td>Strongest, with a worse experience</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>A cookie with <code>HttpOnly</code> cannot be read by script at all, which removes the XSS path entirely; the CSRF it introduces is handled by <code>SameSite=Lax</code> plus a token on state-changing requests. That combination is the defensible default.</p>
+<h2 id="deep-dive-authentication-authorisation-and-the-one-that-is-usually-missing">Deep dive: authentication, authorisation, and the one that is usually missing<a class="heading-anchor" href="#deep-dive-authentication-authorisation-and-the-one-that-is-usually-missing" aria-label="Link to this section">#</a></h2>
+<p>Authentication is a solved problem bought off the shelf. <strong>Authorisation is where breaches come from</strong>, because it has to be checked on every object, not every route.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">GET /api/v1/orders/99f2a1
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">authenticated?       yes, token is valid         &lt;- usually checked
+</span></span><span class="line"><span class="cl">authorised?          does THIS user own 99f2a1?  &lt;- frequently not checked
+</span></span></code></pre></div><p>That is <strong>insecure direct object reference</strong>, and it is consistently among the most exploited web vulnerabilities. The route is protected; the object is not. The fix is structural rather than a matter of diligence: make the ownership check part of the query rather than a separate <code>if</code>.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-sql" data-lang="sql"><span class="line"><span class="cl"><span class="c1">-- Vulnerable: fetch, then maybe check
+</span></span></span><span class="line"><span class="cl"><span class="k">SELECT</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">orders</span><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">:</span><span class="n">id</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c1">-- Correct: the scope is in the query, so it cannot be forgotten
+</span></span></span><span class="line"><span class="cl"><span class="k">SELECT</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">orders</span><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">:</span><span class="n">id</span><span class="w"> </span><span class="k">AND</span><span class="w"> </span><span class="n">customer_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">:</span><span class="n">currentUser</span><span class="p">;</span><span class="w">
+</span></span></span></code></pre></div><p>The second form returns nothing for an unauthorised id, so the authorisation failure and the not-found case converge — which is also the right behaviour for disclosure, since a 403 on an id you do not own confirms that the id exists.</p>
+<p><strong>Opaque identifiers are defence in depth, not a control.</strong> A sequential <code>/orders/1001</code> invites enumeration, and a random id makes it impractical — but ids leak through logs, referrers, screenshots and support tickets, so an unguessable id is never the authorisation mechanism. Both: random external ids <em>and</em> a scoped query.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Model</th>
+      <th>Shape</th>
+      <th>Fits</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>RBAC</strong></td>
+      <td>User → roles → permissions</td>
+      <td>Most applications; simple to reason about</td>
+    </tr>
+    <tr>
+      <td><strong>ABAC</strong></td>
+      <td>Rules over attributes of user, resource and context</td>
+      <td>Fine-grained or contextual policy</td>
+    </tr>
+    <tr>
+      <td><strong>Ownership</strong></td>
+      <td>Is this row&rsquo;s owner the caller?</td>
+      <td><strong>The one most often omitted</strong></td>
+    </tr>
+    <tr>
+      <td>Scopes</td>
+      <td>What this <em>token</em> may do, independent of the user</td>
+      <td>Third-party API access</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>A system needs ownership checks <em>and</em> roles. Roles answer &ldquo;may this kind of user do this kind of thing&rdquo;; ownership answers &ldquo;may this specific user touch this specific record&rdquo;. A design that mentions only roles has the gap above.</p>
+<h2 id="deep-dive-rate-limiting-and-abuse-as-a-security-control">Deep dive: rate limiting and abuse as a security control<a class="heading-anchor" href="#deep-dive-rate-limiting-and-abuse-as-a-security-control" aria-label="Link to this section">#</a></h2>
+<p>Rate limiting is usually filed under capacity. It is also the control that makes several attacks impractical.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Attack</th>
+      <th>What the limit prevents</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Credential stuffing</strong></td>
+      <td>Thousands of login attempts against leaked password lists</td>
+    </tr>
+    <tr>
+      <td><strong>Brute force</strong> on one account</td>
+      <td>Exhaustive password guessing</td>
+    </tr>
+    <tr>
+      <td>Enumeration</td>
+      <td>Walking ids or usernames to map the system</td>
+    </tr>
+    <tr>
+      <td>Scraping</td>
+      <td>Bulk extraction of data that is individually public</td>
+    </tr>
+    <tr>
+      <td><strong>Expensive-endpoint denial of service</strong></td>
+      <td>Hammering search, export or report generation</td>
+    </tr>
+    <tr>
+      <td>Payment card testing</td>
+      <td>Validating stolen card numbers against your checkout</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The keying matters as much as the limit, and a single key is never enough:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">login endpoint, three limits applied together:
+</span></span><span class="line"><span class="cl">  per account        5 attempts / 15 min    -&gt; stops targeted brute force
+</span></span><span class="line"><span class="cl">  per IP            20 attempts / 15 min    -&gt; stops broad scanning
+</span></span><span class="line"><span class="cl">  global          1000 attempts / min       -&gt; protects the service
+</span></span></code></pre></div><p>Three notes that change the outcome.</p>
+<p><strong>Limit on several keys at once.</strong> Per-account alone misses an attacker spreading attempts across thousands of accounts — which is exactly what credential stuffing does.</p>
+<p><strong>Do not leak account existence in the response.</strong> A rate-limit message naming the account confirms it exists. Login responses should be identical whether the account exists, the password was wrong, or the limit was hit.</p>
+<p><strong>IPv6 must be keyed by subnet.</strong> A single client may hold a /64 — around 18 quintillion addresses — so per-address limiting is no limit at all. Key on /64 or wider.</p>
+<p>And the general principle: <strong>validate at the trust boundary, every time.</strong> Client-side validation is a user-experience feature and provides no security, because the client is under the attacker&rsquo;s control. Every input is re-validated server-side — type, range, length, format — and a parameterised query is what stops injection, not escaping.</p>
 <h2 id="common-mistakes">Common mistakes<a class="heading-anchor" href="#common-mistakes" aria-label="Link to this section">#</a></h2>
 <aside class="callout callout--mistake" role="note">
   <p class="callout__title"><span class="callout__label">Common mistake</span><span class="callout__heading">Hashing passwords with SHA-256</span></p>
@@ -375,6 +561,62 @@ So identical passwords produce different hashes and precomputed tables are usele
 To make brute-force guessing expensive if the hashes leak.</p>
 <p><strong>How does HMAC signing prevent replay attacks?</strong>
 The signed request includes a timestamp and nonce; the server rejects old timestamps and reused nonces.</p>
+<h2 id="deep-dive-defence-in-depth-concretely">Deep dive: defence in depth, concretely<a class="heading-anchor" href="#deep-dive-defence-in-depth-concretely" aria-label="Link to this section">#</a></h2>
+<p>The useful form of &ldquo;layers&rdquo; is a list of controls that each fail independently, so one bypass is not a breach.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Layer</th>
+      <th>Control</th>
+      <th>What it stops alone</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Transport</td>
+      <td>TLS everywhere, including between services</td>
+      <td>Interception and tampering on the wire</td>
+    </tr>
+    <tr>
+      <td><strong>Identity</strong></td>
+      <td>Short-lived tokens, rotated keys</td>
+      <td>A leaked credential&rsquo;s useful lifetime</td>
+    </tr>
+    <tr>
+      <td><strong>Authorisation</strong></td>
+      <td>Checked per object, in the query</td>
+      <td>The authenticated-but-not-entitled request</td>
+    </tr>
+    <tr>
+      <td>Input</td>
+      <td>Validate on the server, parameterise queries</td>
+      <td>Injection</td>
+    </tr>
+    <tr>
+      <td>Output</td>
+      <td>Encode on render, strict content security policy</td>
+      <td>Cross-site scripting</td>
+    </tr>
+    <tr>
+      <td>Secrets</td>
+      <td>A secret manager; never in code or images</td>
+      <td>A repository leak becoming a production breach</td>
+    </tr>
+    <tr>
+      <td>Data at rest</td>
+      <td>Encryption, and field-level for the sensitive columns</td>
+      <td>A stolen disk or backup</td>
+    </tr>
+    <tr>
+      <td><strong>Blast radius</strong></td>
+      <td>Least-privilege credentials per service</td>
+      <td>One compromised service reading everything</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The row that fails most often in real systems is <strong>authorisation per object</strong>, because authentication is visible when it breaks and authorisation is not: an endpoint that checks &ldquo;is this a valid user?&rdquo; and not &ldquo;does this user own record 4821?&rdquo; behaves perfectly in every test written by someone who owns the record.</p>
 <h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
 <ul>
 <li><a href="https://samirsahoo.github.io/design-patterns-hub/spring/security/security-filter-chain/" rel="noopener">Spring Security Filter Chain</a></li>
@@ -451,8 +693,12 @@ The signed request includes a timestamp and nonce; the server rejects old timest
         <li><a href="#hmac-request-signing">HMAC request signing</a></li>
       </ul>
     </li>
+    <li><a href="#deep-dive-tokens-sessions-and-where-to-put-them">Deep dive: tokens, sessions, and where to put them</a></li>
+    <li><a href="#deep-dive-authentication-authorisation-and-the-one-that-is-usually-missing">Deep dive: authentication, authorisation, and the one that is usually missing</a></li>
+    <li><a href="#deep-dive-rate-limiting-and-abuse-as-a-security-control">Deep dive: rate limiting and abuse as a security control</a></li>
     <li><a href="#common-mistakes">Common mistakes</a></li>
     <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#deep-dive-defence-in-depth-concretely">Deep dive: defence in depth, concretely</a></li>
     <li><a href="#related-topics">Related topics</a></li>
     <li><a href="#references">References</a></li>
   </ul>

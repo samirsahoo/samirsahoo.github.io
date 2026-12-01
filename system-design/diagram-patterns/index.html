@@ -21,7 +21,7 @@
 <meta name="twitter:description" content="A library of reusable Mermaid diagrams for system design — load balancer, API gateway, services, databases, caches, message brokers, object storage, search indexes, external services, replication, sharding and event flows — each with its responsibility, failure modes and trade-offs.">
 <meta name="keywords" content="system-design, diagrams, mermaid, scalability, reference">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"A library of reusable Mermaid diagrams for system design — load balancer, API gateway, services, databases, caches, message brokers, object storage, search indexes, external services, replication, sharding and event flows — each with its responsibility, failure modes and trade-offs.","headline":"Diagram Building Blocks for System Design","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, diagrams, mermaid, scalability, reference","proficiencyLevel":"Beginner","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/diagram-patterns/"}
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-12-01","description":"A library of reusable Mermaid diagrams for system design — load balancer, API gateway, services, databases, caches, message brokers, object storage, search indexes, external services, replication, sharding and event flows — each with its responsibility, failure modes and trade-offs.","headline":"Diagram Building Blocks for System Design","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, diagrams, mermaid, scalability, reference","proficiencyLevel":"Beginner","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/diagram-patterns/"}
 </script>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/diagram-patterns/","name":"Diagram Building Blocks","position":2}]}
@@ -169,8 +169,8 @@
       <h1 itemprop="headline">Diagram Building Blocks for System Design</h1><p class="article__lede" itemprop="description">A library of reusable Mermaid diagrams for system design — load balancer, API gateway, services, databases, caches, message brokers, object storage, search indexes, external services, replication, sharding and event flows — each with its responsibility, failure modes and trade-offs.</p>
 <ul class="article-meta" aria-label="Article details">
   <li><span class="badge badge--beginner">Beginner</span></li>
-  <li>6 min read</li>
-  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li>11 min read</li>
+  <li>Reviewed <time datetime="2026-12-01">December 1, 2026</time></li>
   <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/diagrams/">#Diagrams</a><a class="tag" href="/system-design/tags/mermaid/">#Mermaid</a><a class="tag" href="/system-design/tags/scalability/">#Scalability</a><a class="tag" href="/system-design/tags/reference/">#Reference</a>
   </li>
 </ul>
@@ -194,6 +194,15 @@
     <li><a href="#replication">Replication</a></li>
     <li><a href="#sharding">Sharding</a></li>
     <li><a href="#event-flow">Event flow</a></li>
+    <li><a href="#cdn-and-edge-cache">CDN and edge cache</a></li>
+    <li><a href="#rate-limiter">Rate limiter</a></li>
+    <li><a href="#circuit-breaker-and-bulkhead">Circuit breaker and bulkhead</a></li>
+    <li><a href="#fan-out-with-pubsub">Fan-out with pub/sub</a></li>
+    <li><a href="#saga-across-services">Saga across services</a></li>
+    <li><a href="#write-path-with-an-idempotency-key">Write path with an idempotency key</a></li>
+    <li><a href="#state-machine">State machine</a></li>
+    <li><a href="#geographic-routing">Geographic routing</a></li>
+    <li><a href="#read-model-projection">Read model projection</a></li>
     <li><a href="#related-topics">Related topics</a></li>
     <li><a href="#references">References</a></li>
   </ul>
@@ -415,6 +424,140 @@
 <li><strong>Failure modes:</strong> lost events (prevented by the outbox), duplicate events (handled by idempotent consumers), out-of-order events (partition by aggregate ID).</li>
 <li><strong>Trade-off:</strong> loose coupling and resilience versus eventual consistency and harder end-to-end tracing. See the <a href="/system-design/case-studies/order-management-system/#data-flow">order management case study</a> for a complete example.</li>
 </ul>
+<h2 id="cdn-and-edge-cache">CDN and edge cache<a class="heading-anchor" href="#cdn-and-edge-cache" aria-label="Link to this section">#</a></h2>
+<figure class="diagram" aria-label="Static and cacheable content served from the edge"><figcaption class="diagram__title">Static and cacheable content served from the edge</figcaption>
+  <pre class="mermaid">flowchart LR
+    U[&#34;Client&#34;] --&gt; E[&#34;Edge location&lt;br/&gt;CDN POP&#34;]
+    E -- &#34;hit&#34; --&gt; U
+    E -- &#34;miss&#34; --&gt; O[&#34;Origin&#34;]
+    O --&gt; OS[(&#34;Object storage&#34;)]</pre>
+</figure>
+<ul>
+<li><strong>Responsibility:</strong> serve cacheable responses from a location near the user, cutting round-trip time and offloading the origin.</li>
+<li><strong>Failure modes:</strong> stale content after a deploy (fixed by versioned URLs rather than purges); a cold cache after an invalidation sends a burst to the origin; cache keys that include a varying header fragment the cache and collapse the hit rate.</li>
+<li><strong>Trade-off:</strong> large latency and cost wins versus a second system holding copies of your content, with its own invalidation semantics. Content whose URL never changes content is the easy case; personalised responses usually are not cacheable at the edge at all.</li>
+</ul>
+<h2 id="rate-limiter">Rate limiter<a class="heading-anchor" href="#rate-limiter" aria-label="Link to this section">#</a></h2>
+<figure class="diagram" aria-label="Rate limiting at the edge of the request path"><figcaption class="diagram__title">Rate limiting at the edge of the request path</figcaption>
+  <pre class="mermaid">flowchart LR
+    C[&#34;Clients&#34;] --&gt; RL[&#34;Rate limiter&lt;br/&gt;token bucket per key&#34;]
+    RL -- &#34;allowed&#34; --&gt; S[&#34;Service&#34;]
+    RL -- &#34;429 + Retry-After&#34; --&gt; C
+    RL &lt;--&gt; R[(&#34;Shared counters&lt;br/&gt;Redis&#34;)]</pre>
+</figure>
+<ul>
+<li><strong>Responsibility:</strong> bound the request rate per client, key or tenant, so one caller cannot exhaust capacity for everyone.</li>
+<li><strong>Failure modes:</strong> a counter store that is unavailable (decide fail-open or fail-closed explicitly); limits applied per instance rather than globally, giving each client <em>n</em> times the intended quota; a limit that rejects retries and so converts a spike into a retry storm.</li>
+<li><strong>Trade-off:</strong> protection against abuse and overload versus a shared-state dependency in the hot path. See <a href="/system-design/case-studies/rate-limiter/">designing a rate limiter</a>.</li>
+</ul>
+<h2 id="circuit-breaker-and-bulkhead">Circuit breaker and bulkhead<a class="heading-anchor" href="#circuit-breaker-and-bulkhead" aria-label="Link to this section">#</a></h2>
+<figure class="diagram" aria-label="Isolating a failing dependency"><figcaption class="diagram__title">Isolating a failing dependency</figcaption>
+  <pre class="mermaid">flowchart LR
+    S[&#34;Calling service&#34;] --&gt; CB{&#34;Circuit breaker&#34;}
+    CB -- &#34;closed&#34; --&gt; D[&#34;Dependency&#34;]
+    CB -- &#34;open&#34; --&gt; F[&#34;Fallback&lt;br/&gt;cached or degraded&#34;]
+    S --&gt; P1[&#34;Pool A&lt;br/&gt;dependency 1&#34;]
+    S --&gt; P2[&#34;Pool B&lt;br/&gt;dependency 2&#34;]</pre>
+</figure>
+<ul>
+<li><strong>Responsibility:</strong> stop sending requests to a dependency that is failing, and keep one slow dependency from consuming every thread or connection.</li>
+<li><strong>Failure modes:</strong> a breaker that never closes again (needs a half-open probe); a timeout longer than the caller&rsquo;s own deadline, which makes the breaker useless; one shared connection pool, so a slow dependency starves unrelated calls — that is what the bulkhead prevents.</li>
+<li><strong>Trade-off:</strong> a degraded answer quickly instead of a correct answer too late. Draw the fallback explicitly: a breaker with no fallback just fails faster.</li>
+</ul>
+<h2 id="fan-out-with-pubsub">Fan-out with pub/sub<a class="heading-anchor" href="#fan-out-with-pubsub" aria-label="Link to this section">#</a></h2>
+<figure class="diagram" aria-label="One event, many independent consumers"><figcaption class="diagram__title">One event, many independent consumers</figcaption>
+  <pre class="mermaid">flowchart LR
+    P[&#34;Producer&#34;] --&gt; T{{&#34;Topic&#34;}}
+    T --&gt; G1[&#34;Consumer group A&lt;br/&gt;search index&#34;]
+    T --&gt; G2[&#34;Consumer group B&lt;br/&gt;notifications&#34;]
+    T --&gt; G3[&#34;Consumer group C&lt;br/&gt;analytics&#34;]</pre>
+</figure>
+<ul>
+<li><strong>Responsibility:</strong> deliver each event to several independent consumers, each tracking its own position, so adding a consumer needs no change to the producer.</li>
+<li><strong>Failure modes:</strong> one slow consumer group building unbounded lag; a schema change that breaks a consumer the producer&rsquo;s team does not know about; ordering assumptions that hold only within a partition.</li>
+<li><strong>Trade-off:</strong> independent evolution of consumers versus no single place that knows whether an event was fully processed. Monitor <strong>lag per group</strong>, not aggregate throughput.</li>
+</ul>
+<h2 id="saga-across-services">Saga across services<a class="heading-anchor" href="#saga-across-services" aria-label="Link to this section">#</a></h2>
+<figure class="diagram" aria-label="Distributed transaction as a sequence of compensatable steps"><figcaption class="diagram__title">Distributed transaction as a sequence of compensatable steps</figcaption>
+  <pre class="mermaid">sequenceDiagram
+    participant O as Orchestrator
+    participant P as Payment
+    participant I as Inventory
+    participant S as Shipping
+    O-&gt;&gt;P: authorise
+    P--&gt;&gt;O: authorised
+    O-&gt;&gt;I: reserve
+    I--&gt;&gt;O: reserved
+    O-&gt;&gt;S: schedule
+    S--xO: failed
+    O-&gt;&gt;I: release reservation
+    O-&gt;&gt;P: void authorisation</pre>
+</figure>
+<ul>
+<li><strong>Responsibility:</strong> achieve a business outcome spanning services that cannot share one database transaction, by making every step reversible.</li>
+<li><strong>Failure modes:</strong> a step with no compensation (sending an email cannot be unsent — order those steps last); a compensation that itself fails, which needs retry and an operator path; the orchestrator dying mid-saga, which is why its state must be persisted at every step.</li>
+<li><strong>Trade-off:</strong> no distributed locks versus intermediate states a user can observe. State plainly which states are visible and for how long.</li>
+</ul>
+<h2 id="write-path-with-an-idempotency-key">Write path with an idempotency key<a class="heading-anchor" href="#write-path-with-an-idempotency-key" aria-label="Link to this section">#</a></h2>
+<figure class="diagram" aria-label="Making a retried write safe"><figcaption class="diagram__title">Making a retried write safe</figcaption>
+  <pre class="mermaid">flowchart LR
+    C[&#34;Client&lt;br/&gt;Idempotency-Key&#34;] --&gt; A[&#34;API&#34;]
+    A --&gt; K{&#34;Key seen&lt;br/&gt;before?&#34;}
+    K -- &#34;yes&#34; --&gt; RSP[(&#34;Stored response&#34;)]
+    K -- &#34;no&#34; --&gt; W[&#34;Execute once&#34;]
+    W --&gt; DB[(&#34;State + key&lt;br/&gt;one transaction&#34;)]</pre>
+</figure>
+<ul>
+<li><strong>Responsibility:</strong> let a client retry safely after a timeout without creating a second charge, order or message.</li>
+<li><strong>Failure modes:</strong> storing the key outside the transaction that does the work, which leaves a window where a retry duplicates; keys that expire sooner than the client&rsquo;s retry window; a key scoped globally rather than per client, letting one caller collide with another.</li>
+<li><strong>Trade-off:</strong> one extra row and one extra lookup per write, against the only reliable way to make an at-least-once network safe for money. See <a href="/system-design/case-studies/payment-system/">designing a payment system</a>.</li>
+</ul>
+<h2 id="state-machine">State machine<a class="heading-anchor" href="#state-machine" aria-label="Link to this section">#</a></h2>
+<figure class="diagram" aria-label="An entity lifecycle with explicit transitions"><figcaption class="diagram__title">An entity lifecycle with explicit transitions</figcaption>
+  <pre class="mermaid">stateDiagram-v2
+    [*] --&gt; Created
+    Created --&gt; Authorised: payment ok
+    Created --&gt; Failed: payment declined
+    Authorised --&gt; Fulfilled: shipped
+    Authorised --&gt; Cancelled: cancel requested
+    Fulfilled --&gt; Refunded: refund
+    Failed --&gt; [*]
+    Cancelled --&gt; [*]
+    Refunded --&gt; [*]</pre>
+</figure>
+<ul>
+<li><strong>Responsibility:</strong> make the legal transitions of an entity explicit, so every write can be a conditional update that rejects an illegal one.</li>
+<li><strong>Failure modes:</strong> two concurrent transitions both applying (guard every update with the expected current state); a terminal state that something still transitions out of; states that exist in code but not in the diagram, which is how undocumented states accumulate.</li>
+<li><strong>Trade-off:</strong> more up-front modelling against the class of bug that is hardest to find later. Any entity that two actors can change concurrently — an order, a trip, a reservation — needs one.</li>
+</ul>
+<h2 id="geographic-routing">Geographic routing<a class="heading-anchor" href="#geographic-routing" aria-label="Link to this section">#</a></h2>
+<figure class="diagram" aria-label="Serving users from the nearest region"><figcaption class="diagram__title">Serving users from the nearest region</figcaption>
+  <pre class="mermaid">flowchart LR
+    U1[&#34;Users, region A&#34;] --&gt; GEO{&#34;Geo routing&lt;br/&gt;anycast or DNS&#34;}
+    U2[&#34;Users, region B&#34;] --&gt; GEO
+    GEO --&gt; RA[&#34;Region A stack&#34;]
+    GEO --&gt; RB[&#34;Region B stack&#34;]
+    RA &lt;-. &#34;async replication&#34; .-&gt; RB</pre>
+</figure>
+<ul>
+<li><strong>Responsibility:</strong> cut latency by serving each user from a nearby region, and survive the loss of one region.</li>
+<li><strong>Failure modes:</strong> write conflicts when both regions accept writes for the same record; replication lag making a user&rsquo;s own write invisible after they move region; a failover that sends all traffic to a region sized for half of it.</li>
+<li><strong>Trade-off:</strong> latency and resilience against either a single write region (simple, with far-away writes) or multi-region writes (fast, with conflict resolution to design). Mark on the diagram <strong>which region owns writes</strong> — a multi-region diagram that does not say is hiding its hardest decision.</li>
+</ul>
+<h2 id="read-model-projection">Read model projection<a class="heading-anchor" href="#read-model-projection" aria-label="Link to this section">#</a></h2>
+<figure class="diagram" aria-label="Separating the write model from the read model"><figcaption class="diagram__title">Separating the write model from the read model</figcaption>
+  <pre class="mermaid">flowchart LR
+    C[&#34;Client&#34;] -- &#34;commands&#34; --&gt; W[&#34;Write model&lt;br/&gt;normalised&#34;]
+    W --&gt; DB[(&#34;System of record&#34;)]
+    DB -. &#34;change stream&#34; .-&gt; PR[&#34;Projector&#34;]
+    PR --&gt; RM[(&#34;Read model&lt;br/&gt;denormalised&#34;)]
+    C -- &#34;queries&#34; --&gt; RM</pre>
+</figure>
+<ul>
+<li><strong>Responsibility:</strong> let reads be served from a shape optimised for how they are queried, without constraining the write model&rsquo;s normalisation or its transactional integrity.</li>
+<li><strong>Failure modes:</strong> a projection lagging far enough that a user does not see their own change; a projector crash leaving the read model permanently behind, which needs a rebuild path; two projectors double-applying an event without idempotency.</li>
+<li><strong>Trade-off:</strong> fast, purpose-shaped reads versus eventual consistency plus a second store to operate and rebuild. State the lag budget and whether read-your-own-writes is required — if it is, route that user&rsquo;s reads to the write model for a short window.</li>
+</ul>
 <h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
 <ul>
 <li><a href="/system-design/introduction/">Introduction to System Design</a></li>
@@ -493,6 +636,15 @@
     <li><a href="#replication">Replication</a></li>
     <li><a href="#sharding">Sharding</a></li>
     <li><a href="#event-flow">Event flow</a></li>
+    <li><a href="#cdn-and-edge-cache">CDN and edge cache</a></li>
+    <li><a href="#rate-limiter">Rate limiter</a></li>
+    <li><a href="#circuit-breaker-and-bulkhead">Circuit breaker and bulkhead</a></li>
+    <li><a href="#fan-out-with-pubsub">Fan-out with pub/sub</a></li>
+    <li><a href="#saga-across-services">Saga across services</a></li>
+    <li><a href="#write-path-with-an-idempotency-key">Write path with an idempotency key</a></li>
+    <li><a href="#state-machine">State machine</a></li>
+    <li><a href="#geographic-routing">Geographic routing</a></li>
+    <li><a href="#read-model-projection">Read model projection</a></li>
     <li><a href="#related-topics">Related topics</a></li>
     <li><a href="#references">References</a></li>
   </ul>

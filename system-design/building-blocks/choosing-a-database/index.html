@@ -21,7 +21,7 @@
 <meta name="twitter:description" content="A decision guide for data stores: relational versus the NoSQL families (key-value, document, wide-column, graph), time-series, search and in-memory stores, reasons to choose SQL or NoSQL, polyglot persistence, the role of indexes, and block versus file versus object storage.">
 <meta name="keywords" content="system-design, databases, sql, nosql, storage">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"A decision guide for data stores: relational versus the NoSQL families (key-value, document, wide-column, graph), time-series, search and in-memory stores, reasons to choose SQL or NoSQL, polyglot persistence, the role of indexes, and block versus file versus object storage.","headline":"Choosing a Database: SQL, NoSQL, Indexes and Storage Types","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, databases, sql, nosql, storage","proficiencyLevel":"Intermediate","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/building-blocks/choosing-a-database/"}
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-12-01","description":"A decision guide for data stores: relational versus the NoSQL families (key-value, document, wide-column, graph), time-series, search and in-memory stores, reasons to choose SQL or NoSQL, polyglot persistence, the role of indexes, and block versus file versus object storage.","headline":"Choosing a Database: SQL, NoSQL, Indexes and Storage Types","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, databases, sql, nosql, storage","proficiencyLevel":"Intermediate","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/building-blocks/choosing-a-database/"}
 </script>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/","name":"System Design Building Blocks","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/choosing-a-database/","name":"Choosing a database","position":3}]}
@@ -170,8 +170,8 @@
       <h1 itemprop="headline">Choosing a Database: SQL, NoSQL, Indexes and Storage Types</h1><p class="article__lede" itemprop="description">A decision guide for data stores: relational versus the NoSQL families (key-value, document, wide-column, graph), time-series, search and in-memory stores, reasons to choose SQL or NoSQL, polyglot persistence, the role of indexes, and block versus file versus object storage.</p>
 <ul class="article-meta" aria-label="Article details">
   <li><span class="badge badge--intermediate">Intermediate</span></li>
-  <li>6 min read</li>
-  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li>11 min read</li>
+  <li>Reviewed <time datetime="2026-12-01">December 1, 2026</time></li>
   <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/databases/">#Databases</a><a class="tag" href="/system-design/tags/sql/">#Sql</a><a class="tag" href="/system-design/tags/nosql/">#Nosql</a><a class="tag" href="/system-design/tags/storage/">#Storage</a>
   </li>
 </ul>
@@ -194,6 +194,9 @@
     <li><a href="#polyglot-persistence">Polyglot persistence</a></li>
     <li><a href="#indexes">Indexes</a></li>
     <li><a href="#block-file-and-object-storage">Block, file and object storage</a></li>
+    <li><a href="#deep-dive-b-trees-or-lsm-trees--the-choice-under-the-label">Deep dive: B-trees or LSM trees — the choice under the label</a></li>
+    <li><a href="#deep-dive-the-write-path-and-what-durability-costs">Deep dive: the write path and what durability costs</a></li>
+    <li><a href="#deep-dive-read-replicas-and-the-lag-you-have-to-design-around">Deep dive: read replicas and the lag you have to design around</a></li>
     <li><a href="#common-mistakes">Common mistakes</a></li>
     <li><a href="#quick-check">Quick check</a></li>
     <li><a href="#related-topics">Related topics</a></li>
@@ -430,7 +433,188 @@
 </table>
 </div>
 <p>Object stores achieve durability with replication or <strong>erasure coding</strong> (splitting data into fragments plus parity, so it can be rebuilt from a subset at lower storage overhead than full copies). Large uploads use <strong>multipart upload</strong>: split the file into parts, upload them in parallel and independently (retrying only failed parts), then ask the store to assemble them.</p>
-<h2 id="common-mistakes">Common mistakes<a class="heading-anchor" href="#common-mistakes" aria-label="Link to this section">#</a></h2>
+<h2 id="deep-dive-b-trees-or-lsm-trees--the-choice-under-the-label">Deep dive: B-trees or LSM trees — the choice under the label<a class="heading-anchor" href="#deep-dive-b-trees-or-lsm-trees--the-choice-under-the-label" aria-label="Link to this section">#</a></h2>
+<p>&ldquo;PostgreSQL or Cassandra&rdquo; is usually a question about <strong>storage engines</strong>, and the engine determines the read/write profile more than the product name does.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      <th><strong>B-tree</strong> (PostgreSQL, MySQL/InnoDB)</th>
+      <th><strong>LSM tree</strong> (Cassandra, RocksDB, LevelDB)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Writes</td>
+      <td>Update in place — a <strong>random</strong> write</td>
+      <td>Append to a memory table, flush sequentially</td>
+    </tr>
+    <tr>
+      <td>Write throughput</td>
+      <td>Lower</td>
+      <td><strong>Much higher</strong></td>
+    </tr>
+    <tr>
+      <td>Reads</td>
+      <td><strong>One lookup</strong>, predictable</td>
+      <td>May check several levels; needs Bloom filters</td>
+    </tr>
+    <tr>
+      <td>Read latency</td>
+      <td><strong>Consistent</strong></td>
+      <td>Variable; worse after many levels accumulate</td>
+    </tr>
+    <tr>
+      <td>Write amplification</td>
+      <td>Lower</td>
+      <td><strong>Higher</strong> — compaction rewrites data repeatedly</td>
+    </tr>
+    <tr>
+      <td>Space amplification</td>
+      <td>Lower; some page fragmentation</td>
+      <td>Higher until compaction catches up</td>
+    </tr>
+    <tr>
+      <td>Range scans</td>
+      <td><strong>Excellent</strong> — leaves are ordered</td>
+      <td>Good, merging across levels</td>
+    </tr>
+    <tr>
+      <td>Compaction</td>
+      <td>None</td>
+      <td><strong>Background I/O that competes with serving</strong></td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The mechanism in one line each. A B-tree finds the page a key belongs to and modifies it, so the write is a seek. An LSM tree appends to an in-memory table, flushes it to an immutable sorted file when full, and merges files in the background — so every write is sequential, which is why it is faster.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">sequential write (NVMe)   hundreds of MB/s to GB/s
+</span></span><span class="line"><span class="cl">random write              one to two orders of magnitude slower
+</span></span></code></pre></div><p>That gap is the whole argument for LSM trees, and it is the same argument that makes a <a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">message queue</a> an append-only log.</p>
+<p><strong>The cost is compaction.</strong> Merging levels rewrites data — commonly 10–30× write amplification over the lifetime of a record — and it competes with live traffic for the same disk. An LSM store with compaction falling behind shows rising read latency (more levels to check) and rising disk usage (obsolete data not yet removed). It is the characteristic LSM operational problem, and it has no equivalent in a B-tree.</p>
+<p>So the decision:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Prefer</th>
+      <th>When</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>B-tree</strong></td>
+      <td>Read-heavy, predictable read latency matters, range scans are frequent, write rate is moderate</td>
+    </tr>
+    <tr>
+      <td><strong>LSM</strong></td>
+      <td>Write-heavy — ingestion, time series, event logs — and some read-latency variance is acceptable</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>A <strong>time-series</strong> workload is the clearest LSM case: append-only, written once, read in ranges, deleted by whole time blocks. A <strong>transactional application</strong> with mixed reads and updates is the clearest B-tree case.</p>
+<h2 id="deep-dive-the-write-path-and-what-durability-costs">Deep dive: the write path and what durability costs<a class="heading-anchor" href="#deep-dive-the-write-path-and-what-durability-costs" aria-label="Link to this section">#</a></h2>
+<p>&ldquo;Durable&rdquo; is a dial, not a property, and the positions differ by orders of magnitude.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">client -&gt; OS page cache -&gt; disk controller cache -&gt; physical media
+</span></span></code></pre></div><p>A write acknowledged at each stage survives a different set of failures:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Acknowledged after</th>
+      <th>Survives</th>
+      <th>Loses data on</th>
+      <th>Cost</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>In memory only</td>
+      <td>Nothing</td>
+      <td>Process crash</td>
+      <td>Fastest</td>
+    </tr>
+    <tr>
+      <td>Written to the OS (no <code>fsync</code>)</td>
+      <td>Process crash</td>
+      <td><strong>Machine power loss</strong></td>
+      <td>Fast</td>
+    </tr>
+    <tr>
+      <td><code>fsync</code> to local disk</td>
+      <td>Power loss</td>
+      <td>Disk failure</td>
+      <td>~0.1–1 ms</td>
+    </tr>
+    <tr>
+      <td>Replicated to one other node</td>
+      <td>Disk failure</td>
+      <td>Correlated failure</td>
+      <td>~0.5–2 ms</td>
+    </tr>
+    <tr>
+      <td><strong><code>fsync</code> + quorum replication</strong></td>
+      <td>Single-node and disk failure</td>
+      <td>Site loss</td>
+      <td>~1–5 ms</td>
+    </tr>
+    <tr>
+      <td>Replicated to another region</td>
+      <td>Site loss</td>
+      <td>—</td>
+      <td><strong>~50–150 ms</strong></td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Two things follow.</p>
+<p><strong>The write-ahead log is what makes durability affordable.</strong> Rather than flushing the data pages themselves — random writes, scattered across the file — the engine appends the change to a sequential log and <code>fsync</code>s that. Recovery replays the log. One sequential <code>fsync</code> instead of many random ones is the entire trick, and it is why nearly every durable store has a WAL.</p>
+<p><strong>Group commit amortises the <code>fsync</code>.</strong> A single <code>fsync</code> costs roughly the same whether it covers one transaction or two hundred, so the engine batches concurrent commits into one flush. That is why throughput rises with concurrency on a write-heavy workload while per-transaction latency stays flat — and why a benchmark with one client badly understates what the store can do.</p>
+<aside class="callout callout--warning" role="note">
+  <p class="callout__title"><span class="callout__label">Warning</span><span class="callout__heading">&ldquo;Replicated&rdquo; is not &ldquo;durable&rdquo; unless the replica flushed</span></p>
+  <div class="callout__body"><p>Asynchronous replication acknowledges the client before the replica has the data, so a primary failure loses the window of unreplicated writes — typically milliseconds, occasionally seconds under load. For anything where a lost acknowledged write is unacceptable — payments, ledgers, orders — replication must be <strong>synchronous to at least one replica</strong>, and that choice is a latency cost you accept deliberately.</p></div>
+</aside><h2 id="deep-dive-read-replicas-and-the-lag-you-have-to-design-around">Deep dive: read replicas and the lag you have to design around<a class="heading-anchor" href="#deep-dive-read-replicas-and-the-lag-you-have-to-design-around" aria-label="Link to this section">#</a></h2>
+<p>Adding a read replica is the cheapest way to scale reads, and it changes the application&rsquo;s consistency model whether or not anyone designs for it.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">primary  ----async----&gt;  replica        lag: typically 1-100 ms
+</span></span><span class="line"><span class="cl">                                              seconds under write bursts
+</span></span><span class="line"><span class="cl">                                              minutes if the replica falls behind
+</span></span></code></pre></div><div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Symptom</th>
+      <th>Cause</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>A user saves a profile edit, reloads, and sees the old value</td>
+      <td>Read-your-writes violated</td>
+    </tr>
+    <tr>
+      <td>A list shows an item, then refresh hides it</td>
+      <td>Monotonic reads violated — two replicas with different lag</td>
+    </tr>
+    <tr>
+      <td>A newly created record 404s immediately after creation</td>
+      <td>Read after write against a lagging replica</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The fixes, cheapest first:</p>
+<ol>
+<li><strong>Route reads to the primary for a short window after that user&rsquo;s write.</strong> Track the last-write timestamp per session and prefer the primary for a few seconds. Gives read-your-writes for almost nothing.</li>
+<li><strong>Sticky replica per session.</strong> Hash the session to one replica, which gives monotonic reads — time never runs backwards for that user, even if their view is slightly behind.</li>
+<li><strong>Read from the primary for the operations that need it.</strong> Decide per operation rather than globally; most reads tolerate lag and a few do not.</li>
+<li><strong>Monitor replication lag as a product metric</strong>, and stop routing reads to a replica whose lag exceeds the budget.</li>
+</ol>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">Replicas scale reads, sharding scales writes</span></p>
+  <div class="callout__body"><p>This is the distinction most often confused, and it matters because the responses are opposite. Every replica added <strong>increases</strong> the primary&rsquo;s work, since the primary must ship its changes to all of them — so adding replicas to a write-saturated primary makes the problem worse. Diagnose which resource is saturated before choosing, and say which one.</p></div>
+</aside><h2 id="common-mistakes">Common mistakes<a class="heading-anchor" href="#common-mistakes" aria-label="Link to this section">#</a></h2>
 <aside class="callout callout--mistake" role="note">
   <p class="callout__title"><span class="callout__label">Common mistake</span><span class="callout__heading">Choosing NoSQL &ldquo;for scale&rdquo; without a scale problem</span></p>
   <div class="callout__body"><p>Giving up joins, transactions and ad-hoc queries for scale you will not reach makes every feature harder. Estimate first.</p></div>
@@ -530,6 +714,9 @@ For large, immutable binary objects accessed over HTTP at scale (media, backups,
     <li><a href="#polyglot-persistence">Polyglot persistence</a></li>
     <li><a href="#indexes">Indexes</a></li>
     <li><a href="#block-file-and-object-storage">Block, file and object storage</a></li>
+    <li><a href="#deep-dive-b-trees-or-lsm-trees--the-choice-under-the-label">Deep dive: B-trees or LSM trees — the choice under the label</a></li>
+    <li><a href="#deep-dive-the-write-path-and-what-durability-costs">Deep dive: the write path and what durability costs</a></li>
+    <li><a href="#deep-dive-read-replicas-and-the-lag-you-have-to-design-around">Deep dive: read replicas and the lag you have to design around</a></li>
     <li><a href="#common-mistakes">Common mistakes</a></li>
     <li><a href="#quick-check">Quick check</a></li>
     <li><a href="#related-topics">Related topics</a></li>

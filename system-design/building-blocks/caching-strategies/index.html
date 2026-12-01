@@ -21,7 +21,7 @@
 <meta name="twitter:description" content="Where to cache (client, CDN, application, distributed cache, database), read strategies (cache-aside, read-through) and write strategies (write-through, write-around, write-back), invalidation and TTLs, eviction policies, cache penetration with Bloom filters, stampedes and avalanches, Redis versus Memcached, and why Redis is fast.">
 <meta name="keywords" content="system-design, caching, redis, performance, cdn">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"Where to cache (client, CDN, application, distributed cache, database), read strategies (cache-aside, read-through) and write strategies (write-through, write-around, write-back), invalidation and TTLs, eviction policies, cache penetration with Bloom filters, stampedes and avalanches, Redis versus Memcached, and why Redis is fast.","headline":"Caching Strategies: Patterns, Invalidation, Eviction and Failure Modes","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, caching, redis, performance, cdn","proficiencyLevel":"Intermediate","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/building-blocks/caching-strategies/"}
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-12-01","description":"Where to cache (client, CDN, application, distributed cache, database), read strategies (cache-aside, read-through) and write strategies (write-through, write-around, write-back), invalidation and TTLs, eviction policies, cache penetration with Bloom filters, stampedes and avalanches, Redis versus Memcached, and why Redis is fast.","headline":"Caching Strategies: Patterns, Invalidation, Eviction and Failure Modes","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, caching, redis, performance, cdn","proficiencyLevel":"Intermediate","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/building-blocks/caching-strategies/"}
 </script>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/","name":"System Design Building Blocks","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/caching-strategies/","name":"Caching strategies","position":3}]}
@@ -170,8 +170,8 @@
       <h1 itemprop="headline">Caching Strategies: Patterns, Invalidation, Eviction and Failure Modes</h1><p class="article__lede" itemprop="description">Where to cache (client, CDN, application, distributed cache, database), read strategies (cache-aside, read-through) and write strategies (write-through, write-around, write-back), invalidation and TTLs, eviction policies, cache penetration with Bloom filters, stampedes and avalanches, Redis versus Memcached, and why Redis is fast.</p>
 <ul class="article-meta" aria-label="Article details">
   <li><span class="badge badge--intermediate">Intermediate</span></li>
-  <li>7 min read</li>
-  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li>12 min read</li>
+  <li>Reviewed <time datetime="2026-12-01">December 1, 2026</time></li>
   <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/caching/">#Caching</a><a class="tag" href="/system-design/tags/redis/">#Redis</a><a class="tag" href="/system-design/tags/performance/">#Performance</a><a class="tag" href="/system-design/tags/cdn/">#Cdn</a>
   </li>
 </ul>
@@ -193,6 +193,18 @@
     <li><a href="#invalidation">Invalidation</a></li>
     <li><a href="#eviction-policies">Eviction policies</a></li>
     <li><a href="#failure-modes-and-their-fixes">Failure modes and their fixes</a></li>
+    <li><a href="#deep-dive-the-hit-rate-arithmetic-that-decides-whether-to-cache-at-all">Deep dive: the hit-rate arithmetic that decides whether to cache at all</a>
+      <ul>
+        <li><a href="#how-much-memory-do-you-need">How much memory do you need?</a></li>
+      </ul>
+    </li>
+    <li><a href="#deep-dive-the-three-failure-modes-precisely">Deep dive: the three failure modes, precisely</a>
+      <ul>
+        <li><a href="#cache-stampede-thundering-herd">Cache stampede (thundering herd)</a></li>
+        <li><a href="#cache-penetration">Cache penetration</a></li>
+        <li><a href="#cache-avalanche">Cache avalanche</a></li>
+      </ul>
+    </li>
     <li><a href="#redis-versus-memcached">Redis versus Memcached</a>
       <ul>
         <li><a href="#why-is-redis-so-fast">Why is Redis so fast?</a></li>
@@ -200,6 +212,7 @@
     </li>
     <li><a href="#common-mistakes">Common mistakes</a></li>
     <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#deep-dive-invalidation-and-why-it-is-the-hard-part">Deep dive: invalidation, and why it is the hard part</a></li>
     <li><a href="#related-topics">Related topics</a></li>
     <li><a href="#references">References</a></li>
   </ul>
@@ -422,7 +435,104 @@
     DB --&gt; F[Populate cache, return]</pre>
 </figure>
 <p>A Bloom filter never gives false negatives, only occasional false positives, which simply fall through to the normal path.</p>
-<h2 id="redis-versus-memcached">Redis versus Memcached<a class="heading-anchor" href="#redis-versus-memcached" aria-label="Link to this section">#</a></h2>
+<h2 id="deep-dive-the-hit-rate-arithmetic-that-decides-whether-to-cache-at-all">Deep dive: the hit-rate arithmetic that decides whether to cache at all<a class="heading-anchor" href="#deep-dive-the-hit-rate-arithmetic-that-decides-whether-to-cache-at-all" aria-label="Link to this section">#</a></h2>
+<p>Caching is worth it when the working set is <strong>skewed</strong>. If every key is equally likely, a cache holding 1% of the data gets a 1% hit rate and earns nothing but complexity.</p>
+<p>The effective latency is a weighted average:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">effective = hitRate x cacheLatency + (1 - hitRate) x storeLatency
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">cache 0.5 ms, store 20 ms:
+</span></span><span class="line"><span class="cl">  hit rate 50%  -&gt; 0.5(0.5) + 0.5(20)  = 10.25 ms    2x better
+</span></span><span class="line"><span class="cl">  hit rate 90%  -&gt; 0.9(0.5) + 0.1(20)  =  2.45 ms    8x better
+</span></span><span class="line"><span class="cl">  hit rate 95%  -&gt; 0.95(0.5) + 0.05(20)=  1.48 ms   14x better
+</span></span><span class="line"><span class="cl">  hit rate 99%  -&gt; 0.99(0.5) + 0.01(20)=  0.70 ms   29x better
+</span></span></code></pre></div><p>The curve is sharply non-linear at the top, which has two consequences worth stating.</p>
+<p><strong>Going from 90% to 95% halves the latency; going from 50% to 55% barely moves it.</strong> Effort spent raising an already-high hit rate pays far more than effort spent on a mediocre one.</p>
+<p><strong>The load reduction on the store is <code>1 − hitRate</code>.</strong> A 95% hit rate means the database sees 5% of reads — but it also means that <strong>losing the cache multiplies database load by 20×</strong>. That is the number to size for, and it is the subject of the cold-start failure below.</p>
+<h3 id="how-much-memory-do-you-need">How much memory do you need?<a class="heading-anchor" href="#how-much-memory-do-you-need" aria-label="Link to this section">#</a></h3>
+<p>Use the skew, not the dataset size:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">100 M items, 1 KB each            = 100 GB total
+</span></span><span class="line"><span class="cl">top 1% take 80% of traffic (80/20-ish)
+</span></span><span class="line"><span class="cl">caching the top 1%                = 1 GB  -&gt; ~80% hit rate
+</span></span><span class="line"><span class="cl">caching the top 10%               = 10 GB -&gt; ~95% hit rate
+</span></span><span class="line"><span class="cl">caching everything                = 100 GB -&gt; ~100% hit rate
+</span></span></code></pre></div><p>The second row is usually the right answer: 10% of the memory for 95% of the benefit. Caching the whole dataset to chase the last 5% costs 10× the memory, and at that point the cache <em>is</em> the database and should be designed as one.</p>
+<h2 id="deep-dive-the-three-failure-modes-precisely">Deep dive: the three failure modes, precisely<a class="heading-anchor" href="#deep-dive-the-three-failure-modes-precisely" aria-label="Link to this section">#</a></h2>
+<p>These have distinct names because they have distinct fixes, and conflating them is why cache incidents repeat.</p>
+<h3 id="cache-stampede-thundering-herd">Cache stampede (thundering herd)<a class="heading-anchor" href="#cache-stampede-thundering-herd" aria-label="Link to this section">#</a></h3>
+<p>A hot key expires. Every concurrent request misses simultaneously, and all of them hit the store for the same value.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">key expires at t=0
+</span></span><span class="line"><span class="cl">1 000 requests/s for that key
+</span></span><span class="line"><span class="cl">-&gt; 1 000 store queries in the first ~20 ms, for one identical value
+</span></span></code></pre></div><div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Fix</th>
+      <th>How</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Request coalescing</strong></td>
+      <td>The first miss acquires a per-key lock; the rest wait on its result. The cheapest and most effective fix</td>
+    </tr>
+    <tr>
+      <td><strong>Probabilistic early expiry</strong></td>
+      <td>Refresh with probability rising as the TTL approaches, so expiry is staggered naturally</td>
+    </tr>
+    <tr>
+      <td><strong>Stale-while-revalidate</strong></td>
+      <td>Serve the expired value and refresh in the background. Removes the latency spike entirely</td>
+    </tr>
+    <tr>
+      <td>TTL jitter</td>
+      <td>Add a random ±10% so keys written together do not expire together</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h3 id="cache-penetration">Cache penetration<a class="heading-anchor" href="#cache-penetration" aria-label="Link to this section">#</a></h3>
+<p>Requests for keys that <strong>do not exist anywhere</strong>. Nothing is ever cached, so every request reaches the store. This is an attack vector: querying random non-existent ids bypasses the cache completely.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Fix</th>
+      <th>How</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Cache the negative result</strong> with a short TTL</td>
+      <td>Simple, effective; costs memory for keys that may never be asked again</td>
+    </tr>
+    <tr>
+      <td><strong><a href="/system-design/building-blocks/probabilistic-data-structures/">Bloom filter</a></strong> of existing keys</td>
+      <td>&ldquo;Definitely not present&rdquo; is authoritative, so the store is never consulted. Memory-efficient; needs maintenance on insert</td>
+    </tr>
+    <tr>
+      <td>Validate the key shape at the edge</td>
+      <td>Rejects obviously invalid ids before any lookup</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h3 id="cache-avalanche">Cache avalanche<a class="heading-anchor" href="#cache-avalanche" aria-label="Link to this section">#</a></h3>
+<p>A large number of keys expire at once — or the cache itself fails — and the full read load lands on the store.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">95% hit rate, 50 000 reads/s
+</span></span><span class="line"><span class="cl">normal store load:      2 500 reads/s
+</span></span><span class="line"><span class="cl">cache lost:            50 000 reads/s      20x
+</span></span></code></pre></div><p>A database provisioned for 2,500 reads a second does not survive 50,000. Fixes:</p>
+<ul>
+<li><strong>TTL jitter</strong>, so mass expiry cannot be synchronised by a batch warm-up.</li>
+<li><strong>A circuit breaker plus a concurrency cap</strong> on the store, so a cache loss degrades into slow responses rather than a database collapse.</li>
+<li><strong>A multi-level cache</strong>: a small in-process cache absorbs part of the load when the shared cache is gone.</li>
+<li><strong>Provision the store for a stated multiple</strong> of normal load, and know which multiple.</li>
+</ul>
+<aside class="callout callout--warning" role="note">
+  <p class="callout__title"><span class="callout__label">Warning</span><span class="callout__heading">A cold cache after a deploy is the same event as losing it</span></p>
+  <div class="callout__body"><p>Restarting the fleet empties every in-process cache, and flushing a shared cache does the same. The database then receives the load it has not been sized for — which is how a cache improvement becomes an outage. Roll deploys slowly enough that the fleet is never cold at once, and warm new instances before sending them traffic.</p></div>
+</aside><h2 id="redis-versus-memcached">Redis versus Memcached<a class="heading-anchor" href="#redis-versus-memcached" aria-label="Link to this section">#</a></h2>
 <div class="table-wrap" tabindex="0" role="region" aria-label="Table">
 <table>
   <thead>
@@ -490,7 +600,46 @@ Repeated requests for keys that do not exist bypass the cache and hit the databa
 Let only one request rebuild an expired hot key (lock or single-flight), serve stale data while refreshing, or refresh proactively.</p>
 <p><strong>Why is Redis fast despite being single-threaded?</strong>
 Data is in memory, an event loop multiplexes I/O without locking or context switches, and its data structures are efficient.</p>
-<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<h2 id="deep-dive-invalidation-and-why-it-is-the-hard-part">Deep dive: invalidation, and why it is the hard part<a class="heading-anchor" href="#deep-dive-invalidation-and-why-it-is-the-hard-part" aria-label="Link to this section">#</a></h2>
+<p>Reading from a cache is easy. Deciding when a cached value is wrong is the whole problem, and there are only three strategies.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Strategy</th>
+      <th>Mechanism</th>
+      <th>Staleness window</th>
+      <th>Cost</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>TTL expiry</strong></td>
+      <td>Entry disappears after <em>n</em> seconds</td>
+      <td><strong>Up to the full TTL</strong></td>
+      <td>Nothing — no coordination at all</td>
+    </tr>
+    <tr>
+      <td><strong>Explicit invalidation</strong></td>
+      <td>The writer deletes the key</td>
+      <td>Near zero, when it works</td>
+      <td>Every write path must know every cache key it affects</td>
+    </tr>
+    <tr>
+      <td><strong>Write-through</strong></td>
+      <td>The writer updates the cache</td>
+      <td>Zero</td>
+      <td>The write path depends on the cache being available</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>TTL is the default for a reason</strong>: it needs no coordination, it degrades predictably, and a bug in the write path cannot leave a value stale forever. The question to answer in a design is not &ldquo;how do we invalidate?&rdquo; but &ldquo;<strong>how stale may this value be?</strong>&rdquo; — and for most data the honest answer is seconds to minutes, which TTL handles.</p>
+<p>Explicit invalidation fails in a specific, recurring way: <strong>a write path that does not know about every derived key</strong>. One user changing their display name should invalidate their profile, every cached feed containing their posts, and every search result listing them. Missing one leaves a stale value with no expiry to rescue it. That is why explicit invalidation works for a small number of well-known keys and becomes unmaintainable at scale.</p>
+<aside class="callout callout--warning" role="note">
+  <p class="callout__title"><span class="callout__label">Warning</span><span class="callout__heading">Delete on write; do not update on write</span></p>
+  <div class="callout__body"><p>Updating the cache from the write path introduces a race: two concurrent writers can set the cache in the opposite order from the database, leaving a permanently wrong value. <strong>Deleting</strong> the key is safe — the next read repopulates from the authoritative store. The loss is one cache miss; the gain is that no interleaving can produce a wrong cached value.</p></div>
+</aside><h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
 <ul>
 <li><a href="https://samirsahoo.github.io/design-patterns-hub/spring/data/caching/" rel="noopener">Spring Cache and Redis</a></li>
 <li><a href="/system-design/building-blocks/consistent-hashing/">Consistent Hashing</a></li>
@@ -565,6 +714,18 @@ Data is in memory, an event loop multiplexes I/O without locking or context swit
     <li><a href="#invalidation">Invalidation</a></li>
     <li><a href="#eviction-policies">Eviction policies</a></li>
     <li><a href="#failure-modes-and-their-fixes">Failure modes and their fixes</a></li>
+    <li><a href="#deep-dive-the-hit-rate-arithmetic-that-decides-whether-to-cache-at-all">Deep dive: the hit-rate arithmetic that decides whether to cache at all</a>
+      <ul>
+        <li><a href="#how-much-memory-do-you-need">How much memory do you need?</a></li>
+      </ul>
+    </li>
+    <li><a href="#deep-dive-the-three-failure-modes-precisely">Deep dive: the three failure modes, precisely</a>
+      <ul>
+        <li><a href="#cache-stampede-thundering-herd">Cache stampede (thundering herd)</a></li>
+        <li><a href="#cache-penetration">Cache penetration</a></li>
+        <li><a href="#cache-avalanche">Cache avalanche</a></li>
+      </ul>
+    </li>
     <li><a href="#redis-versus-memcached">Redis versus Memcached</a>
       <ul>
         <li><a href="#why-is-redis-so-fast">Why is Redis so fast?</a></li>
@@ -572,6 +733,7 @@ Data is in memory, an event loop multiplexes I/O without locking or context swit
     </li>
     <li><a href="#common-mistakes">Common mistakes</a></li>
     <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#deep-dive-invalidation-and-why-it-is-the-hard-part">Deep dive: invalidation, and why it is the hard part</a></li>
     <li><a href="#related-topics">Related topics</a></li>
     <li><a href="#references">References</a></li>
   </ul>

@@ -21,7 +21,7 @@
 <meta name="twitter:description" content="A system for limited-stock sales that attract millions of users at the same second, designed with the 18-step framework: shielding the core with CDNs, waiting rooms and rate limits, atomic stock reservation in Redis, asynchronous order creation through a queue, reservation expiry, preventing overselling and bots, and keeping the user experience honest.">
 <meta name="keywords" content="system-design, case-study, flash-sale, high-concurrency, redis">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"A system for limited-stock sales that attract millions of users at the same second, designed with the 18-step framework: shielding the core with CDNs, waiting rooms and rate limits, atomic stock reservation in Redis, asynchronous order creation through a queue, reservation expiry, preventing overselling and bots, and keeping the user experience honest.","headline":"Designing a Flash Sale System","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, case-study, flash-sale, high-concurrency, redis","proficiencyLevel":"Advanced","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/case-studies/flash-sale/"}
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-12-01","description":"A system for limited-stock sales that attract millions of users at the same second, designed with the 18-step framework: shielding the core with CDNs, waiting rooms and rate limits, atomic stock reservation in Redis, asynchronous order creation through a queue, reservation expiry, preventing overselling and bots, and keeping the user experience honest.","headline":"Designing a Flash Sale System","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, case-study, flash-sale, high-concurrency, redis","proficiencyLevel":"Advanced","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/case-studies/flash-sale/"}
 </script>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/","name":"System Design Case Studies","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/flash-sale/","name":"Flash Sale","position":3}]}
@@ -170,8 +170,8 @@
       <h1 itemprop="headline">Designing a Flash Sale System</h1><p class="article__lede" itemprop="description">A system for limited-stock sales that attract millions of users at the same second, designed with the 18-step framework: shielding the core with CDNs, waiting rooms and rate limits, atomic stock reservation in Redis, asynchronous order creation through a queue, reservation expiry, preventing overselling and bots, and keeping the user experience honest.</p>
 <ul class="article-meta" aria-label="Article details">
   <li><span class="badge badge--advanced">Advanced</span></li>
-  <li>5 min read</li>
-  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li>12 min read</li>
+  <li>Reviewed <time datetime="2026-12-01">December 1, 2026</time></li>
   <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/case-study/">#Case-Study</a><a class="tag" href="/system-design/tags/flash-sale/">#Flash-Sale</a><a class="tag" href="/system-design/tags/high-concurrency/">#High-Concurrency</a><a class="tag" href="/system-design/tags/redis/">#Redis</a>
   </li>
 </ul>
@@ -193,12 +193,21 @@
     <li><a href="#layer-1-keep-traffic-away-from-the-core">Layer 1: keep traffic away from the core</a></li>
     <li><a href="#layer-2-reserve-stock-atomically">Layer 2: reserve stock atomically</a></li>
     <li><a href="#layer-3-create-orders-asynchronously">Layer 3: create orders asynchronously</a></li>
+    <li><a href="#deep-dive-the-arithmetic-that-justifies-every-layer">Deep dive: the arithmetic that justifies every layer</a>
+      <ul>
+        <li><a href="#why-the-inventory-counter-is-in-redis-not-the-database">Why the inventory counter is in Redis, not the database</a></li>
+        <li><a href="#sharding-the-counter-when-one-key-is-too-hot">Sharding the counter when one key is too hot</a></li>
+      </ul>
+    </li>
+    <li><a href="#deep-dive-fairness-and-what-the-waiting-room-really-does">Deep dive: fairness, and what the waiting room really does</a></li>
     <li><a href="#reservation-expiry">Reservation expiry</a></li>
     <li><a href="#database-and-isolation">Database and isolation</a></li>
     <li><a href="#failure-handling">Failure handling</a></li>
     <li><a href="#fairness-and-abuse">Fairness and abuse</a></li>
     <li><a href="#trade-offs">Trade-offs</a></li>
     <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#deep-dive-the-states-a-reservation-passes-through-and-why-expiry-is-required">Deep dive: the states a reservation passes through, and why expiry is required</a></li>
+    <li><a href="#deep-dive-what-to-watch-while-the-sale-runs">Deep dive: what to watch while the sale runs</a></li>
     <li><a href="#summary">Summary</a></li>
     <li><a href="#related-topics">Related topics</a></li>
     <li><a href="#references">References</a></li>
@@ -264,6 +273,193 @@
 </ul>
 <h2 id="layer-3-create-orders-asynchronously">Layer 3: create orders asynchronously<a class="heading-anchor" href="#layer-3-create-orders-asynchronously" aria-label="Link to this section">#</a></h2>
 <p>A successful reservation publishes a message to Kafka and immediately tells the user &ldquo;You got one — complete payment within 10 minutes&rdquo; (honest, because stock is already reserved). Order workers consume at a rate the database can handle and create orders with an idempotency key <code>(saleId, userId)</code>.</p>
+<h2 id="deep-dive-the-arithmetic-that-justifies-every-layer">Deep dive: the arithmetic that justifies every layer<a class="heading-anchor" href="#deep-dive-the-arithmetic-that-justifies-every-layer" aria-label="Link to this section">#</a></h2>
+<p>A flash sale is the one design in this hub where the traffic shape, not the volume, is the problem.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">stock                        10 000 units
+</span></span><span class="line"><span class="cl">interested users              5 000 000
+</span></span><span class="line"><span class="cl">sale window                   the first 10 seconds
+</span></span><span class="line"><span class="cl">peak request rate           ~1 000 000 requests/s
+</span></span><span class="line"><span class="cl">share of requests that can possibly succeed   0.2%
+</span></span></code></pre></div><p><strong>99.8% of the traffic is doomed before it arrives.</strong> That single figure drives the whole architecture: the goal is not to serve a million requests a second, it is to <strong>reject 998,000 of them as cheaply as possible</strong> and serve the 2,000 that matter correctly.</p>
+<p>Each layer exists to shed a fraction of that load at a stated cost:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Layer</th>
+      <th>Cost per rejected request</th>
+      <th>Rejects</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Static page on a CDN</strong></td>
+      <td>~0 — never reaches your infrastructure</td>
+      <td>All browsing traffic</td>
+    </tr>
+    <tr>
+      <td><strong>Waiting room / queue token</strong></td>
+      <td>One edge check</td>
+      <td>Everyone beyond capacity</td>
+    </tr>
+    <tr>
+      <td><strong>Rate limit per account</strong></td>
+      <td>One Redis operation</td>
+      <td>Bots and repeat submitters</td>
+    </tr>
+    <tr>
+      <td><strong>Sold-out flag in local memory</strong></td>
+      <td><strong>Zero network calls</strong></td>
+      <td>Everything after stock hits zero</td>
+    </tr>
+    <tr>
+      <td>Redis atomic decrement</td>
+      <td>One Redis round trip</td>
+      <td>Losers of the real race</td>
+    </tr>
+    <tr>
+      <td>Database transaction</td>
+      <td>A transaction</td>
+      <td>Nothing — only winners reach it</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">The sold-out flag is the highest-leverage optimisation</span></p>
+  <div class="callout__body"><p>Once stock reaches zero, every remaining request is guaranteed to fail. Caching that fact <strong>in each application instance&rsquo;s memory</strong> — refreshed from Redis every few hundred milliseconds — means those requests cost a boolean check rather than a network round trip. For a sale where 99.8% of traffic arrives after stock is gone, this is the difference between Redis handling a million operations a second and handling almost none.</p></div>
+</aside><h3 id="why-the-inventory-counter-is-in-redis-not-the-database">Why the inventory counter is in Redis, not the database<a class="heading-anchor" href="#why-the-inventory-counter-is-in-redis-not-the-database" aria-label="Link to this section">#</a></h3>
+<p>This is the opposite choice from <a href="/system-design/case-studies/hotel-reservation/">hotel reservation</a>, and the reversal is worth being explicit about.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      <th>Hotel reservation</th>
+      <th>Flash sale</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Write rate</td>
+      <td>~12 bookings/s</td>
+      <td><strong>~1 M attempts/s</strong></td>
+    </tr>
+    <tr>
+      <td>Inventory in</td>
+      <td><strong>The transactional database</strong></td>
+      <td><strong>Redis</strong></td>
+    </tr>
+    <tr>
+      <td>Why</td>
+      <td>Throughput is a non-issue; correctness is everything</td>
+      <td>A database cannot take the attempt rate at all</td>
+    </tr>
+    <tr>
+      <td>Durability of the counter</td>
+      <td>Guaranteed</td>
+      <td><strong>Redis is the system of record during the sale</strong></td>
+    </tr>
+    <tr>
+      <td>Reconciliation</td>
+      <td>Not needed</td>
+      <td><strong>Required</strong> — see below</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>A relational primary handling a few thousand writes a second cannot absorb a million attempts a second, so the counter moves to Redis, where a Lua script makes check-and-decrement atomic:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-lua" data-lang="lua"><span class="line"><span class="cl"><span class="c1">-- KEYS[1] = stock key, ARGV[1] = quantity</span>
+</span></span><span class="line"><span class="cl"><span class="kd">local</span> <span class="n">left</span> <span class="o">=</span> <span class="n">tonumber</span><span class="p">(</span><span class="n">redis.call</span><span class="p">(</span><span class="s1">&#39;GET&#39;</span><span class="p">,</span> <span class="n">KEYS</span><span class="p">[</span><span class="mi">1</span><span class="p">]))</span>
+</span></span><span class="line"><span class="cl"><span class="kr">if</span> <span class="n">left</span> <span class="o">==</span> <span class="kc">nil</span> <span class="ow">or</span> <span class="n">left</span> <span class="o">&lt;</span> <span class="n">tonumber</span><span class="p">(</span><span class="n">ARGV</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span> <span class="kr">then</span> <span class="kr">return</span> <span class="o">-</span><span class="mi">1</span> <span class="kr">end</span>
+</span></span><span class="line"><span class="cl"><span class="kr">return</span> <span class="n">redis.call</span><span class="p">(</span><span class="s1">&#39;DECRBY&#39;</span><span class="p">,</span> <span class="n">KEYS</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">ARGV</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+</span></span></code></pre></div><p>Atomic by execution — Redis runs the script single-threaded — so two concurrent requests cannot both see the last unit.</p>
+<p><strong>The price is that Redis is now holding correctness-critical state.</strong> If it fails mid-sale, the authoritative count is gone. The mitigations, and all three are needed:</p>
+<ul>
+<li><strong>Persist the decrement</strong> by also appending each reservation to a durable log (an append to Kafka, or a Redis stream with AOF) so the sequence of winners survives.</li>
+<li><strong>Reconcile after the sale</strong>: the count of created orders must equal the number of successful decrements. A mismatch is a real incident requiring a decision about who gets the stock.</li>
+<li><strong>Prefer overselling zero to double-selling</strong> — the script fails closed when the key is missing, so a Redis loss stops the sale rather than guessing.</li>
+</ul>
+<h3 id="sharding-the-counter-when-one-key-is-too-hot">Sharding the counter when one key is too hot<a class="heading-anchor" href="#sharding-the-counter-when-one-key-is-too-hot" aria-label="Link to this section">#</a></h3>
+<p>A single Redis key is a single-threaded bottleneck at some point. The standard fix splits the stock into buckets:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">10 000 units across 20 keys = 500 each
+</span></span><span class="line"><span class="cl">a request picks a random bucket and decrements it
+</span></span></code></pre></div><p>That spreads the load 20× and introduces a new problem: <strong>a request can be rejected while stock remains in another bucket.</strong> With 500 per bucket and a uniform random pick that is rare, and it becomes common toward the end of the sale as buckets empty unevenly. The usual handling is to retry against a different bucket a bounded number of times, and to rebalance remaining stock between buckets periodically — both of which are complexity that only pays for itself above a few hundred thousand attempts a second, so state the threshold rather than sharding by default.</p>
+<h2 id="deep-dive-fairness-and-what-the-waiting-room-really-does">Deep dive: fairness, and what the waiting room really does<a class="heading-anchor" href="#deep-dive-fairness-and-what-the-waiting-room-really-does" aria-label="Link to this section">#</a></h2>
+<p>&ldquo;Fair&rdquo; needs defining before it can be engineered, and the definitions conflict.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Definition</th>
+      <th>Mechanism</th>
+      <th>Problem</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>First to arrive wins</strong></td>
+      <td>A queue token ordered by arrival</td>
+      <td>Rewards the fastest network connection, not the earliest person</td>
+    </tr>
+    <tr>
+      <td><strong>Lottery among those who arrived in the window</strong></td>
+      <td>Collect entries for 60 s, then draw</td>
+      <td>Removes the latency advantage entirely; feels less immediate</td>
+    </tr>
+    <tr>
+      <td>Pre-registration, then a draw</td>
+      <td>Register ahead, draw at sale time</td>
+      <td><strong>The fairest</strong>, and changes the product</td>
+    </tr>
+    <tr>
+      <td>First-come among authenticated accounts</td>
+      <td>As above plus account checks</td>
+      <td>Blocks the bot farm, not the fast connection</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Pure first-come-first-served is not fair</strong> — it is a race won by whoever has the lowest round-trip time and the best script. A lottery over an arrival window is genuinely fairer and is what high-demand sales increasingly use, and it is a product decision rather than an engineering one.</p>
+<p>The <strong>waiting room</strong> is doing something more specific than fairness: it converts an unbounded flood into a <strong>bounded, admitted stream</strong>.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">1 M users arrive -&gt; all receive a queue position at the edge
+</span></span><span class="line"><span class="cl">admit 1 000/s into the purchase path
+</span></span><span class="line"><span class="cl">-&gt; the purchase path never sees more than 1 000/s, regardless of demand
+</span></span></code></pre></div><p>That bound is what lets every component behind it be sized normally, and it is the reason a waiting room is worth building rather than scaling the purchase path to a million requests a second. It also gives users something honest — a position and an estimated wait — instead of a timeout.</p>
+<p><strong>Abuse controls are the other half</strong>, because a sale is exactly where scripted buying concentrates:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Control</th>
+      <th>Stops</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>One reservation per account, enforced atomically</td>
+      <td>Bulk buying from one account</td>
+    </tr>
+    <tr>
+      <td>Account age and verification requirements</td>
+      <td>Accounts created for the sale</td>
+    </tr>
+    <tr>
+      <td>Per-payment-instrument limits</td>
+      <td>One buyer across many accounts</td>
+    </tr>
+    <tr>
+      <td>CAPTCHA at admission, not per request</td>
+      <td>Naive scripts, at one-time cost</td>
+    </tr>
+    <tr>
+      <td>Device and behavioural signals</td>
+      <td>Farms sharing infrastructure</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The limit that matters most is <strong>one per account enforced inside the same atomic operation as the decrement</strong> — checking it separately leaves a race that a script will find, and in a flash sale a script will be looking.</p>
 <h2 id="reservation-expiry">Reservation expiry<a class="heading-anchor" href="#reservation-expiry" aria-label="Link to this section">#</a></h2>
 <p>If payment is not completed within 10 minutes, a delayed job (or a TTL plus a scheduler) cancels the order and <strong>returns the unit</strong> to the Redis counter and makes it available again. Payment and cancellation race: use the order&rsquo;s state machine with conditional updates so a unit cannot be both paid and released.</p>
 <h2 id="database-and-isolation">Database and isolation<a class="heading-anchor" href="#database-and-isolation" aria-label="Link to this section">#</a></h2>
@@ -286,6 +482,51 @@
 <p><strong>Why not use database row locks?</strong> One hot row serialises all buyers; throughput collapses to a few thousand per second and timeouts cascade.</p>
 <p><strong>How do you ensure exactly 10,000 sales?</strong> Atomic check-and-decrement in one place (Lua in Redis), plus idempotent order creation and reconciliation.</p>
 <p><strong>What if a user pays after their reservation expired?</strong> The order state machine rejects or refunds; payment success after expiry is handled as an exception path.</p>
+<h2 id="deep-dive-the-states-a-reservation-passes-through-and-why-expiry-is-required">Deep dive: the states a reservation passes through, and why expiry is required<a class="heading-anchor" href="#deep-dive-the-states-a-reservation-passes-through-and-why-expiry-is-required" aria-label="Link to this section">#</a></h2>
+<p>A reservation that never expires leaks stock permanently: a user who decrements the counter and closes the tab has taken a unit nobody can buy.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">RESERVED  --- payment succeeds ---&gt;  CONFIRMED
+</span></span><span class="line"><span class="cl">   |
+</span></span><span class="line"><span class="cl">   +------ expires (2-10 min) -----&gt;  RELEASED  (stock returned)
+</span></span></code></pre></div><p>Three implementation details decide whether that works.</p>
+<p><strong>Expiry must be driven by the authoritative clock, not a client timer.</strong> The reservation carries an absolute deadline; a background sweep releases anything past it. A client-side countdown is a display, not a mechanism.</p>
+<p><strong>Release must be idempotent.</strong> The sweeper and a user-initiated cancellation can both fire for the same reservation, and a release that runs twice returns two units of stock to a counter that only lost one. Guard it with a conditional transition from <code>RESERVED</code> and nothing else.</p>
+<p><strong>Confirmation must be atomic with the payment outcome.</strong> A payment that succeeds while the reservation expires is the worst case: the user is charged and has no stock. The handling is to confirm before capturing payment where the provider allows a two-step authorise-then-capture, and otherwise to treat it as a refund path with an explicit alert, because it will happen.</p>
+<p>The expiry window itself is a product trade: short windows return stock to other buyers quickly and cut off slow checkouts; long windows are kinder to users on slow connections and hold stock idle during the only minutes it matters. A few minutes is the usual compromise, and it is worth stating as a number rather than leaving implied.</p>
+<h2 id="deep-dive-what-to-watch-while-the-sale-runs">Deep dive: what to watch while the sale runs<a class="heading-anchor" href="#deep-dive-what-to-watch-while-the-sale-runs" aria-label="Link to this section">#</a></h2>
+<p>A flash sale is a few minutes long, which means a dashboard nobody is watching is useless and an alert that fires after the sale is noise.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Signal</th>
+      <th>Means</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Admission rate against the configured limit</td>
+      <td>The waiting room is holding the bound</td>
+    </tr>
+    <tr>
+      <td><strong>Successful decrements against orders created</strong></td>
+      <td><strong>The reconciliation invariant</strong> — a gap is an incident now, not later</td>
+    </tr>
+    <tr>
+      <td>Redis latency at the 99th percentile</td>
+      <td>The counter is becoming the bottleneck</td>
+    </tr>
+    <tr>
+      <td>Rejection reason breakdown</td>
+      <td>Sold out, rate limited or failing — three different problems</td>
+    </tr>
+    <tr>
+      <td>Queue depth for asynchronous order creation</td>
+      <td>Whether orders are falling behind the reservations</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The second row is the one to alert on, because it is the only signal that distinguishes a healthy sale from one that is selling stock it will not deliver.</p>
 <h2 id="summary">Summary<a class="heading-anchor" href="#summary" aria-label="Link to this section">#</a></h2>
 <ul>
 <li>Reject the 99% early: CDN, waiting room, rate limits, sold-out flags.</li>
@@ -367,12 +608,21 @@
     <li><a href="#layer-1-keep-traffic-away-from-the-core">Layer 1: keep traffic away from the core</a></li>
     <li><a href="#layer-2-reserve-stock-atomically">Layer 2: reserve stock atomically</a></li>
     <li><a href="#layer-3-create-orders-asynchronously">Layer 3: create orders asynchronously</a></li>
+    <li><a href="#deep-dive-the-arithmetic-that-justifies-every-layer">Deep dive: the arithmetic that justifies every layer</a>
+      <ul>
+        <li><a href="#why-the-inventory-counter-is-in-redis-not-the-database">Why the inventory counter is in Redis, not the database</a></li>
+        <li><a href="#sharding-the-counter-when-one-key-is-too-hot">Sharding the counter when one key is too hot</a></li>
+      </ul>
+    </li>
+    <li><a href="#deep-dive-fairness-and-what-the-waiting-room-really-does">Deep dive: fairness, and what the waiting room really does</a></li>
     <li><a href="#reservation-expiry">Reservation expiry</a></li>
     <li><a href="#database-and-isolation">Database and isolation</a></li>
     <li><a href="#failure-handling">Failure handling</a></li>
     <li><a href="#fairness-and-abuse">Fairness and abuse</a></li>
     <li><a href="#trade-offs">Trade-offs</a></li>
     <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#deep-dive-the-states-a-reservation-passes-through-and-why-expiry-is-required">Deep dive: the states a reservation passes through, and why expiry is required</a></li>
+    <li><a href="#deep-dive-what-to-watch-while-the-sale-runs">Deep dive: what to watch while the sale runs</a></li>
     <li><a href="#summary">Summary</a></li>
     <li><a href="#related-topics">Related topics</a></li>
     <li><a href="#references">References</a></li>

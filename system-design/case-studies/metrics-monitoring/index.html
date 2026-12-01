@@ -21,7 +21,7 @@
 <meta name="twitter:description" content="A Prometheus-style monitoring platform designed with the 18-step framework: the metrics data model and cardinality, pull versus push collection, Kafka buffering, time-series storage with compression and downsampling, query engines, rule evaluation, alert routing, deduplication and silencing, and SLO burn-rate alerts.">
 <meta name="keywords" content="system-design, case-study, monitoring, time-series, alerting">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"A Prometheus-style monitoring platform designed with the 18-step framework: the metrics data model and cardinality, pull versus push collection, Kafka buffering, time-series storage with compression and downsampling, query engines, rule evaluation, alert routing, deduplication and silencing, and SLO burn-rate alerts.","headline":"Designing a Metrics Monitoring and Alerting System","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, case-study, monitoring, time-series, alerting","proficiencyLevel":"Intermediate","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/case-studies/metrics-monitoring/"}
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-12-01","description":"A Prometheus-style monitoring platform designed with the 18-step framework: the metrics data model and cardinality, pull versus push collection, Kafka buffering, time-series storage with compression and downsampling, query engines, rule evaluation, alert routing, deduplication and silencing, and SLO burn-rate alerts.","headline":"Designing a Metrics Monitoring and Alerting System","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, case-study, monitoring, time-series, alerting","proficiencyLevel":"Intermediate","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/case-studies/metrics-monitoring/"}
 </script>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/","name":"System Design Case Studies","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/metrics-monitoring/","name":"Metrics and Alerting","position":3}]}
@@ -171,7 +171,7 @@
 <ul class="article-meta" aria-label="Article details">
   <li><span class="badge badge--intermediate">Intermediate</span></li>
   <li>11 min read</li>
-  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li>Reviewed <time datetime="2026-12-01">December 1, 2026</time></li>
   <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/case-study/">#Case-Study</a><a class="tag" href="/system-design/tags/monitoring/">#Monitoring</a><a class="tag" href="/system-design/tags/time-series/">#Time-Series</a><a class="tag" href="/system-design/tags/alerting/">#Alerting</a>
   </li>
 </ul>
@@ -211,6 +211,7 @@
     <li><a href="#trade-offs">Trade-offs</a></li>
     <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
     <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#deep-dive-cardinality-is-the-cost-model">Deep dive: cardinality is the cost model</a></li>
     <li><a href="#summary">Summary</a></li>
     <li><a href="#related-topics">Related topics</a></li>
     <li><a href="#references">References</a></li>
@@ -524,6 +525,18 @@
 <p><strong>Name the two compression techniques that make a time-series store viable.</strong> Delta-of-delta encoding for timestamps, since samples arrive at a near-fixed interval so the second difference is usually zero; and XOR encoding for values, since consecutive readings are similar so the XOR has many zero bits. Together they give 1–2 bytes per data point against 16 or more naively.</p>
 <p><strong>Raw samples for 13 months is 109 TB. How do you get to 4 TB?</strong> Tiered downsampling: 10-second raw for 7 days, 1-minute rollups for 30 days, 1-hour rollups for 13 months. The retention policy <em>is</em> the design decision — a metrics system without rollups is an arithmetic error, not a simpler architecture.</p>
 <p><strong>Why can&rsquo;t you average p99 values when downsampling?</strong> Percentiles are not linear, so the mean of twelve 5-minute p99s is not the hourly p99. Latency must be instrumented as histogram buckets and the percentile computed from the buckets at query time, which is also why rollups must keep min, max, sum and count rather than just the mean.</p>
+<h2 id="deep-dive-cardinality-is-the-cost-model">Deep dive: cardinality is the cost model<a class="heading-anchor" href="#deep-dive-cardinality-is-the-cost-model" aria-label="Link to this section">#</a></h2>
+<p>The number of distinct time series, not the volume of data points, is what makes a metrics system expensive or unworkable.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">one metric, http_requests_total
+</span></span><span class="line"><span class="cl">  x  20 services
+</span></span><span class="line"><span class="cl">  x  50 endpoints
+</span></span><span class="line"><span class="cl">  x   6 status codes
+</span></span><span class="line"><span class="cl">  x   3 regions
+</span></span><span class="line"><span class="cl">  =  18 000 series
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">add a label for user id (1 M users)  -&gt;  18 billion series
+</span></span></code></pre></div><p>Every distinct combination of label values is a separate series with its own index entry and storage. <strong>A single high-cardinality label — user id, request id, session id, raw URL with ids in the path — multiplies the series count by its own cardinality</strong> and will exhaust the system.</p>
+<p>The rule is simple to state and routinely broken: <strong>labels are for values with a small, bounded set</strong> — service, endpoint pattern, status class, region. Anything per-user or per-request belongs in logs or traces, which are indexed differently and designed for exactly that. A metrics system asked to answer &ldquo;what happened to this one request?&rdquo; is being asked the wrong question of the wrong store.</p>
 <h2 id="summary">Summary<a class="heading-anchor" href="#summary" aria-label="Link to this section">#</a></h2>
 <ul>
 <li>Series = metric + labels; watch cardinality.</li>
@@ -623,6 +636,7 @@
     <li><a href="#trade-offs">Trade-offs</a></li>
     <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
     <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#deep-dive-cardinality-is-the-cost-model">Deep dive: cardinality is the cost model</a></li>
     <li><a href="#summary">Summary</a></li>
     <li><a href="#related-topics">Related topics</a></li>
     <li><a href="#references">References</a></li>

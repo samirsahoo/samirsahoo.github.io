@@ -21,7 +21,7 @@
 <meta name="twitter:description" content="A ride-hailing platform designed with the 18-step framework: ingesting millions of driver location updates, an in-memory geospatial index with H3 hexagonal cells, the dispatch flow from request to offer and acceptance, the trip state machine, ETA and surge pricing, consistency for driver assignment, and regional sharding.">
 <meta name="keywords" content="system-design, case-study, geospatial, real-time, dispatch">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"A ride-hailing platform designed with the 18-step framework: ingesting millions of driver location updates, an in-memory geospatial index with H3 hexagonal cells, the dispatch flow from request to offer and acceptance, the trip state machine, ETA and surge pricing, consistency for driver assignment, and regional sharding.","headline":"Designing a Ride-Sharing Service (Uber, Lyft)","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, case-study, geospatial, real-time, dispatch","proficiencyLevel":"Advanced","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/case-studies/ride-sharing/"}
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-12-01","description":"A ride-hailing platform designed with the 18-step framework: ingesting millions of driver location updates, an in-memory geospatial index with H3 hexagonal cells, the dispatch flow from request to offer and acceptance, the trip state machine, ETA and surge pricing, consistency for driver assignment, and regional sharding.","headline":"Designing a Ride-Sharing Service (Uber, Lyft)","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, case-study, geospatial, real-time, dispatch","proficiencyLevel":"Advanced","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/case-studies/ride-sharing/"}
 </script>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/","name":"System Design Case Studies","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/ride-sharing/","name":"Ride Sharing","position":3}]}
@@ -170,8 +170,8 @@
       <h1 itemprop="headline">Designing a Ride-Sharing Service (Uber, Lyft)</h1><p class="article__lede" itemprop="description">A ride-hailing platform designed with the 18-step framework: ingesting millions of driver location updates, an in-memory geospatial index with H3 hexagonal cells, the dispatch flow from request to offer and acceptance, the trip state machine, ETA and surge pricing, consistency for driver assignment, and regional sharding.</p>
 <ul class="article-meta" aria-label="Article details">
   <li><span class="badge badge--advanced">Advanced</span></li>
-  <li>5 min read</li>
-  <li>Reviewed <time datetime="2026-11-28">November 28, 2026</time></li>
+  <li>11 min read</li>
+  <li>Reviewed <time datetime="2026-12-01">December 1, 2026</time></li>
   <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/case-study/">#Case-Study</a><a class="tag" href="/system-design/tags/geospatial/">#Geospatial</a><a class="tag" href="/system-design/tags/real-time/">#Real-Time</a><a class="tag" href="/system-design/tags/dispatch/">#Dispatch</a>
   </li>
 </ul>
@@ -194,11 +194,15 @@
     <li><a href="#location-tracking-and-the-geo-index">Location tracking and the geo index</a></li>
     <li><a href="#dispatch-flow">Dispatch flow</a></li>
     <li><a href="#trip-state-machine">Trip state machine</a></li>
+    <li><a href="#deep-dive-matching-is-not-nearest-driver">Deep dive: matching is not nearest-driver</a></li>
+    <li><a href="#deep-dive-supply-demand-and-surge">Deep dive: supply, demand and surge</a></li>
+    <li><a href="#deep-dive-the-failure-modes-that-are-specific-to-this-product">Deep dive: the failure modes that are specific to this product</a></li>
     <li><a href="#eta-and-pricing">ETA and pricing</a></li>
     <li><a href="#payments">Payments</a></li>
     <li><a href="#failure-handling">Failure handling</a></li>
     <li><a href="#trade-offs">Trade-offs</a></li>
     <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#deep-dive-why-the-geo-index-is-the-systems-hot-spot">Deep dive: why the geo index is the system&rsquo;s hot spot</a></li>
     <li><a href="#summary">Summary</a></li>
     <li><a href="#related-topics">Related topics</a></li>
     <li><a href="#references">References</a></li>
@@ -315,6 +319,168 @@
     Cancelled --&gt; [*]</pre>
 </figure>
 <p>Persist transitions with optimistic locking; publish trip events for billing, notifications and analytics.</p>
+<h2 id="deep-dive-matching-is-not-nearest-driver">Deep dive: matching is not nearest-driver<a class="heading-anchor" href="#deep-dive-matching-is-not-nearest-driver" aria-label="Link to this section">#</a></h2>
+<p>&ldquo;Send the closest driver&rdquo; is the obvious rule and it is measurably worse than the alternatives, for reasons worth being able to state.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Strategy</th>
+      <th>How</th>
+      <th>Problem</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Nearest driver</strong></td>
+      <td>Dispatch the closest available vehicle immediately</td>
+      <td>Greedy per request; a slightly-further driver may have been the only option for the <em>next</em> rider</td>
+    </tr>
+    <tr>
+      <td><strong>Nearest by ETA, not distance</strong></td>
+      <td>Use road-network time, not straight-line distance</td>
+      <td>Strictly better — 500 m across a river is not 500 m</td>
+    </tr>
+    <tr>
+      <td><strong>Batched matching</strong></td>
+      <td>Collect requests for a few seconds, then solve the assignment</td>
+      <td><strong>Measurably better globally</strong>; costs a few seconds of latency</td>
+    </tr>
+    <tr>
+      <td>Batched with future supply</td>
+      <td>Include drivers about to finish a trip</td>
+      <td>Better still; needs reliable trip-completion prediction</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Batching is the one that matters.</strong> Instead of dispatching each request on arrival, the system accumulates requests for a short window — a few seconds — and then solves a bipartite assignment between waiting riders and available drivers, minimising total pickup time:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">greedy, arrival order:
+</span></span><span class="line"><span class="cl">  rider A -&gt; driver 1 (2 min)
+</span></span><span class="line"><span class="cl">  rider B -&gt; driver 2 (9 min)        total 11 min
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">batched assignment:
+</span></span><span class="line"><span class="cl">  rider A -&gt; driver 2 (4 min)
+</span></span><span class="line"><span class="cl">  rider B -&gt; driver 1 (3 min)        total 7 min
+</span></span></code></pre></div><p>The greedy choice for A took the driver B needed. A batch of <em>n</em> riders and <em>m</em> drivers is solved optimally by the Hungarian algorithm in O(n³), which is affordable for the tens-to-hundreds of candidates in one city cell at one moment — and in practice a cheaper approximation is used because the window is short and the inputs are already noisy.</p>
+<p>The cost is <strong>a few seconds of added wait before dispatch</strong>, which is why the window is short. It is a real trade: riders perceive time-to-match, and the system is optimising total pickup time across everyone.</p>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">Optimise ETA, never straight-line distance</span></p>
+  <div class="callout__body"><p>A driver 300 m away on the far side of a motorway, a river or a one-way system may be eight minutes from the rider, while one 900 m away is three. Geospatial indexes return candidates by distance because that is what they can do cheaply; <strong>the ranking must then re-score those candidates by road-network ETA</strong>. Dispatching on the index&rsquo;s ordering directly is the most common error in this design.</p></div>
+</aside><h2 id="deep-dive-supply-demand-and-surge">Deep dive: supply, demand and surge<a class="heading-anchor" href="#deep-dive-supply-demand-and-surge" aria-label="Link to this section">#</a></h2>
+<p>The matching engine assumes drivers exist nearby. The system&rsquo;s harder problem is making that true.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">a city cell at 18:00
+</span></span><span class="line"><span class="cl">  open requests        120
+</span></span><span class="line"><span class="cl">  available drivers     40
+</span></span><span class="line"><span class="cl">  supply ratio         0.33    -&gt; long waits, many cancellations
+</span></span></code></pre></div><p>No dispatch algorithm fixes a shortage; only moving supply or suppressing demand does. The levers:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Lever</th>
+      <th>Effect</th>
+      <th>Timescale</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Surge pricing</strong></td>
+      <td>Suppresses demand <strong>and</strong> attracts drivers</td>
+      <td>Minutes</td>
+    </tr>
+    <tr>
+      <td>Driver incentives for a cell</td>
+      <td>Attracts supply</td>
+      <td>Tens of minutes</td>
+    </tr>
+    <tr>
+      <td>Repositioning suggestions</td>
+      <td>Moves idle drivers toward predicted demand</td>
+      <td>Minutes</td>
+    </tr>
+    <tr>
+      <td>Queue the rider with an honest wait</td>
+      <td>Neither, and keeps the rider</td>
+      <td>Immediate</td>
+    </tr>
+    <tr>
+      <td><strong>Demand prediction</strong></td>
+      <td>Positions supply <strong>before</strong> demand arrives</td>
+      <td>Ahead of time</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Surge is a control loop, not a price list.</strong> It reads the supply ratio per cell per short interval and multiplies the fare, and that makes it a feedback system with all the usual hazards:</p>
+<ul>
+<li><strong>Oscillation.</strong> Raise the multiplier, drivers arrive, supply improves, the multiplier drops, drivers leave, the shortage returns. Damping and a minimum hold period are what prevent a cell flapping between 1.0× and 2.5× every few minutes.</li>
+<li><strong>Cell-boundary artefacts.</strong> A sharp price difference across an arbitrary boundary makes riders walk a street to save money and drivers cluster on the expensive side. Smoothing the multiplier spatially, rather than applying it per discrete cell, removes the cliff.</li>
+<li><strong>The price must be quoted and honoured.</strong> A rider shown 1.8× and charged 2.4× on arrival is a trust failure. The multiplier is locked at quote time with a short expiry.</li>
+</ul>
+<p><strong>Demand prediction is what makes the rest unnecessary.</strong> Predicting that a stadium will empty at 22:30 and positioning drivers at 22:15 avoids the shortage entirely — a forecasting problem rather than an optimisation one, and the highest-leverage work in the system. See <a href="https://samirsahoo.github.io/ml-system-design/case-studies/event-recommendation/" rel="noopener">event recommendation</a> and the ML hub&rsquo;s <a href="https://samirsahoo.github.io/ml-system-design/introduction/" rel="noopener">framework</a> for how that model is framed.</p>
+<h2 id="deep-dive-the-failure-modes-that-are-specific-to-this-product">Deep dive: the failure modes that are specific to this product<a class="heading-anchor" href="#deep-dive-the-failure-modes-that-are-specific-to-this-product" aria-label="Link to this section">#</a></h2>
+<p>Most of this system&rsquo;s hard failures come from the physical world rather than the infrastructure.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Failure</th>
+      <th>Why it is hard</th>
+      <th>Handling</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Driver app loses connectivity mid-trip</strong></td>
+      <td>The trip is in progress; the server does not know where the car is</td>
+      <td>Client buffers location and trip events, flushes on reconnect; server tolerates a gap rather than cancelling</td>
+    </tr>
+    <tr>
+      <td><strong>Both parties cancel simultaneously</strong></td>
+      <td>Two conflicting state transitions</td>
+      <td>The trip state machine is the arbiter — a single authoritative transition per trip, with the loser told it already changed</td>
+    </tr>
+    <tr>
+      <td>Driver accepts, then does not move</td>
+      <td>Rider waits; supply is held</td>
+      <td>Timeout, release the driver, re-dispatch, and record it against the driver&rsquo;s reliability</td>
+    </tr>
+    <tr>
+      <td><strong>GPS drift in an urban canyon</strong></td>
+      <td>Reported position wrong by 50–100 m</td>
+      <td>Map-match to the road network rather than trusting raw fixes</td>
+    </tr>
+    <tr>
+      <td>Driver accepts two requests racing</td>
+      <td>Double assignment</td>
+      <td>Accept is a conditional write on the driver&rsquo;s state; the second fails</td>
+    </tr>
+    <tr>
+      <td><strong>Payment fails after the trip</strong></td>
+      <td>The service was already delivered</td>
+      <td>Complete the trip, pursue the payment asynchronously; never hold the rider in the car</td>
+    </tr>
+    <tr>
+      <td>Rider&rsquo;s destination changes mid-trip</td>
+      <td>Fare and route invalidated</td>
+      <td>A trip amendment event; re-quote and record both</td>
+    </tr>
+    <tr>
+      <td>Region-wide dispatch outage</td>
+      <td>No matching at all</td>
+      <td>Degrade to a simple nearest-available rule running locally per cell, rather than no service</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Two of these deserve emphasis.</p>
+<p><strong>The trip state machine must be the single source of truth</strong>, with every transition conditional on the current state:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-sql" data-lang="sql"><span class="line"><span class="cl"><span class="k">UPDATE</span><span class="w"> </span><span class="n">trips</span><span class="w"> </span><span class="k">SET</span><span class="w"> </span><span class="k">state</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">&#39;CANCELLED_BY_RIDER&#39;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">:</span><span class="n">id</span><span class="w"> </span><span class="k">AND</span><span class="w"> </span><span class="k">state</span><span class="w"> </span><span class="k">IN</span><span class="w"> </span><span class="p">(</span><span class="s1">&#39;REQUESTED&#39;</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;ACCEPTED&#39;</span><span class="p">);</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c1">-- zero rows means someone else already transitioned it
+</span></span></span></code></pre></div><p>Without that condition, a simultaneous driver cancellation and rider cancellation can both apply, and the trip ends in an inconsistent state that requires manual repair. This is the same conditional-update discipline as <a href="/system-design/case-studies/hotel-reservation/">hotel reservation</a>, applied to a state machine rather than a counter.</p>
+<p><strong>Payment failure after delivery is unavoidable and must not block the trip.</strong> The service has already been provided, so the trip completes, the rider is released, and the receivable is pursued separately. A design that holds the trip open pending payment has made a payment-provider timeout into a rider trapped in a car.</p>
 <h2 id="eta-and-pricing">ETA and pricing<a class="heading-anchor" href="#eta-and-pricing" aria-label="Link to this section">#</a></h2>
 <p>ETA uses a routing engine on a road graph with live traffic (from aggregated driver speeds). <strong>Surge pricing</strong> compares demand (requests) with supply (available drivers) per H3 cell over short windows in a stream processor, and applies a multiplier that rebalances supply.</p>
 <h2 id="payments">Payments<a class="heading-anchor" href="#payments" aria-label="Link to this section">#</a></h2>
@@ -335,6 +501,16 @@
 <p><strong>Why not store locations in a database?</strong> 1.25 million writes per second of short-lived data; only the latest position matters for matching, so memory plus a log is far cheaper.</p>
 <p><strong>How do you prevent double-booking a driver?</strong> Atomic compare-and-set on driver status in one place (or a lease from a consensus-backed store).</p>
 <p><strong>How do you show the car moving smoothly?</strong> Send updates over WebSocket and interpolate on the client between points.</p>
+<h2 id="deep-dive-why-the-geo-index-is-the-systems-hot-spot">Deep dive: why the geo index is the system&rsquo;s hot spot<a class="heading-anchor" href="#deep-dive-why-the-geo-index-is-the-systems-hot-spot" aria-label="Link to this section">#</a></h2>
+<p>Every driver in a city reports a location every few seconds, and every one of those reports is a write to the index that dispatch reads.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">  50 000 active drivers in a city
+</span></span><span class="line"><span class="cl">  one location update every 4 s
+</span></span><span class="line"><span class="cl">  = 12 500 writes/s, continuously, per city
+</span></span></code></pre></div><p>That shapes three decisions.</p>
+<p><strong>The index lives in memory, not in the primary database.</strong> Twelve thousand writes a second of ephemeral data with no durability requirement has no business in a transactional store. The current position of each driver is held in an in-memory geospatial structure — a geohash or H3 cell index, or Redis geo commands — and only trip-relevant positions are persisted.</p>
+<p><strong>Updates are overwrites, not appends.</strong> A driver&rsquo;s previous position is worthless once a new one arrives, so the write is a replace at a fixed key, and the structure never grows with time.</p>
+<p><strong>Reads are cell lookups, not distance scans.</strong> Dispatch asks for the drivers in a handful of cells around the rider, which is a bounded set of key lookups rather than a scan over the fleet. The cell size is the tuning knob: cells too large return too many candidates to re-score, cells too small mean querying many neighbours to find enough drivers.</p>
+<p>The failure mode to design for is that this index is <strong>rebuildable</strong>. If it is lost, every driver&rsquo;s next heartbeat repopulates it within seconds. Treating it as cache rather than state is what keeps it cheap — and means it never needs replication for durability, only for read capacity.</p>
 <h2 id="summary">Summary<a class="heading-anchor" href="#summary" aria-label="Link to this section">#</a></h2>
 <ul>
 <li>Millions of location updates per second live in an in-memory, cell-based geo index (H3).</li>
@@ -417,11 +593,15 @@
     <li><a href="#location-tracking-and-the-geo-index">Location tracking and the geo index</a></li>
     <li><a href="#dispatch-flow">Dispatch flow</a></li>
     <li><a href="#trip-state-machine">Trip state machine</a></li>
+    <li><a href="#deep-dive-matching-is-not-nearest-driver">Deep dive: matching is not nearest-driver</a></li>
+    <li><a href="#deep-dive-supply-demand-and-surge">Deep dive: supply, demand and surge</a></li>
+    <li><a href="#deep-dive-the-failure-modes-that-are-specific-to-this-product">Deep dive: the failure modes that are specific to this product</a></li>
     <li><a href="#eta-and-pricing">ETA and pricing</a></li>
     <li><a href="#payments">Payments</a></li>
     <li><a href="#failure-handling">Failure handling</a></li>
     <li><a href="#trade-offs">Trade-offs</a></li>
     <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#deep-dive-why-the-geo-index-is-the-systems-hot-spot">Deep dive: why the geo index is the system&rsquo;s hot spot</a></li>
     <li><a href="#summary">Summary</a></li>
     <li><a href="#related-topics">Related topics</a></li>
     <li><a href="#references">References</a></li>
