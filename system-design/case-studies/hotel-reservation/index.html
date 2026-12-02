@@ -4,13 +4,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
 <meta name="author" content="Samir Kumar Sahoo">
-<title>Designing a Hotel Reservation System · System Design Interview Knowledge Hub</title>
+<title>Designing a Hotel Reservation System · System Design Knowledge Hub</title>
 <meta name="description" content="A reservation system for 5,000 hotels: modelling inventory per room type per night, the exact race condition between availability and booking, why a conditional atomic decrement beats a lock, idempotent reservations, overbooking as a deliberate policy, and keeping search fast without lying about availability.">
 <link rel="canonical" href="https://samirsahoo.github.io/system-design/case-studies/hotel-reservation/">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
-<meta property="og:site_name" content="System Design Interview Knowledge Hub">
+<meta property="og:site_name" content="System Design Knowledge Hub">
 <meta property="og:title" content="Designing a Hotel Reservation System">
 <meta property="og:description" content="A reservation system for 5,000 hotels: modelling inventory per room type per night, the exact race condition between availability and booking, why a conditional atomic decrement beats a lock, idempotent reservations, overbooking as a deliberate policy, and keeping search fast without lying about availability.">
 <meta property="og:url" content="https://samirsahoo.github.io/system-design/case-studies/hotel-reservation/">
@@ -21,10 +21,10 @@
 <meta name="twitter:description" content="A reservation system for 5,000 hotels: modelling inventory per room type per night, the exact race condition between availability and booking, why a conditional atomic decrement beats a lock, idempotent reservations, overbooking as a deliberate policy, and keeping search fast without lying about availability.">
 <meta name="keywords" content="system-design, case-study, reservation, inventory, concurrency, idempotency">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"A reservation system for 5,000 hotels: modelling inventory per room type per night, the exact race condition between availability and booking, why a conditional atomic decrement beats a lock, idempotent reservations, overbooking as a deliberate policy, and keeping search fast without lying about availability.","headline":"Designing a Hotel Reservation System","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, case-study, reservation, inventory, concurrency, idempotency","proficiencyLevel":"Intermediate","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/case-studies/hotel-reservation/"}
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"A reservation system for 5,000 hotels: modelling inventory per room type per night, the exact race condition between availability and booking, why a conditional atomic decrement beats a lock, idempotent reservations, overbooking as a deliberate policy, and keeping search fast without lying about availability.","headline":"Designing a Hotel Reservation System","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, case-study, reservation, inventory, concurrency, idempotency","proficiencyLevel":"Intermediate","publisher":{"@type":"Organization","name":"System Design Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/case-studies/hotel-reservation/"}
 </script>
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/","name":"System Design Case Studies","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/hotel-reservation/","name":"Hotel reservation","position":3}]}
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/","name":"System Design Case Studies","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/hotel-reservation/","name":"Hotel reservation","position":3}]}
 </script>
 
 <link rel="icon" href="/system-design/favicon.svg" type="image/svg+xml">
@@ -39,7 +39,7 @@
     <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
       <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
     </button>
-    <a class="brand" href="/system-design/" aria-label="System Design Interview Knowledge Hub home">
+    <a class="brand" href="/system-design/" aria-label="System Design Knowledge Hub home">
       <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
       <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
     </a>
@@ -71,7 +71,7 @@
       <a href="/system-design/learning-paths/">Learning Paths</a>
     </summary>
     <ul>
-      <li class="nav-tree__item"><a href="/system-design/learning-paths/system-design-interview/">System design interview</a></li>
+      <li class="nav-tree__item"><a href="/system-design/learning-paths/system-design-preparation/">System design preparation</a></li>
     </ul>
   </details>
 </li>
@@ -213,7 +213,7 @@
     <li><a href="#bottlenecks">Bottlenecks</a></li>
     <li><a href="#design-alternatives">Design alternatives</a></li>
     <li><a href="#trade-offs">Trade-offs</a></li>
-    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#follow-up-questions">Follow-up questions</a></li>
     <li><a href="#quick-check">Quick check</a></li>
     <li><a href="#summary">Summary</a></li>
     <li><a href="#related-topics">Related topics</a></li>
@@ -294,7 +294,7 @@
 </table>
 </div>
 <p><strong>Bookings.</strong> 1 M rooms × 70% ÷ 3 nights = <strong>233,000 reservations a day</strong>. Using one day ≈ 10⁵ s: <strong>2.3/s</strong> average, <strong>12/s</strong> at peak.</p>
-<p>That number is the headline of this design, and it is deliberately unimpressive. <strong>Twelve bookings a second does not need a distributed system.</strong> It needs a correct one. State this early in an interview: it redirects the conversation from sharding to concurrency control, which is where the real problem is.</p>
+<p>That number is the headline of this design, and it is deliberately unimpressive. <strong>Twelve bookings a second does not need a distributed system.</strong> It needs a correct one. State this early in a design discussion: it redirects the conversation from sharding to concurrency control, which is where the real problem is.</p>
 <p><strong>Search.</strong> 233,000 × 1,000 = 233 million searches a day = <strong>2,300/s</strong> average, <strong>11,500/s</strong> at peak. Search is 1,000× the booking rate, and it is the only part of the system that needs scale.</p>
 <p><strong>Inventory rows.</strong> Room types per hotel ≈ 5. Inventory is one row per (hotel, room type, date):</p>
 <p>5,000 × 5 × 730 days = <strong>18 million rows</strong>. At ~50 bytes, <strong>under 1 GB</strong>. The entire two-year inventory of a 5,000-hotel chain fits in memory.</p>
@@ -423,7 +423,7 @@
   <p class="callout__title"><span class="callout__label">Tip</span><span class="callout__heading">Why a row per night, not a date range</span></p>
   <div class="callout__body"><p>A range is compact and makes the availability check a range query that must consider overlapping ranges — correct, but it requires either a serializable transaction or an exclusion constraint. A row per night turns the question into <em>N</em> independent point updates that a single transaction can apply conditionally. 730 rows per room type per two years is nothing; the simplicity is worth it.</p></div>
 </aside><h2 id="the-race-condition-precisely">The race condition, precisely<a class="heading-anchor" href="#the-race-condition-precisely" aria-label="Link to this section">#</a></h2>
-<p>This is the part an interviewer is actually testing. State it as a sequence, not as &ldquo;we need a lock&rdquo;.</p>
+<p>This is the part a reviewer is actually testing. State it as a sequence, not as &ldquo;we need a lock&rdquo;.</p>
 <figure class="diagram" aria-label="The double-booking race"><figcaption class="diagram__title">The double-booking race</figcaption>
   <pre class="mermaid">sequenceDiagram
     participant A as Guest A
@@ -688,7 +688,7 @@
 <li><strong>Stale search</strong> keeps search fast and independent and produces occasional 409s at the point of booking. Making search strongly consistent would put 11,500 QPS on the booking database to prevent an error that affects a fraction of a percent of attempts.</li>
 <li><strong>Overbooking in the predicate</strong> models the business honestly and means the system can deliberately sell rooms it does not have. That is correct, and it transfers an obligation to hotel staff that the arrivals report must surface early.</li>
 </ul>
-<h2 id="interview-follow-up-questions">Interview follow-up questions<a class="heading-anchor" href="#interview-follow-up-questions" aria-label="Link to this section">#</a></h2>
+<h2 id="follow-up-questions">Follow-up questions<a class="heading-anchor" href="#follow-up-questions" aria-label="Link to this section">#</a></h2>
 <p><strong>&ldquo;Where exactly is the double-booking race, and what is the minimal fix?&rdquo;</strong> Between reading availability and writing the reservation. The minimal fix is to stop reading first: make the inventory update conditional on sufficient availability (<code>reserved + 1 &lt;= total - blocked + overbook_limit</code>) and treat an affected-row count below the number of nights as failure. The database evaluates the predicate under its own row lock, so two transactions cannot both pass it.</p>
 <p><strong>&ldquo;A guest books six nights and only four are available. What happens?&rdquo;</strong> The conditional update affects four rows instead of six, the service rolls back and returns 409 naming the two unavailable dates. All-or-nothing is the required semantic — a four-night stay the guest did not ask for is not a successful booking.</p>
 <p><strong>&ldquo;The payment succeeds but your service crashes before confirming. What does the guest see and what fixes it?&rdquo;</strong> They see a <code>PENDING</code> reservation and a charge. The payment reference was written before the provider call, so the reconciliation job finds the orphan, queries the provider, and confirms the reservation — or refunds if the hold has already been reaped. This path must be automated and alerted on.</p>
@@ -808,7 +808,7 @@
     <li><a href="#bottlenecks">Bottlenecks</a></li>
     <li><a href="#design-alternatives">Design alternatives</a></li>
     <li><a href="#trade-offs">Trade-offs</a></li>
-    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#follow-up-questions">Follow-up questions</a></li>
     <li><a href="#quick-check">Quick check</a></li>
     <li><a href="#summary">Summary</a></li>
     <li><a href="#related-topics">Related topics</a></li>
@@ -822,7 +822,7 @@
   </div><footer class="site-footer">
   <div class="site-footer__inner">
     <div class="site-footer__about">
-      <p class="site-footer__title">System Design Interview Knowledge Hub</p>
+      <p class="site-footer__title">System Design Knowledge Hub</p>
       <p>Frame the problem. Size it. Defend the design.</p>
     </div>
     <ul class="site-footer__links"><li><a href="/system-design/about/">About &amp; conventions</a></li><li><a href="/system-design/tags/">All tags</a></li>

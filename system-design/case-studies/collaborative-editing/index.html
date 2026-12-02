@@ -4,13 +4,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
 <meta name="author" content="Samir Kumar Sahoo">
-<title>Designing Collaborative Editing (Google Docs) · System Design Interview Knowledge Hub</title>
+<title>Designing Collaborative Editing (Google Docs) · System Design Knowledge Hub</title>
 <meta name="description" content="A real-time collaborative document editor designed with the 18-step framework: why naive last-write-wins fails, operational transformation with a central server and revision log, CRDTs as the peer-to-peer alternative, WebSocket sessions per document, presence and cursors, snapshots, offline edits, permissions and scaling by document.">
 <link rel="canonical" href="https://samirsahoo.github.io/system-design/case-studies/collaborative-editing/">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
-<meta property="og:site_name" content="System Design Interview Knowledge Hub">
+<meta property="og:site_name" content="System Design Knowledge Hub">
 <meta property="og:title" content="Designing Collaborative Editing (Google Docs)">
 <meta property="og:description" content="A real-time collaborative document editor designed with the 18-step framework: why naive last-write-wins fails, operational transformation with a central server and revision log, CRDTs as the peer-to-peer alternative, WebSocket sessions per document, presence and cursors, snapshots, offline edits, permissions and scaling by document.">
 <meta property="og:url" content="https://samirsahoo.github.io/system-design/case-studies/collaborative-editing/">
@@ -21,10 +21,10 @@
 <meta name="twitter:description" content="A real-time collaborative document editor designed with the 18-step framework: why naive last-write-wins fails, operational transformation with a central server and revision log, CRDTs as the peer-to-peer alternative, WebSocket sessions per document, presence and cursors, snapshots, offline edits, permissions and scaling by document.">
 <meta name="keywords" content="system-design, case-study, collaboration, operational-transformation, crdt">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-12-01","description":"A real-time collaborative document editor designed with the 18-step framework: why naive last-write-wins fails, operational transformation with a central server and revision log, CRDTs as the peer-to-peer alternative, WebSocket sessions per document, presence and cursors, snapshots, offline edits, permissions and scaling by document.","headline":"Designing Collaborative Editing (Google Docs)","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, case-study, collaboration, operational-transformation, crdt","proficiencyLevel":"Advanced","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/case-studies/collaborative-editing/"}
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-12-01","description":"A real-time collaborative document editor designed with the 18-step framework: why naive last-write-wins fails, operational transformation with a central server and revision log, CRDTs as the peer-to-peer alternative, WebSocket sessions per document, presence and cursors, snapshots, offline edits, permissions and scaling by document.","headline":"Designing Collaborative Editing (Google Docs)","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, case-study, collaboration, operational-transformation, crdt","proficiencyLevel":"Advanced","publisher":{"@type":"Organization","name":"System Design Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/case-studies/collaborative-editing/"}
 </script>
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/","name":"System Design Case Studies","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/collaborative-editing/","name":"Collaborative Editing","position":3}]}
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/","name":"System Design Case Studies","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/collaborative-editing/","name":"Collaborative Editing","position":3}]}
 </script>
 
 <link rel="icon" href="/system-design/favicon.svg" type="image/svg+xml">
@@ -39,7 +39,7 @@
     <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
       <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
     </button>
-    <a class="brand" href="/system-design/" aria-label="System Design Interview Knowledge Hub home">
+    <a class="brand" href="/system-design/" aria-label="System Design Knowledge Hub home">
       <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
       <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
     </a>
@@ -71,7 +71,7 @@
       <a href="/system-design/learning-paths/">Learning Paths</a>
     </summary>
     <ul>
-      <li class="nav-tree__item"><a href="/system-design/learning-paths/system-design-interview/">System design interview</a></li>
+      <li class="nav-tree__item"><a href="/system-design/learning-paths/system-design-preparation/">System design preparation</a></li>
     </ul>
   </details>
 </li>
@@ -202,7 +202,7 @@
     <li><a href="#permissions-and-security">Permissions and security</a></li>
     <li><a href="#failure-handling">Failure handling</a></li>
     <li><a href="#trade-offs">Trade-offs</a></li>
-    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#follow-up-questions">Follow-up questions</a></li>
     <li><a href="#deep-dive-scaling-by-document-and-the-limit-of-that">Deep dive: scaling by document, and the limit of that</a></li>
     <li><a href="#deep-dive-permissions-that-change-mid-session">Deep dive: permissions that change mid-session</a></li>
     <li><a href="#summary">Summary</a></li>
@@ -478,7 +478,7 @@
 <li>OT needs the server; CRDTs need more metadata.</li>
 <li>Real-time cursors and presence add traffic; throttle them.</li>
 </ul>
-<h2 id="interview-follow-up-questions">Interview follow-up questions<a class="heading-anchor" href="#interview-follow-up-questions" aria-label="Link to this section">#</a></h2>
+<h2 id="follow-up-questions">Follow-up questions<a class="heading-anchor" href="#follow-up-questions" aria-label="Link to this section">#</a></h2>
 <p><strong>How do two users editing the same word converge?</strong> The server totally orders the operations and transforms the later one against the earlier, so both clients apply equivalent changes.</p>
 <p><strong>How would you support 1,000 viewers of a live document?</strong> Fan out operations through a broadcast tier separate from the collab owner; viewers do not send operations.</p>
 <p><strong>Why not just lock paragraphs?</strong> Locks block collaboration, need lock timeouts and fail offline; OT and CRDTs let everyone edit concurrently.</p>
@@ -562,7 +562,7 @@
 </ul>
 <h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
 <ul>
-<li>Alex Xu. <em>ByteByteGo System Design Handbook</em>: interview question — design Google Docs.</li>
+<li>Alex Xu. <em>ByteByteGo System Design Handbook</em>: design question — design Google Docs.</li>
 <li>C. A. Ellis, S. J. Gibbs. &ldquo;Concurrency Control in Groupware Systems.&rdquo; SIGMOD 1989.</li>
 <li>Martin Kleppmann et al. &ldquo;<a href="https://www.inkandswitch.com/local-first/" rel="noopener">Local-first software</a>.&rdquo; Ink &amp; Switch, 2019.</li>
 <li>Evan Wallace. &ldquo;<a href="https://www.figma.com/blog/how-figmas-multiplayer-technology-works/" rel="noopener">How Figma&rsquo;s multiplayer technology works</a>.&rdquo; 2019.</li>
@@ -637,7 +637,7 @@
     <li><a href="#permissions-and-security">Permissions and security</a></li>
     <li><a href="#failure-handling">Failure handling</a></li>
     <li><a href="#trade-offs">Trade-offs</a></li>
-    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#follow-up-questions">Follow-up questions</a></li>
     <li><a href="#deep-dive-scaling-by-document-and-the-limit-of-that">Deep dive: scaling by document, and the limit of that</a></li>
     <li><a href="#deep-dive-permissions-that-change-mid-session">Deep dive: permissions that change mid-session</a></li>
     <li><a href="#summary">Summary</a></li>
@@ -652,7 +652,7 @@
   </div><footer class="site-footer">
   <div class="site-footer__inner">
     <div class="site-footer__about">
-      <p class="site-footer__title">System Design Interview Knowledge Hub</p>
+      <p class="site-footer__title">System Design Knowledge Hub</p>
       <p>Frame the problem. Size it. Defend the design.</p>
     </div>
     <ul class="site-footer__links"><li><a href="/system-design/about/">About &amp; conventions</a></li><li><a href="/system-design/tags/">All tags</a></li>

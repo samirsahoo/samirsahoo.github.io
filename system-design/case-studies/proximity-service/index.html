@@ -4,13 +4,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
 <meta name="author" content="Samir Kumar Sahoo">
-<title>Designing a Proximity Service (Nearby Places) · System Design Interview Knowledge Hub</title>
+<title>Designing a Proximity Service (Nearby Places) · System Design Knowledge Hub</title>
 <meta name="description" content="Designing &#39;find restaurants near me&#39; with the 18-step framework: requirements and estimates, why latitude and longitude range queries are slow, geohash (prefixes, precision, boundary issues, neighbours), quadtrees built in memory, Google S2, a read-heavy architecture with a business service and location-based service, and why read replicas beat sharding here.">
 <link rel="canonical" href="https://samirsahoo.github.io/system-design/case-studies/proximity-service/">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
-<meta property="og:site_name" content="System Design Interview Knowledge Hub">
+<meta property="og:site_name" content="System Design Knowledge Hub">
 <meta property="og:title" content="Designing a Proximity Service (Nearby Places)">
 <meta property="og:description" content="Designing &#39;find restaurants near me&#39; with the 18-step framework: requirements and estimates, why latitude and longitude range queries are slow, geohash (prefixes, precision, boundary issues, neighbours), quadtrees built in memory, Google S2, a read-heavy architecture with a business service and location-based service, and why read replicas beat sharding here.">
 <meta property="og:url" content="https://samirsahoo.github.io/system-design/case-studies/proximity-service/">
@@ -21,10 +21,10 @@
 <meta name="twitter:description" content="Designing &#39;find restaurants near me&#39; with the 18-step framework: requirements and estimates, why latitude and longitude range queries are slow, geohash (prefixes, precision, boundary issues, neighbours), quadtrees built in memory, Google S2, a read-heavy architecture with a business service and location-based service, and why read replicas beat sharding here.">
 <meta name="keywords" content="system-design, case-study, geospatial, geohash, quadtree, caching">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"Designing 'find restaurants near me' with the 18-step framework: requirements and estimates, why latitude and longitude range queries are slow, geohash (prefixes, precision, boundary issues, neighbours), quadtrees built in memory, Google S2, a read-heavy architecture with a business service and location-based service, and why read replicas beat sharding here.","headline":"Designing a Proximity Service (Nearby Places)","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, case-study, geospatial, geohash, quadtree, caching","proficiencyLevel":"Advanced","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/case-studies/proximity-service/"}
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-11-28","description":"Designing 'find restaurants near me' with the 18-step framework: requirements and estimates, why latitude and longitude range queries are slow, geohash (prefixes, precision, boundary issues, neighbours), quadtrees built in memory, Google S2, a read-heavy architecture with a business service and location-based service, and why read replicas beat sharding here.","headline":"Designing a Proximity Service (Nearby Places)","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, case-study, geospatial, geohash, quadtree, caching","proficiencyLevel":"Advanced","publisher":{"@type":"Organization","name":"System Design Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/case-studies/proximity-service/"}
 </script>
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/","name":"System Design Case Studies","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/proximity-service/","name":"Proximity Service","position":3}]}
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/","name":"System Design Case Studies","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/proximity-service/","name":"Proximity Service","position":3}]}
 </script>
 
 <link rel="icon" href="/system-design/favicon.svg" type="image/svg+xml">
@@ -39,7 +39,7 @@
     <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
       <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
     </button>
-    <a class="brand" href="/system-design/" aria-label="System Design Interview Knowledge Hub home">
+    <a class="brand" href="/system-design/" aria-label="System Design Knowledge Hub home">
       <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
       <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
     </a>
@@ -71,7 +71,7 @@
       <a href="/system-design/learning-paths/">Learning Paths</a>
     </summary>
     <ul>
-      <li class="nav-tree__item"><a href="/system-design/learning-paths/system-design-interview/">System design interview</a></li>
+      <li class="nav-tree__item"><a href="/system-design/learning-paths/system-design-preparation/">System design preparation</a></li>
     </ul>
   </details>
 </li>
@@ -214,7 +214,7 @@
     <li><a href="#bottlenecks">Bottlenecks</a></li>
     <li><a href="#design-alternatives">Design alternatives</a></li>
     <li><a href="#trade-offs">Trade-offs</a></li>
-    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#follow-up-questions">Follow-up questions</a></li>
     <li><a href="#quick-check">Quick check</a></li>
     <li><a href="#summary">Summary</a></li>
     <li><a href="#related-topics">Related topics</a></li>
@@ -557,7 +557,7 @@
 <li>Quadtree: adaptive, but in-memory, slower to build and harder to update.</li>
 <li>Read replicas over sharding: simpler, at the cost of replication lag for new businesses.</li>
 </ul>
-<h2 id="interview-follow-up-questions">Interview follow-up questions<a class="heading-anchor" href="#interview-follow-up-questions" aria-label="Link to this section">#</a></h2>
+<h2 id="follow-up-questions">Follow-up questions<a class="heading-anchor" href="#follow-up-questions" aria-label="Link to this section">#</a></h2>
 <p><strong>How would you return the k nearest businesses rather than all within a radius?</strong> Expand the search ring by ring (geohash neighbours or quadtree leaves) until k candidates are found, then sort by distance.</p>
 <p><strong>How would you support moving objects such as drivers?</strong> Very different write load: drivers update every few seconds, so keep their positions in memory (Redis geo sets) with short TTLs, and shard by region.</p>
 <p><strong>Why is caching by user location ineffective?</strong> Coordinates are almost always unique; cache by geohash cell instead.</p>
@@ -670,7 +670,7 @@
     <li><a href="#bottlenecks">Bottlenecks</a></li>
     <li><a href="#design-alternatives">Design alternatives</a></li>
     <li><a href="#trade-offs">Trade-offs</a></li>
-    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#follow-up-questions">Follow-up questions</a></li>
     <li><a href="#quick-check">Quick check</a></li>
     <li><a href="#summary">Summary</a></li>
     <li><a href="#related-topics">Related topics</a></li>
@@ -684,7 +684,7 @@
   </div><footer class="site-footer">
   <div class="site-footer__inner">
     <div class="site-footer__about">
-      <p class="site-footer__title">System Design Interview Knowledge Hub</p>
+      <p class="site-footer__title">System Design Knowledge Hub</p>
       <p>Frame the problem. Size it. Defend the design.</p>
     </div>
     <ul class="site-footer__links"><li><a href="/system-design/about/">About &amp; conventions</a></li><li><a href="/system-design/tags/">All tags</a></li>

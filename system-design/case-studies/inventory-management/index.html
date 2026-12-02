@@ -4,13 +4,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
 <meta name="author" content="Samir Kumar Sahoo">
-<title>Designing an Inventory Management System · System Design Interview Knowledge Hub</title>
+<title>Designing an Inventory Management System · System Design Knowledge Hub</title>
 <meta name="description" content="Multi-warehouse inventory for a retailer selling through several channels: available-to-promise arithmetic, why an append-only movement ledger beats a mutable counter, soft reservations against hard allocation, choosing which warehouse ships which line, oversell tolerance as a per-SKU policy, and reconciling a ledger against a physical world that does not agree with it.">
 <link rel="canonical" href="https://samirsahoo.github.io/system-design/case-studies/inventory-management/">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
-<meta property="og:site_name" content="System Design Interview Knowledge Hub">
+<meta property="og:site_name" content="System Design Knowledge Hub">
 <meta property="og:title" content="Designing an Inventory Management System">
 <meta property="og:description" content="Multi-warehouse inventory for a retailer selling through several channels: available-to-promise arithmetic, why an append-only movement ledger beats a mutable counter, soft reservations against hard allocation, choosing which warehouse ships which line, oversell tolerance as a per-SKU policy, and reconciling a ledger against a physical world that does not agree with it.">
 <meta property="og:url" content="https://samirsahoo.github.io/system-design/case-studies/inventory-management/">
@@ -21,10 +21,10 @@
 <meta name="twitter:description" content="Multi-warehouse inventory for a retailer selling through several channels: available-to-promise arithmetic, why an append-only movement ledger beats a mutable counter, soft reservations against hard allocation, choosing which warehouse ships which line, oversell tolerance as a per-SKU policy, and reconciling a ledger against a physical world that does not agree with it.">
 <meta name="keywords" content="system-design, case-study, inventory, allocation, event-sourcing, reconciliation">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-12-01","description":"Multi-warehouse inventory for a retailer selling through several channels: available-to-promise arithmetic, why an append-only movement ledger beats a mutable counter, soft reservations against hard allocation, choosing which warehouse ships which line, oversell tolerance as a per-SKU policy, and reconciling a ledger against a physical world that does not agree with it.","headline":"Designing an Inventory Management System","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, case-study, inventory, allocation, event-sourcing, reconciliation","proficiencyLevel":"Advanced","publisher":{"@type":"Organization","name":"System Design Interview Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/case-studies/inventory-management/"}
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-12-01","description":"Multi-warehouse inventory for a retailer selling through several channels: available-to-promise arithmetic, why an append-only movement ledger beats a mutable counter, soft reservations against hard allocation, choosing which warehouse ships which line, oversell tolerance as a per-SKU policy, and reconciling a ledger against a physical world that does not agree with it.","headline":"Designing an Inventory Management System","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, case-study, inventory, allocation, event-sourcing, reconciliation","proficiencyLevel":"Advanced","publisher":{"@type":"Organization","name":"System Design Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/case-studies/inventory-management/"}
 </script>
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Interview Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/","name":"System Design Case Studies","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/inventory-management/","name":"Inventory management","position":3}]}
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/","name":"System Design Case Studies","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/case-studies/inventory-management/","name":"Inventory management","position":3}]}
 </script>
 
 <link rel="icon" href="/system-design/favicon.svg" type="image/svg+xml">
@@ -39,7 +39,7 @@
     <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
       <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
     </button>
-    <a class="brand" href="/system-design/" aria-label="System Design Interview Knowledge Hub home">
+    <a class="brand" href="/system-design/" aria-label="System Design Knowledge Hub home">
       <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
       <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
     </a>
@@ -71,7 +71,7 @@
       <a href="/system-design/learning-paths/">Learning Paths</a>
     </summary>
     <ul>
-      <li class="nav-tree__item"><a href="/system-design/learning-paths/system-design-interview/">System design interview</a></li>
+      <li class="nav-tree__item"><a href="/system-design/learning-paths/system-design-preparation/">System design preparation</a></li>
     </ul>
   </details>
 </li>
@@ -214,7 +214,7 @@
     <li><a href="#bottlenecks">Bottlenecks</a></li>
     <li><a href="#design-alternatives">Design alternatives</a></li>
     <li><a href="#trade-offs">Trade-offs</a></li>
-    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#follow-up-questions">Follow-up questions</a></li>
     <li><a href="#quick-check">Quick check</a></li>
     <li><a href="#summary">Summary</a></li>
     <li><a href="#related-topics">Related topics</a></li>
@@ -443,7 +443,7 @@
 </span></span><span class="line"><span class="cl">                          for every L whose transit time meets the promise
 </span></span></code></pre></div><p>That makes availability <strong>destination-dependent</strong>. The same SKU with 7 units is 7 available to a metropolitan address and 2 available to a remote one, because five of those units sit in a warehouse that cannot deliver in time. A design returning a single global stock number cannot express this, and will promise next-day delivery it cannot meet.</p>
 <h2 id="mutable-counter-against-movement-ledger">Mutable counter against movement ledger<a class="heading-anchor" href="#mutable-counter-against-movement-ledger" aria-label="Link to this section">#</a></h2>
-<p>The central modelling decision. Four options, as they would come up in an interview.</p>
+<p>The central modelling decision. Four options, as they would come up in a design discussion.</p>
 <h3 id="a-a-mutable-counter-per-sku-per-location">A. A mutable counter per SKU per location<a class="heading-anchor" href="#a-a-mutable-counter-per-sku-per-location" aria-label="Link to this section">#</a></h3>
 <p><code>UPDATE balances SET on_hand = on_hand - 1 WHERE ...</code>. Simple, fast, and it <strong>destroys history</strong>. When the warehouse counts 46 and the system says 48, there is no way to find out where the two went — no sequence of events to replay, no audit trail, and no way to recompute after fixing a bug in the logic that wrote the number. Every real inventory system is eventually asked &ldquo;how did this get to this value?&rdquo;, and this model cannot answer.</p>
 <h3 id="b-an-append-only-movement-ledger-balances-computed-at-read-time">B. An append-only movement ledger, balances computed at read time<a class="heading-anchor" href="#b-an-append-only-movement-ledger-balances-computed-at-read-time" aria-label="Link to this section">#</a></h3>
@@ -771,7 +771,7 @@
 <li><strong>Safety stock</strong> buys protection from drift at the cost of inventory that is never sold.</li>
 <li><strong>Oversell tolerance</strong> trades a small, bounded customer-failure rate for revenue on stock that would otherwise be withheld.</li>
 </ul>
-<h2 id="interview-follow-up-questions">Interview follow-up questions<a class="heading-anchor" href="#interview-follow-up-questions" aria-label="Link to this section">#</a></h2>
+<h2 id="follow-up-questions">Follow-up questions<a class="heading-anchor" href="#follow-up-questions" aria-label="Link to this section">#</a></h2>
 <p><strong>Why not just decrement a counter?</strong> Because the first operational question about any inventory discrepancy is <em>how did it get to this number</em>, and a counter cannot answer. The ledger is also what lets a projection be rebuilt after a bug, rather than being manually patched.</p>
 <p><strong>How do you stop two channels selling the last unit?</strong> One writer, and the invariant enforced in the <code>WHERE</code> clause of a guarded update inside the transaction that appends the movement. Per-channel pools would also work and strand stock, which is worse.</p>
 <p><strong>A customer sees &ldquo;2 in stock&rdquo; and the cart says sold out. Bug?</strong> Expected. The page is served from a cache with an <code>asOf</code>; the cart re-checks the authoritative balance. The alternative — making product pages read the primary — costs 11,500 reads a second for a guarantee that is void by the time the page renders.</p>
@@ -885,7 +885,7 @@
     <li><a href="#bottlenecks">Bottlenecks</a></li>
     <li><a href="#design-alternatives">Design alternatives</a></li>
     <li><a href="#trade-offs">Trade-offs</a></li>
-    <li><a href="#interview-follow-up-questions">Interview follow-up questions</a></li>
+    <li><a href="#follow-up-questions">Follow-up questions</a></li>
     <li><a href="#quick-check">Quick check</a></li>
     <li><a href="#summary">Summary</a></li>
     <li><a href="#related-topics">Related topics</a></li>
@@ -899,7 +899,7 @@
   </div><footer class="site-footer">
   <div class="site-footer__inner">
     <div class="site-footer__about">
-      <p class="site-footer__title">System Design Interview Knowledge Hub</p>
+      <p class="site-footer__title">System Design Knowledge Hub</p>
       <p>Frame the problem. Size it. Defend the design.</p>
     </div>
     <ul class="site-footer__links"><li><a href="/system-design/about/">About &amp; conventions</a></li><li><a href="/system-design/tags/">All tags</a></li>
