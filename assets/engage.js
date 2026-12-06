@@ -108,6 +108,19 @@
     });
   }
 
+  // Page-view analytics with GoatCounter (https://www.goatcounter.com): cookieless,
+  // no personal data stored. Dashboard: https://samirsahoo.goatcounter.com
+  // count.js ignores localhost and pre-rendered pages on its own.
+  function analytics() {
+    if (document.querySelector('script[data-goatcounter]')) return;
+    var s = document.createElement('script');
+    s.async = true;
+    s.src = 'https://gc.zgo.at/count.js';
+    s.setAttribute('data-goatcounter', 'https://samirsahoo.goatcounter.com/count');
+    document.head.appendChild(s);
+  }
+
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build);
   else build();
+  analytics();
 })();
