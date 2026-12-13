@@ -1,0 +1,719 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Sharding and Replication in Practice: Shard Keys, Hot Spots and Resharding · System Design Knowledge Hub</title>
+<meta name="description" content="How to scale a database past one machine: leader-follower replication, replication lag and read-your-writes, failover and split brain, range, hash and directory sharding, choosing a shard key, hot keys and the celebrity problem, cross-shard queries and global secondary indexes, cross-shard transactions, and resharding a live database without downtime.">
+<link rel="canonical" href="https://samirsahoo.github.io/system-design/building-blocks/sharding-and-replication/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="System Design Knowledge Hub">
+<meta property="og:title" content="Sharding and Replication in Practice: Shard Keys, Hot Spots and Resharding">
+<meta property="og:description" content="How to scale a database past one machine: leader-follower replication, replication lag and read-your-writes, failover and split brain, range, hash and directory sharding, choosing a shard key, hot keys and the celebrity problem, cross-shard queries and global secondary indexes, cross-shard transactions, and resharding a live database without downtime.">
+<meta property="og:url" content="https://samirsahoo.github.io/system-design/building-blocks/sharding-and-replication/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Sharding and Replication in Practice: Shard Keys, Hot Spots and Resharding">
+<meta name="twitter:description" content="How to scale a database past one machine: leader-follower replication, replication lag and read-your-writes, failover and split brain, range, hash and directory sharding, choosing a shard key, hot keys and the celebrity problem, cross-shard queries and global secondary indexes, cross-shard transactions, and resharding a live database without downtime.">
+<meta name="keywords" content="system-design, sharding, replication, partitioning, databases, scalability">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-12-13","description":"How to scale a database past one machine: leader-follower replication, replication lag and read-your-writes, failover and split brain, range, hash and directory sharding, choosing a shard key, hot keys and the celebrity problem, cross-shard queries and global secondary indexes, cross-shard transactions, and resharding a live database without downtime.","headline":"Sharding and Replication in Practice: Shard Keys, Hot Spots and Resharding","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, sharding, replication, partitioning, databases, scalability","proficiencyLevel":"Advanced","publisher":{"@type":"Organization","name":"System Design Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/building-blocks/sharding-and-replication/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/","name":"System Design Building Blocks","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/sharding-and-replication/","name":"Sharding and replication","position":3}]}
+</script>
+
+<link rel="icon" href="/system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/system-design/css/site.min.34160e54b75a680683a9b0bc1d13c7411e820988eceafbdee3667d2d7b6862e4.css" integrity="sha256-NBYOVLdaaAaDqbC8HRPHQR6CCYjs6vve42Z9LXtoYuQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-building-blocks">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/system-design/" aria-label="System Design Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/system-design/search/" method="get" data-index="/system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/system-design/learning-paths/">Learning paths</a>
+      <a href="/system-design/glossary/">Glossary</a>
+      <a href="/system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/learning-paths/">Learning Paths</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/learning-paths/system-design-preparation/">System design preparation</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/system-design/building-blocks/">System Design Building Blocks</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/back-of-the-envelope-estimation/">Back-of-the-envelope estimation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/scaling-from-zero-to-millions/">Scaling to millions of users</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/load-balancing/">Load balancing and proxies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/caching-strategies/">Caching strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/consistent-hashing/">Consistent hashing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/cap-theorem-and-pacelc/">CAP and PACELC</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/choosing-a-database/">Choosing a database</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/unique-id-generation/">Unique ID generation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Queues and delivery semantics</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/real-time-communication/">Real-time communication</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/deployment-strategies/">Deployment strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/security-fundamentals/">Security fundamentals</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/dns-and-web-request-lifecycle/">DNS and the request lifecycle</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/probabilistic-data-structures/">Probabilistic data structures</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/resilience-patterns/">Resilience patterns</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/api-design/">API design</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/authentication-and-sso/">Authentication and SSO</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/authorization-and-access-control/">Authorisation and access control</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/sharding-and-replication/" aria-current="page">Sharding and replication</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/zero-downtime-schema-migrations/">Zero-downtime migrations</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/case-studies/">System Design Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/order-management-system/">Order Management System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/url-shortener/">URL Shortener</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/rate-limiter/">Rate Limiter</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/payment-system/">Payment System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/proximity-service/">Proximity Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/chat-system/">Chat System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/news-feed/">News Feed</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/notification-service/">Notification Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/video-streaming/">Video Streaming</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/web-crawler/">Web Crawler</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/search-autocomplete/">Search Autocomplete</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-key-value-store/">Distributed Key-Value Store</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/collaborative-editing/">Collaborative Editing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/stock-exchange/">Stock Exchange</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ride-sharing/">Ride Sharing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/metrics-monitoring/">Metrics and Alerting</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/flash-sale/">Flash Sale</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/file-storage-sync/">File Storage and Sync</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/gaming-leaderboard/">Gaming leaderboard</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/hotel-reservation/">Hotel reservation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/nearby-friends/">Nearby friends</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/maps-and-routing/">Maps and routing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-message-queue/">Distributed message queue</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ad-click-aggregation/">Ad click aggregation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-email/">Distributed email</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/object-storage/">Object storage</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/digital-wallet/">Digital wallet</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/inventory-management/">Inventory management</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/system-design/">Home</a></li>
+    <li><a href="/system-design/building-blocks/">System Design Building Blocks</a></li>
+    <li><span aria-current="page">Sharding and replication</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Sharding and Replication in Practice: Shard Keys, Hot Spots and Resharding</h1><p class="article__lede" itemprop="description">How to scale a database past one machine: leader-follower replication, replication lag and read-your-writes, failover and split brain, range, hash and directory sharding, choosing a shard key, hot keys and the celebrity problem, cross-shard queries and global secondary indexes, cross-shard transactions, and resharding a live database without downtime.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--advanced">Advanced</span></li>
+  <li>12 min read</li>
+  <li>Java 21</li>
+  <li>Reviewed <time datetime="2026-12-13">December 13, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/sharding/">#Sharding</a><a class="tag" href="/system-design/tags/replication/">#Replication</a><a class="tag" href="/system-design/tags/partitioning/">#Partitioning</a><a class="tag" href="/system-design/tags/databases/">#Databases</a><a class="tag" href="/system-design/tags/scalability/">#Scalability</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/system-design/building-blocks/choosing-a-database/">Choosing a database</a>, <a href="/system-design/building-blocks/consistent-hashing/">Consistent hashing</a>, <a href="/system-design/building-blocks/cap-theorem-and-pacelc/">CAP and PACELC</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#when-to-shard-and-when-not-to">When to shard, and when not to</a></li>
+    <li><a href="#replication">Replication</a>
+      <ul>
+        <li><a href="#leader-follower">Leader-follower</a></li>
+        <li><a href="#replication-lag-and-what-users-notice">Replication lag and what users notice</a></li>
+        <li><a href="#failover-and-split-brain">Failover and split brain</a></li>
+        <li><a href="#multi-leader-and-leaderless">Multi-leader and leaderless</a></li>
+      </ul>
+    </li>
+    <li><a href="#sharding-strategies">Sharding strategies</a></li>
+    <li><a href="#choosing-a-shard-key">Choosing a shard key</a></li>
+    <li><a href="#hot-keys-and-the-celebrity-problem">Hot keys and the celebrity problem</a></li>
+    <li><a href="#queries-that-do-not-use-the-shard-key">Queries that do not use the shard key</a></li>
+    <li><a href="#transactions-across-shards">Transactions across shards</a></li>
+    <li><a href="#resharding-a-live-database">Resharding a live database</a></li>
+    <li><a href="#in-a-design-review">In a design review</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="simple-definition">Simple definition<a class="heading-anchor" href="#simple-definition" aria-label="Link to this section">#</a></h2>
+<p><strong>Replication</strong> keeps <strong>copies of the same data</strong> on several machines. It adds read capacity and survives machine failure, but every copy still holds all the data and every write goes to every copy.</p>
+<p><strong>Sharding</strong> (also called partitioning) <strong>splits the data</strong> so each machine holds a different subset. It adds write capacity and storage, because each machine handles only its share.</p>
+<p>Large systems do both: the data is split into shards, and each shard is replicated.</p>
+<figure class="diagram" aria-label="Sharded and replicated: each shard has a leader and followers"><figcaption class="diagram__title">Sharded and replicated: each shard has a leader and followers</figcaption>
+  <pre class="mermaid">flowchart TB
+    R[&#34;Router / client library&lt;br/&gt;shard = f(key)&#34;] --&gt; S1L
+    R --&gt; S2L
+    R --&gt; S3L
+    subgraph SH1[&#34;Shard 1: users A-H&#34;]
+      S1L[(Leader)] --&gt; S1F1[(Follower)]
+      S1L --&gt; S1F2[(Follower)]
+    end
+    subgraph SH2[&#34;Shard 2: users I-Q&#34;]
+      S2L[(Leader)] --&gt; S2F1[(Follower)]
+      S2L --&gt; S2F2[(Follower)]
+    end
+    subgraph SH3[&#34;Shard 3: users R-Z&#34;]
+      S3L[(Leader)] --&gt; S3F1[(Follower)]
+      S3L --&gt; S3F2[(Follower)]
+    end</pre>
+</figure>
+<p>The theory (replication protocols, partitioning schemes, rebalancing) is covered in <a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/replication/" rel="noopener">Replication</a> and <a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/partitioning/" rel="noopener">Partitioning</a>. This article is about the decisions you make in a design, and the problems that appear in production.</p>
+<h2 id="when-to-shard-and-when-not-to">When to shard, and when not to<a class="heading-anchor" href="#when-to-shard-and-when-not-to" aria-label="Link to this section">#</a></h2>
+<p>Sharding is expensive. It removes joins and transactions across shards, complicates every query that is not by the shard key, and makes operations (backups, migrations, schema changes) per-shard work. Exhaust the cheaper options first:</p>
+<ol>
+<li><strong>Optimise queries and add indexes.</strong> Most &ldquo;the database is too slow&rdquo; problems are a missing index.</li>
+<li><strong>Scale up.</strong> A single modern server with 64 cores, 512 GB of RAM and NVMe storage handles tens of thousands of transactions per second and several terabytes.</li>
+<li><strong>Add read replicas</strong> if the load is read-heavy.</li>
+<li><strong>Cache</strong> hot reads (see <a href="/system-design/building-blocks/caching-strategies/">caching strategies</a>).</li>
+<li><strong>Split by function</strong>: move a different table set (sessions, events, audit logs) to its own database.</li>
+<li><strong>Shard</strong> when one of these is true, with numbers from your <a href="/system-design/building-blocks/back-of-the-envelope-estimation/">estimate</a>:</li>
+</ol>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Signal</th>
+      <th>Rough threshold for one primary</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Write rate</td>
+      <td>Sustained above roughly 10,000 to 20,000 writes per second</td>
+    </tr>
+    <tr>
+      <td>Data size</td>
+      <td>Working set no longer fits in memory; total beyond several TB</td>
+    </tr>
+    <tr>
+      <td>Operations</td>
+      <td>Backups, restores or index builds take hours</td>
+    </tr>
+    <tr>
+      <td>Blast radius</td>
+      <td>One database outage takes down every customer</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h2 id="replication">Replication<a class="heading-anchor" href="#replication" aria-label="Link to this section">#</a></h2>
+<h3 id="leader-follower">Leader-follower<a class="heading-anchor" href="#leader-follower" aria-label="Link to this section">#</a></h3>
+<p>All writes go to the <strong>leader</strong>, which streams changes to <strong>followers</strong>. Reads can go to followers. This is the default in PostgreSQL, MySQL, MongoDB replica sets and most managed databases.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Mode</th>
+      <th>Write waits for</th>
+      <th>Durability on leader loss</th>
+      <th>Latency</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Asynchronous</strong></td>
+      <td>Leader only</td>
+      <td>Recent writes can be lost</td>
+      <td>Lowest</td>
+    </tr>
+    <tr>
+      <td><strong>Semi-synchronous</strong></td>
+      <td>Leader + one follower</td>
+      <td>No acknowledged write lost if that follower survives</td>
+      <td>Adds a round trip</td>
+    </tr>
+    <tr>
+      <td><strong>Synchronous (quorum)</strong></td>
+      <td>A majority of replicas</td>
+      <td>No loss while a majority survives</td>
+      <td>Highest; slowest replica in the quorum sets the pace</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>A common production setup: one synchronous follower in the same region for durability, further asynchronous followers (including in other regions) for reads and disaster recovery.</p>
+<h3 id="replication-lag-and-what-users-notice">Replication lag and what users notice<a class="heading-anchor" href="#replication-lag-and-what-users-notice" aria-label="Link to this section">#</a></h3>
+<p>Asynchronous followers are behind the leader, usually by milliseconds and occasionally by seconds or minutes under load. That lag produces three visible anomalies:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Anomaly</th>
+      <th>What the user sees</th>
+      <th>Fix</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Read-your-writes violation</strong></td>
+      <td>Updates their profile, refreshes, sees the old value</td>
+      <td>Read the user&rsquo;s own data from the leader for a short time after they write, or route by a version token</td>
+    </tr>
+    <tr>
+      <td><strong>Monotonic reads violation</strong></td>
+      <td>A comment appears, then disappears on refresh</td>
+      <td>Pin each user to one replica (hash the user id)</td>
+    </tr>
+    <tr>
+      <td><strong>Consistent prefix violation</strong></td>
+      <td>Sees an answer before the question</td>
+      <td>Keep causally related writes in one shard, or track dependencies</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">read-your-writes with a version token:
+</span></span><span class="line"><span class="cl">  write  -&gt; leader returns commit position LSN 8812
+</span></span><span class="line"><span class="cl">  client keeps &#34;minLsn=8812&#34; (cookie or header)
+</span></span><span class="line"><span class="cl">  read   -&gt; router picks a follower whose replayed LSN &gt;= 8812, else the leader
+</span></span></code></pre></div><h3 id="failover-and-split-brain">Failover and split brain<a class="heading-anchor" href="#failover-and-split-brain" aria-label="Link to this section">#</a></h3>
+<p>When the leader fails, a follower must be promoted. Each step has a failure mode:</p>
+<ol>
+<li><strong>Detect the failure.</strong> Usually a missed heartbeat timeout. Too short and a garbage-collection pause triggers an unnecessary failover; too long and writes are down for the whole timeout.</li>
+<li><strong>Choose the new leader.</strong> The most up-to-date follower, to lose the fewest writes. With asynchronous replication, writes the old leader acknowledged but did not ship are <strong>lost</strong>.</li>
+<li><strong>Redirect writes.</strong> Clients, proxies and DNS must all switch.</li>
+<li><strong>Fence the old leader.</strong> If the old leader was only partitioned, not dead, it may still accept writes. Two leaders accepting writes is <strong>split brain</strong>, and it corrupts data in ways that are very hard to repair.</li>
+</ol>
+<p>Fencing uses a <strong>monotonically increasing epoch (fencing token)</strong>: the new leader gets epoch 8, storage and downstream systems reject writes carrying epoch 7. Consensus systems (Raft in etcd, CockroachDB and TiDB; ZooKeeper for Kafka&rsquo;s older controller) handle election and fencing correctly, which is why most teams should use a managed database or an orchestrator such as Patroni rather than writing their own failover.</p>
+<h3 id="multi-leader-and-leaderless">Multi-leader and leaderless<a class="heading-anchor" href="#multi-leader-and-leaderless" aria-label="Link to this section">#</a></h3>
+<ul>
+<li><strong>Multi-leader</strong> replication accepts writes in several regions and reconciles them. It is used for multi-region active-active setups and offline-capable clients, and it requires a conflict resolution strategy (last-writer-wins, merge functions, or <a href="/system-design/case-studies/collaborative-editing/">CRDTs</a>).</li>
+<li><strong>Leaderless</strong> replication (Dynamo, Cassandra) writes to <code>W</code> of <code>N</code> replicas and reads from <code>R</code>; with <code>R + W &gt; N</code> reads overlap the latest write. The <a href="/system-design/case-studies/distributed-key-value-store/">distributed key-value store</a> case study builds this.</li>
+</ul>
+<h2 id="sharding-strategies">Sharding strategies<a class="heading-anchor" href="#sharding-strategies" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Strategy</th>
+      <th>How keys map to shards</th>
+      <th>Good at</th>
+      <th>Bad at</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Range</strong></td>
+      <td>Key ranges: <code>A-H</code>, <code>I-Q</code>, <code>R-Z</code>, or date ranges</td>
+      <td>Range scans (<code>orders in March</code>)</td>
+      <td>Hot spots on sequential keys: every new row lands on the last shard</td>
+    </tr>
+    <tr>
+      <td><strong>Hash</strong></td>
+      <td><code>hash(key) mod N</code> or a hash ring</td>
+      <td>Even distribution</td>
+      <td>Range queries scatter to every shard</td>
+    </tr>
+    <tr>
+      <td><strong>Directory (lookup)</strong></td>
+      <td>A table maps each key or tenant to a shard</td>
+      <td>Moving individual tenants; placing big customers on their own hardware</td>
+      <td>The directory is a dependency on every request and must be cached and highly available</td>
+    </tr>
+    <tr>
+      <td><strong>Geographic</strong></td>
+      <td>Region of the user or tenant</td>
+      <td>Data residency, latency</td>
+      <td>Uneven sizes; users who move</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Plain <code>hash mod N</code> moves almost every key when <code>N</code> changes, so production systems use <a href="/system-design/building-blocks/consistent-hashing/">consistent hashing</a> or a <strong>fixed large number of logical shards</strong> (for example 4,096) mapped onto a smaller number of physical machines. Rebalancing then moves whole logical shards between machines and never rehashes a key.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">logical shard = hash(customer_id) mod 4096     // fixed forever
+</span></span><span class="line"><span class="cl">physical node = shardMap[logical shard]        // changes when rebalancing
+</span></span></code></pre></div><h2 id="choosing-a-shard-key">Choosing a shard key<a class="heading-anchor" href="#choosing-a-shard-key" aria-label="Link to this section">#</a></h2>
+<p>The shard key is the most consequential decision in a sharded design and the hardest to change. A good key has four properties:</p>
+<ol>
+<li><strong>High cardinality.</strong> Many distinct values, so data spreads across shards. <code>country</code> has about 200 values and a few dominate; <code>user_id</code> has millions.</li>
+<li><strong>Even load, not just even size.</strong> Rows must spread evenly, and so must <strong>traffic</strong>. Ten shards holding equal data are still unbalanced if one shard holds the users who post most.</li>
+<li><strong>Aligned with the main access pattern.</strong> The most frequent queries should touch one shard. If every query is &ldquo;orders for customer X&rdquo;, shard by customer, so one customer&rsquo;s orders live together.</li>
+<li><strong>Immutable.</strong> Changing a row&rsquo;s shard key means moving the row between shards.</li>
+</ol>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>System</th>
+      <th>Shard key</th>
+      <th>Why</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Multi-tenant SaaS</td>
+      <td><code>tenant_id</code></td>
+      <td>Almost every query is within one tenant; tenants can be moved individually</td>
+    </tr>
+    <tr>
+      <td>Chat</td>
+      <td><code>conversation_id</code></td>
+      <td>Messages are read by conversation</td>
+    </tr>
+    <tr>
+      <td>Social graph</td>
+      <td><code>user_id</code></td>
+      <td>Profile, follows and inbox are per user</td>
+    </tr>
+    <tr>
+      <td>Ride-sharing trips</td>
+      <td><code>city</code> + <code>trip_id</code></td>
+      <td>Matching is local to a city; large cities split further</td>
+    </tr>
+    <tr>
+      <td>Time-series metrics</td>
+      <td><code>metric_id</code> + time bucket</td>
+      <td>Spreads writes while keeping a series together</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--warning" role="note">
+  <p class="callout__title"><span class="callout__label">Warning</span><span class="callout__heading">Never shard by a monotonically increasing key alone</span></p>
+  <div class="callout__body"><p>Range-sharding on an auto-increment id or a timestamp sends every new write to the newest shard, so one machine takes all the write load while the others idle. Hash it, prefix it with a high-cardinality value, or use a random-prefixed ID (see <a href="/system-design/building-blocks/unique-id-generation/">unique ID generation</a>).</p></div>
+</aside><h2 id="hot-keys-and-the-celebrity-problem">Hot keys and the celebrity problem<a class="heading-anchor" href="#hot-keys-and-the-celebrity-problem" aria-label="Link to this section">#</a></h2>
+<p>Even with a good shard key, a single key can be hot: a celebrity&rsquo;s profile, a viral post, a flash-sale item, the largest tenant. Hashing cannot help, because all requests for one key go to one shard.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Technique</th>
+      <th>For</th>
+      <th>How</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Cache the hot key</strong></td>
+      <td>Hot reads</td>
+      <td>A local in-process cache in front of the distributed cache absorbs millions of reads for a handful of keys</td>
+    </tr>
+    <tr>
+      <td><strong>Read replicas for the hot shard</strong></td>
+      <td>Hot reads</td>
+      <td>Add followers only where needed</td>
+    </tr>
+    <tr>
+      <td><strong>Key splitting (salting)</strong></td>
+      <td>Hot writes, such as a like counter</td>
+      <td>Write to <code>post:42#0</code> &hellip; <code>post:42#15</code> chosen at random; sum the 16 on read</td>
+    </tr>
+    <tr>
+      <td><strong>Write buffering</strong></td>
+      <td>Hot counters</td>
+      <td>Aggregate in memory or in a stream for a second, then write once</td>
+    </tr>
+    <tr>
+      <td><strong>Dedicated shard</strong></td>
+      <td>One enormous tenant</td>
+      <td>Directory-based placement gives the biggest customer its own hardware</td>
+    </tr>
+    <tr>
+      <td><strong>Detect automatically</strong></td>
+      <td>Unknown hot keys</td>
+      <td>Sample request keys at the router, track the top-k (a <a href="/system-design/building-blocks/probabilistic-data-structures/">count-min sketch</a> works) and alert</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The <a href="/system-design/case-studies/news-feed/">news feed</a> case study handles the celebrity problem on the write path by switching celebrities from fan-out on write to fan-out on read. The <a href="/system-design/case-studies/gaming-leaderboard/">gaming leaderboard</a> and <a href="/system-design/case-studies/flash-sale/">flash sale</a> case studies handle hot counters.</p>
+<h2 id="queries-that-do-not-use-the-shard-key">Queries that do not use the shard key<a class="heading-anchor" href="#queries-that-do-not-use-the-shard-key" aria-label="Link to this section">#</a></h2>
+<p>Any query not by the shard key must ask every shard: <strong>scatter-gather</strong>. It is acceptable occasionally and fatal on a hot path, because its latency is the latency of the slowest shard and its load multiplies by the shard count.</p>
+<p>Secondary indexes in a sharded database come in two forms:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      <th><strong>Local index</strong> (per shard)</th>
+      <th><strong>Global index</strong> (sharded by the indexed value)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Write</td>
+      <td>One shard, synchronous</td>
+      <td>Write to the data shard <strong>and</strong> an index shard, often asynchronously</td>
+    </tr>
+    <tr>
+      <td>Read by indexed value</td>
+      <td>Scatter-gather to all shards</td>
+      <td>One index shard, then the data shard</td>
+    </tr>
+    <tr>
+      <td>Consistency</td>
+      <td>Immediate</td>
+      <td>Index may lag the data</td>
+    </tr>
+    <tr>
+      <td>Example</td>
+      <td>MongoDB, Cassandra secondary indexes</td>
+      <td>DynamoDB global secondary indexes</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Other options: keep a <strong>lookup table</strong> (<code>email -&gt; user_id</code>) sharded by its own key, maintain a <strong>denormalised copy</strong> sharded differently for the second access pattern, or send cross-cutting queries to a <strong>search index or warehouse</strong> fed by change data capture.</p>
+<h2 id="transactions-across-shards">Transactions across shards<a class="heading-anchor" href="#transactions-across-shards" aria-label="Link to this section">#</a></h2>
+<p>A transaction on one shard is an ordinary database transaction. Across shards there are three choices, in order of preference:</p>
+<ol>
+<li><strong>Design it away.</strong> Choose the shard key so related data lives together. Most &ldquo;cross-shard transaction&rdquo; requirements are a sign of a shard key that does not match the workload.</li>
+<li><strong>Saga with idempotent steps.</strong> Break the operation into local transactions with compensating actions, coordinated through the <a href="https://samirsahoo.github.io/design-patterns-hub/microservices/data-consistency/transactional-outbox/" rel="noopener">transactional outbox</a> and the <a href="https://samirsahoo.github.io/design-patterns-hub/microservices/data-consistency/saga-pattern/" rel="noopener">saga pattern</a>. The <a href="/system-design/case-studies/order-management-system/">order management system</a> shows it end to end.</li>
+<li><strong>A distributed SQL database</strong> (Spanner, CockroachDB, YugabyteDB, TiDB) that runs atomic commit across shards on top of consensus. It is correct and convenient, and each cross-shard transaction costs extra round trips.</li>
+</ol>
+<p>Avoid hand-written two-phase commit across independent databases: a coordinator failure between the phases leaves participants holding locks indefinitely.</p>
+<h2 id="resharding-a-live-database">Resharding a live database<a class="heading-anchor" href="#resharding-a-live-database" aria-label="Link to this section">#</a></h2>
+<p>Sooner or later a shard is too big or too hot and must be split, with the system online. The safe procedure follows the same expand-and-switch shape as a <a href="/system-design/building-blocks/zero-downtime-schema-migrations/">zero-downtime schema migration</a>:</p>
+<figure class="diagram" aria-label="Moving a logical shard to a new node without downtime"><figcaption class="diagram__title">Moving a logical shard to a new node without downtime</figcaption>
+  <pre class="mermaid">sequenceDiagram
+    participant App as Router
+    participant Old as Old node
+    participant New as New node
+    Note over Old,New: 1. snapshot copy of shard 1737 to the new node
+    Old-&gt;&gt;New: bulk copy
+    Note over Old,New: 2. stream ongoing changes (CDC / logical replication)
+    Old--&gt;&gt;New: change stream, lag falls to ~0
+    Note over App: 3. verify row counts and checksums
+    App-&gt;&gt;Old: 4. brief write pause for shard 1737 (ms to seconds)
+    Old--&gt;&gt;New: drain last changes
+    App-&gt;&gt;App: 5. shardMap[1737] = New (bump epoch)
+    App-&gt;&gt;New: 6. resume writes on the new node
+    Note over Old: 7. keep the old copy read-only, then delete</pre>
+</figure>
+<p>The tools that do this for you: <strong>Vitess</strong> (MySQL, used by YouTube, Slack and GitHub), <strong>Citus</strong> (PostgreSQL), MongoDB&rsquo;s balancer, and the automatic range splitting in CockroachDB, TiDB and DynamoDB. Choosing a database or layer that reshards automatically is worth a lot more than any shard-key cleverness.</p>
+<h2 id="in-a-design-review">In a design review<a class="heading-anchor" href="#in-a-design-review" aria-label="Link to this section">#</a></h2>
+<aside class="callout callout--review" role="note">
+  <p class="callout__title"><span class="callout__label">Review tip</span><span class="callout__heading">How to introduce sharding in a design</span></p>
+  <div class="callout__body"><p>Bring it in only when the estimate demands it: &ldquo;182 TB and 40,000 writes a second will not fit on one primary, so we shard.&rdquo; Then name the shard key and justify it from the main query; say how it is mapped (hash into 4,096 logical shards via consistent placement); name the hot-key plan; say how queries not by that key are served (a lookup table or a search index); and say that each shard is a leader with two followers, one synchronous. That covers the follow-up questions before they are asked.</p></div>
+</aside><h2 id="common-mistakes">Common mistakes<a class="heading-anchor" href="#common-mistakes" aria-label="Link to this section">#</a></h2>
+<aside class="callout callout--mistake" role="note">
+  <p class="callout__title"><span class="callout__label">Common mistake</span><span class="callout__heading">Sharding before it is needed</span></p>
+  <div class="callout__body"><p>Sharding a 200 GB database that a single server handles comfortably buys complexity on every query, migration and incident, and no benefit. Index, scale up, replicate and cache first; shard when the numbers require it.</p></div>
+</aside><ul>
+<li><strong>A shard key that does not match the main query</strong>, so every request scatters.</li>
+<li><strong>Range-sharding on a timestamp or sequence</strong>, sending all writes to one shard.</li>
+<li><strong><code>hash mod N</code> with physical shards</strong>, so adding a node moves almost every key.</li>
+<li><strong>Reading from asynchronous replicas right after a write</strong> without a read-your-writes strategy.</li>
+<li><strong>Failover without fencing</strong>, allowing split brain.</li>
+<li><strong>Assuming cross-shard joins and transactions are free.</strong></li>
+<li><strong>Ignoring the biggest tenant</strong>, who will be larger than an average shard.</li>
+</ul>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>What is the difference between replication and sharding?</strong>
+Replication copies all the data to several nodes for availability and read capacity. Sharding splits the data so each node stores and writes only a part, for write capacity and storage.</p>
+<p><strong>What makes a good shard key?</strong>
+High cardinality, even distribution of data and traffic, alignment with the main query so it hits one shard, and immutability.</p>
+<p><strong>How do you guarantee read-your-writes with asynchronous replicas?</strong>
+Route the user&rsquo;s reads to the leader for a short time after a write, or carry the write&rsquo;s commit position and read only from replicas that have replayed past it.</p>
+<p><strong>What is split brain, and how is it prevented?</strong>
+Two nodes both acting as leader and accepting writes. It is prevented by consensus-based election and fencing tokens that make storage reject writes from an old epoch.</p>
+<p><strong>How do you handle a hot key that a good shard key cannot spread?</strong>
+Cache it locally for reads; split it into sub-keys or buffer writes for hot counters; give the largest tenants a dedicated shard.</p>
+<p><strong>Why use many logical shards rather than one per machine?</strong>
+Rebalancing then moves whole logical shards between machines without changing any key&rsquo;s logical shard, so no data is rehashed.</p>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/system-design/building-blocks/consistent-hashing/">Consistent Hashing</a></li>
+<li><a href="/system-design/building-blocks/cap-theorem-and-pacelc/">CAP Theorem and PACELC</a></li>
+<li><a href="/system-design/building-blocks/zero-downtime-schema-migrations/">Zero-Downtime Schema Migrations</a></li>
+<li><a href="/system-design/case-studies/distributed-key-value-store/">Designing a Distributed Key-Value Store</a></li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/replication/" rel="noopener">Replication</a></li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/partitioning/" rel="noopener">Partitioning</a></li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/storage-engines/" rel="noopener">Storage Engines: B-trees and LSM-trees</a></li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Martin Kleppmann. <em>Designing Data-Intensive Applications</em>. O&rsquo;Reilly, 2017: chapters 5 (replication) and 6 (partitioning).</li>
+<li>Giuseppe DeCandia et al. &ldquo;Dynamo: Amazon&rsquo;s Highly Available Key-value Store.&rdquo; <em>SOSP</em>, 2007.</li>
+<li>James C. Corbett et al. &ldquo;Spanner: Google&rsquo;s Globally-Distributed Database.&rdquo; <em>OSDI</em>, 2012.</li>
+<li>Diego Ongaro and John Ousterhout. &ldquo;In Search of an Understandable Consensus Algorithm (Raft).&rdquo; <em>USENIX ATC</em>, 2014.</li>
+<li><a href="https://vitess.io/docs/user-guides/configuration-advanced/resharding/" rel="noopener">Vitess documentation: resharding</a>.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/scaling-from-zero-to-millions/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Scaling to millions of users</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/zero-downtime-schema-migrations/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Zero-downtime migrations</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/distributed-key-value-store/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Distributed Key-Value Store</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/choosing-a-database/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Choosing a database</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/consistent-hashing/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Consistent hashing</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/system-design/building-blocks/authorization-and-access-control/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Authorisation and access control</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/system-design/building-blocks/zero-downtime-schema-migrations/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Zero-downtime migrations</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#when-to-shard-and-when-not-to">When to shard, and when not to</a></li>
+    <li><a href="#replication">Replication</a>
+      <ul>
+        <li><a href="#leader-follower">Leader-follower</a></li>
+        <li><a href="#replication-lag-and-what-users-notice">Replication lag and what users notice</a></li>
+        <li><a href="#failover-and-split-brain">Failover and split brain</a></li>
+        <li><a href="#multi-leader-and-leaderless">Multi-leader and leaderless</a></li>
+      </ul>
+    </li>
+    <li><a href="#sharding-strategies">Sharding strategies</a></li>
+    <li><a href="#choosing-a-shard-key">Choosing a shard key</a></li>
+    <li><a href="#hot-keys-and-the-celebrity-problem">Hot keys and the celebrity problem</a></li>
+    <li><a href="#queries-that-do-not-use-the-shard-key">Queries that do not use the shard key</a></li>
+    <li><a href="#transactions-across-shards">Transactions across shards</a></li>
+    <li><a href="#resharding-a-live-database">Resharding a live database</a></li>
+    <li><a href="#in-a-design-review">In a design review</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">System Design Knowledge Hub</p>
+      <p>Frame the problem. Size it. Defend the design.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/system-design/about/">About &amp; conventions</a></li><li><a href="/system-design/tags/">All tags</a></li>
+      <li><a href="/system-design/index.xml">RSS feed</a></li>
+      <li><a href="/system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/system-design/js/main.min.7df302013800cdf0ad85b3a99cc18168c11c0c335fe58af84892ff9d9a263710.js" defer></script>
+<script src="/system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+  <script src="/assets/protect.js" defer></script>
+</body>
+</html>

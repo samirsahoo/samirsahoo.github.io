@@ -1,0 +1,809 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Authentication and Single Sign-On: Sessions, OAuth 2.0, OpenID Connect, SAML and JWT · System Design Knowledge Hub</title>
+<meta name="description" content="How users and services prove who they are in a large system: sessions and cookies, OAuth 2.0 grants (authorisation code with PKCE, client credentials, device code), OpenID Connect ID tokens and discovery, SAML 2.0 for enterprise single sign-on, JWT versus PASETO, token validation, rotation and revocation, multi-factor authentication and passkeys, and mutual TLS between services.">
+<link rel="canonical" href="https://samirsahoo.github.io/system-design/building-blocks/authentication-and-sso/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="System Design Knowledge Hub">
+<meta property="og:title" content="Authentication and Single Sign-On: Sessions, OAuth 2.0, OpenID Connect, SAML and JWT">
+<meta property="og:description" content="How users and services prove who they are in a large system: sessions and cookies, OAuth 2.0 grants (authorisation code with PKCE, client credentials, device code), OpenID Connect ID tokens and discovery, SAML 2.0 for enterprise single sign-on, JWT versus PASETO, token validation, rotation and revocation, multi-factor authentication and passkeys, and mutual TLS between services.">
+<meta property="og:url" content="https://samirsahoo.github.io/system-design/building-blocks/authentication-and-sso/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Authentication and Single Sign-On: Sessions, OAuth 2.0, OpenID Connect, SAML and JWT">
+<meta name="twitter:description" content="How users and services prove who they are in a large system: sessions and cookies, OAuth 2.0 grants (authorisation code with PKCE, client credentials, device code), OpenID Connect ID tokens and discovery, SAML 2.0 for enterprise single sign-on, JWT versus PASETO, token validation, rotation and revocation, multi-factor authentication and passkeys, and mutual TLS between services.">
+<meta name="keywords" content="system-design, security, authentication, oauth2, oidc, saml, jwt, sso">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-12-13","description":"How users and services prove who they are in a large system: sessions and cookies, OAuth 2.0 grants (authorisation code with PKCE, client credentials, device code), OpenID Connect ID tokens and discovery, SAML 2.0 for enterprise single sign-on, JWT versus PASETO, token validation, rotation and revocation, multi-factor authentication and passkeys, and mutual TLS between services.","headline":"Authentication and Single Sign-On: Sessions, OAuth 2.0, OpenID Connect, SAML and JWT","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, security, authentication, oauth2, oidc, saml, jwt, sso","proficiencyLevel":"Intermediate","publisher":{"@type":"Organization","name":"System Design Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/building-blocks/authentication-and-sso/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/","name":"System Design Building Blocks","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/authentication-and-sso/","name":"Authentication and SSO","position":3}]}
+</script>
+
+<link rel="icon" href="/system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/system-design/css/site.min.34160e54b75a680683a9b0bc1d13c7411e820988eceafbdee3667d2d7b6862e4.css" integrity="sha256-NBYOVLdaaAaDqbC8HRPHQR6CCYjs6vve42Z9LXtoYuQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-building-blocks">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/system-design/" aria-label="System Design Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/system-design/search/" method="get" data-index="/system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/system-design/learning-paths/">Learning paths</a>
+      <a href="/system-design/glossary/">Glossary</a>
+      <a href="/system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/learning-paths/">Learning Paths</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/learning-paths/system-design-preparation/">System design preparation</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/system-design/building-blocks/">System Design Building Blocks</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/back-of-the-envelope-estimation/">Back-of-the-envelope estimation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/scaling-from-zero-to-millions/">Scaling to millions of users</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/load-balancing/">Load balancing and proxies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/caching-strategies/">Caching strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/consistent-hashing/">Consistent hashing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/cap-theorem-and-pacelc/">CAP and PACELC</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/choosing-a-database/">Choosing a database</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/unique-id-generation/">Unique ID generation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Queues and delivery semantics</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/real-time-communication/">Real-time communication</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/deployment-strategies/">Deployment strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/security-fundamentals/">Security fundamentals</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/dns-and-web-request-lifecycle/">DNS and the request lifecycle</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/probabilistic-data-structures/">Probabilistic data structures</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/resilience-patterns/">Resilience patterns</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/api-design/">API design</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/authentication-and-sso/" aria-current="page">Authentication and SSO</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/authorization-and-access-control/">Authorisation and access control</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/sharding-and-replication/">Sharding and replication</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/zero-downtime-schema-migrations/">Zero-downtime migrations</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/case-studies/">System Design Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/order-management-system/">Order Management System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/url-shortener/">URL Shortener</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/rate-limiter/">Rate Limiter</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/payment-system/">Payment System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/proximity-service/">Proximity Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/chat-system/">Chat System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/news-feed/">News Feed</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/notification-service/">Notification Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/video-streaming/">Video Streaming</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/web-crawler/">Web Crawler</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/search-autocomplete/">Search Autocomplete</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-key-value-store/">Distributed Key-Value Store</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/collaborative-editing/">Collaborative Editing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/stock-exchange/">Stock Exchange</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ride-sharing/">Ride Sharing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/metrics-monitoring/">Metrics and Alerting</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/flash-sale/">Flash Sale</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/file-storage-sync/">File Storage and Sync</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/gaming-leaderboard/">Gaming leaderboard</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/hotel-reservation/">Hotel reservation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/nearby-friends/">Nearby friends</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/maps-and-routing/">Maps and routing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-message-queue/">Distributed message queue</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ad-click-aggregation/">Ad click aggregation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-email/">Distributed email</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/object-storage/">Object storage</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/digital-wallet/">Digital wallet</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/inventory-management/">Inventory management</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/system-design/">Home</a></li>
+    <li><a href="/system-design/building-blocks/">System Design Building Blocks</a></li>
+    <li><span aria-current="page">Authentication and SSO</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Authentication and Single Sign-On: Sessions, OAuth 2.0, OpenID Connect, SAML and JWT</h1><p class="article__lede" itemprop="description">How users and services prove who they are in a large system: sessions and cookies, OAuth 2.0 grants (authorisation code with PKCE, client credentials, device code), OpenID Connect ID tokens and discovery, SAML 2.0 for enterprise single sign-on, JWT versus PASETO, token validation, rotation and revocation, multi-factor authentication and passkeys, and mutual TLS between services.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--intermediate">Intermediate</span></li>
+  <li>14 min read</li>
+  <li>Java 21</li>
+  <li>Reviewed <time datetime="2026-12-13">December 13, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/security/">#Security</a><a class="tag" href="/system-design/tags/authentication/">#Authentication</a><a class="tag" href="/system-design/tags/oauth2/">#Oauth2</a><a class="tag" href="/system-design/tags/oidc/">#Oidc</a><a class="tag" href="/system-design/tags/saml/">#Saml</a><a class="tag" href="/system-design/tags/jwt/">#Jwt</a><a class="tag" href="/system-design/tags/sso/">#Sso</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/system-design/building-blocks/security-fundamentals/">Security fundamentals</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#sessions-and-cookies-the-baseline">Sessions and cookies: the baseline</a></li>
+    <li><a href="#oauth-20-the-roles">OAuth 2.0: the roles</a></li>
+    <li><a href="#authorisation-code-flow-with-pkce">Authorisation code flow with PKCE</a>
+      <ul>
+        <li><a href="#single-page-applications-and-the-backend-for-frontend">Single-page applications and the backend-for-frontend</a></li>
+      </ul>
+    </li>
+    <li><a href="#other-oauth-20-grants">Other OAuth 2.0 grants</a></li>
+    <li><a href="#openid-connect">OpenID Connect</a></li>
+    <li><a href="#saml-20-enterprise-single-sign-on">SAML 2.0: enterprise single sign-on</a>
+      <ul>
+        <li><a href="#saml-or-oidc">SAML or OIDC?</a></li>
+      </ul>
+    </li>
+    <li><a href="#jwt-and-paseto">JWT and PASETO</a></li>
+    <li><a href="#token-lifetimes-rotation-and-revocation">Token lifetimes, rotation and revocation</a></li>
+    <li><a href="#multi-factor-authentication-and-passkeys">Multi-factor authentication and passkeys</a></li>
+    <li><a href="#service-to-service-authentication">Service-to-service authentication</a></li>
+    <li><a href="#designing-authentication-in-a-design-review">Designing authentication in a design review</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="simple-definition">Simple definition<a class="heading-anchor" href="#simple-definition" aria-label="Link to this section">#</a></h2>
+<p><strong>Authentication (AuthN)</strong> answers <em>who are you?</em> It verifies an identity: a user, a device or a service. <strong>Authorisation (AuthZ)</strong> answers <em>what may you do?</em> It decides whether that identity may perform an action on a resource. This article covers authentication and single sign-on; <a href="/system-design/building-blocks/authorization-and-access-control/">authorisation and access control</a> has its own article.</p>
+<p>In a large system, authentication is rarely done by each application. It is delegated to an <strong>identity provider (IdP)</strong> — Okta, Microsoft Entra ID, Auth0, Keycloak, Google — through a standard protocol. Applications receive a signed statement of who the user is and trust it. Three protocols cover almost every case:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Protocol</th>
+      <th>Year</th>
+      <th>What it is for</th>
+      <th>Token format</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>OAuth 2.0</strong></td>
+      <td>2012</td>
+      <td><strong>Delegated authorisation</strong>: letting an application call an API on a user&rsquo;s behalf</td>
+      <td>Access token (opaque or JWT)</td>
+    </tr>
+    <tr>
+      <td><strong>OpenID Connect (OIDC)</strong></td>
+      <td>2014</td>
+      <td><strong>Authentication</strong> on top of OAuth 2.0: telling the application who the user is</td>
+      <td>ID token (always a JWT)</td>
+    </tr>
+    <tr>
+      <td><strong>SAML 2.0</strong></td>
+      <td>2005</td>
+      <td><strong>Enterprise single sign-on</strong> for web applications</td>
+      <td>XML assertion</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">OAuth 2.0 is not an authentication protocol</span></p>
+  <div class="callout__body"><p>OAuth 2.0 gives an application an access token to call an API. It says nothing reliable about who the user is. Using an OAuth access token as proof of login has caused real account-takeover bugs. Authentication needs OpenID Connect&rsquo;s ID token, or SAML.</p></div>
+</aside><h2 id="sessions-and-cookies-the-baseline">Sessions and cookies: the baseline<a class="heading-anchor" href="#sessions-and-cookies-the-baseline" aria-label="Link to this section">#</a></h2>
+<p>Before delegated protocols, the baseline is a <strong>server-side session</strong>: the user logs in, the server creates a session record and returns its random id in a cookie.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">Set-Cookie: sid=Hk3p...; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=28800
+</span></span></code></pre></div><p>Each request carries the cookie; the server looks up the session (in Redis or a database) to find the user. Sessions are simple and <strong>instantly revocable</strong>: delete the record and the user is logged out everywhere. Their cost is a lookup on every request and a shared session store once there is more than one server. The <a href="/system-design/building-blocks/security-fundamentals/">security fundamentals</a> article compares sessions with self-contained tokens and explains where to store each.</p>
+<p>Even systems that use OIDC usually end with a session: the browser application validates the ID token once at login, then issues its <strong>own session cookie</strong>. Tokens are for calling APIs, not for keeping a browser logged in.</p>
+<h2 id="oauth-20-the-roles">OAuth 2.0: the roles<a class="heading-anchor" href="#oauth-20-the-roles" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Role</th>
+      <th>Example</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Resource owner</strong></td>
+      <td>The user who owns the photos</td>
+    </tr>
+    <tr>
+      <td><strong>Client</strong></td>
+      <td>The printing app that wants to read them</td>
+    </tr>
+    <tr>
+      <td><strong>Authorisation server</strong></td>
+      <td>The identity provider that asks the user for consent and issues tokens</td>
+    </tr>
+    <tr>
+      <td><strong>Resource server</strong></td>
+      <td>The photo API that accepts the access token</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The client never sees the user&rsquo;s password. It receives an <strong>access token</strong> with limited <strong>scopes</strong> (<code>photos.read</code>), a short lifetime, and an <strong>audience</strong> naming the API it is for.</p>
+<h2 id="authorisation-code-flow-with-pkce">Authorisation code flow with PKCE<a class="heading-anchor" href="#authorisation-code-flow-with-pkce" aria-label="Link to this section">#</a></h2>
+<p>This is the flow for any application with a user: web apps, single-page apps and mobile apps. Older flows (implicit, resource owner password) are deprecated by the OAuth 2.0 Security Best Current Practice (RFC 9700) and should not appear in a new design.</p>
+<figure class="diagram" aria-label="Authorisation code flow with PKCE"><figcaption class="diagram__title">Authorisation code flow with PKCE</figcaption>
+  <pre class="mermaid">sequenceDiagram
+    participant U as User&#39;s browser
+    participant C as Client app
+    participant AS as Authorisation server (IdP)
+    participant RS as Resource server (API)
+    C-&gt;&gt;C: create code_verifier (random), code_challenge = SHA256(verifier)
+    C-&gt;&gt;U: redirect to /authorize?client_id&amp;redirect_uri&amp;scope&amp;state&amp;code_challenge
+    U-&gt;&gt;AS: user logs in (password, MFA, passkey) and consents
+    AS-&gt;&gt;U: redirect to redirect_uri?code=abc&amp;state=xyz
+    U-&gt;&gt;C: code=abc, state=xyz (client checks state)
+    C-&gt;&gt;AS: POST /token: code=abc + code_verifier
+    AS-&gt;&gt;AS: check SHA256(verifier) == challenge
+    AS--&gt;&gt;C: access_token, refresh_token, id_token (OIDC)
+    C-&gt;&gt;RS: GET /photos, Authorization: Bearer access_token
+    RS--&gt;&gt;C: 200 photos</pre>
+</figure>
+<p>The parts that matter:</p>
+<ul>
+<li><strong>The authorisation code is short-lived and single-use.</strong> It travels through the browser, where it could leak via history or logs, so it is worthless on its own: it must be exchanged at the token endpoint.</li>
+<li><strong>PKCE (Proof Key for Code Exchange, RFC 7636)</strong> binds the code to the client that started the flow. Only the client holding the original <code>code_verifier</code> can exchange it, so an intercepted code is useless. PKCE was designed for mobile apps, which cannot keep a client secret, and is now recommended for all clients.</li>
+<li><strong><code>state</code></strong> is a random value the client checks on return. It stops an attacker from completing a flow in the victim&rsquo;s browser (login CSRF).</li>
+<li><strong><code>redirect_uri</code> must match a pre-registered value exactly.</strong> Loose matching (prefixes, wildcards) is the classic way codes are stolen.</li>
+</ul>
+<h3 id="single-page-applications-and-the-backend-for-frontend">Single-page applications and the backend-for-frontend<a class="heading-anchor" href="#single-page-applications-and-the-backend-for-frontend" aria-label="Link to this section">#</a></h3>
+<p>A JavaScript application in the browser cannot keep a secret, and any token it holds is readable by injected script. The pattern now recommended for browser apps is a <strong>backend-for-frontend (BFF)</strong>: a small server-side component runs the OAuth flow as a confidential client, keeps the tokens on the server, and gives the browser only an <code>HttpOnly</code> session cookie. The browser calls the BFF; the BFF attaches the access token when it calls APIs.</p>
+<h2 id="other-oauth-20-grants">Other OAuth 2.0 grants<a class="heading-anchor" href="#other-oauth-20-grants" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Grant</th>
+      <th>Used when</th>
+      <th>How</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Client credentials</strong></td>
+      <td>A service calls another service with <strong>no user</strong> involved (a nightly job, a backend integration)</td>
+      <td>The service authenticates with its own credentials (a secret, or better, a signed JWT assertion or mTLS) and gets a token for itself</td>
+    </tr>
+    <tr>
+      <td><strong>Device authorisation</strong> (RFC 8628)</td>
+      <td>Devices with no browser or keyboard: TVs, CLIs, IoT</td>
+      <td>The device shows a short code; the user enters it on a phone; the device polls until approved</td>
+    </tr>
+    <tr>
+      <td><strong>Refresh token</strong></td>
+      <td>Getting a new access token without asking the user again</td>
+      <td>The client sends the refresh token to the token endpoint</td>
+    </tr>
+    <tr>
+      <td><strong>Token exchange</strong> (RFC 8693)</td>
+      <td>A service calling a downstream service <strong>on behalf of</strong> the user</td>
+      <td>Swap the incoming token for a new one with a narrower audience and scopes</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h2 id="openid-connect">OpenID Connect<a class="heading-anchor" href="#openid-connect" aria-label="Link to this section">#</a></h2>
+<p>OIDC adds an <strong>ID token</strong> to the authorisation code flow when the client asks for the <code>openid</code> scope. The ID token is a signed JWT about the authentication event, addressed to the client:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-json" data-lang="json"><span class="line"><span class="cl"><span class="p">{</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&#34;iss&#34;</span><span class="p">:</span> <span class="s2">&#34;https://login.example.com&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&#34;sub&#34;</span><span class="p">:</span> <span class="s2">&#34;248289761001&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&#34;aud&#34;</span><span class="p">:</span> <span class="s2">&#34;photo-print-web&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&#34;exp&#34;</span><span class="p">:</span> <span class="mi">1765630200</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&#34;iat&#34;</span><span class="p">:</span> <span class="mi">1765629900</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&#34;nonce&#34;</span><span class="p">:</span> <span class="s2">&#34;n-0S6_WzA2Mj&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&#34;auth_time&#34;</span><span class="p">:</span> <span class="mi">1765629890</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&#34;acr&#34;</span><span class="p">:</span> <span class="s2">&#34;urn:mace:incommon:iap:silver&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&#34;amr&#34;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&#34;pwd&#34;</span><span class="p">,</span> <span class="s2">&#34;otp&#34;</span><span class="p">],</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&#34;email&#34;</span><span class="p">:</span> <span class="s2">&#34;ana@example.com&#34;</span>
+</span></span><span class="line"><span class="cl"><span class="p">}</span>
+</span></span></code></pre></div><div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      <th><strong>ID token</strong></th>
+      <th><strong>Access token</strong></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Audience</td>
+      <td>The <strong>client application</strong></td>
+      <td>The <strong>API</strong> (resource server)</td>
+    </tr>
+    <tr>
+      <td>Purpose</td>
+      <td>Tell the client who logged in, and how</td>
+      <td>Let the client call the API</td>
+    </tr>
+    <tr>
+      <td>Format</td>
+      <td>Always a JWT</td>
+      <td>Opaque or JWT; the client must treat it as opaque</td>
+    </tr>
+    <tr>
+      <td>Send to an API?</td>
+      <td><strong>Never</strong></td>
+      <td>Yes, as a bearer token</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The user&rsquo;s stable identifier is the pair <strong>(<code>iss</code>, <code>sub</code>)</strong>, not the email address. Emails change and can be reassigned; keying accounts on email has led to account takeovers when an IdP allowed unverified addresses.</p>
+<p>OIDC also standardises <strong>discovery</strong>: <code>https://issuer/.well-known/openid-configuration</code> lists the endpoints and the <strong>JWKS URI</strong>, the published set of public keys used to verify token signatures. A resource server needs only the issuer URL to validate tokens.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="nd">@Bean</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="n">SecurityFilterChain</span><span class="w"> </span><span class="nf">api</span><span class="p">(</span><span class="n">HttpSecurity</span><span class="w"> </span><span class="n">http</span><span class="p">)</span><span class="w"> </span><span class="kd">throws</span><span class="w"> </span><span class="n">Exception</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">http</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">.</span><span class="na">authorizeHttpRequests</span><span class="p">(</span><span class="n">a</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="na">anyRequest</span><span class="p">().</span><span class="na">authenticated</span><span class="p">())</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">.</span><span class="na">oauth2ResourceServer</span><span class="p">(</span><span class="n">rs</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">rs</span><span class="p">.</span><span class="na">jwt</span><span class="p">(</span><span class="n">Customizer</span><span class="p">.</span><span class="na">withDefaults</span><span class="p">()))</span><span class="w">  </span><span class="c1">// issuer-uri drives JWKS lookup</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">.</span><span class="na">build</span><span class="p">();</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c1">// application.yml: spring.security.oauth2.resourceserver.jwt.issuer-uri: https://login.example.com</span><span class="w">
+</span></span></span></code></pre></div><h2 id="saml-20-enterprise-single-sign-on">SAML 2.0: enterprise single sign-on<a class="heading-anchor" href="#saml-20-enterprise-single-sign-on" aria-label="Link to this section">#</a></h2>
+<p>SAML predates OAuth and is still the protocol many enterprises require for workforce single sign-on, because their identity providers, compliance controls and B2B contracts are built around it. A B2B SaaS product almost always needs to support it.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>SAML term</th>
+      <th>Meaning</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Identity provider (IdP)</strong></td>
+      <td>The customer&rsquo;s directory (Entra ID, Okta, ADFS)</td>
+    </tr>
+    <tr>
+      <td><strong>Service provider (SP)</strong></td>
+      <td>Your application</td>
+    </tr>
+    <tr>
+      <td><strong>Assertion</strong></td>
+      <td>A signed XML document stating who the user is, with attributes (email, groups) and conditions (audience, validity window)</td>
+    </tr>
+    <tr>
+      <td><strong>Metadata</strong></td>
+      <td>XML each side publishes: entity id, endpoints, signing certificates</td>
+    </tr>
+    <tr>
+      <td><strong>Assertion Consumer Service (ACS)</strong></td>
+      <td>Your endpoint that receives the assertion</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<figure class="diagram" aria-label="SAML 2.0 SP-initiated single sign-on (HTTP-Redirect then HTTP-POST binding)"><figcaption class="diagram__title">SAML 2.0 SP-initiated single sign-on (HTTP-Redirect then HTTP-POST binding)</figcaption>
+  <pre class="mermaid">sequenceDiagram
+    participant U as User&#39;s browser
+    participant SP as Your app (SP)
+    participant IdP as Customer IdP
+    U-&gt;&gt;SP: GET /dashboard (not logged in)
+    SP-&gt;&gt;U: redirect to IdP with AuthnRequest (ID=_r1) + RelayState
+    U-&gt;&gt;IdP: AuthnRequest
+    IdP-&gt;&gt;U: login page (or existing IdP session)
+    U-&gt;&gt;IdP: credentials + MFA
+    IdP-&gt;&gt;U: auto-submitting HTML form with signed SAMLResponse
+    U-&gt;&gt;SP: POST /saml/acs (SAMLResponse, RelayState)
+    SP-&gt;&gt;SP: verify signature, issuer, audience, InResponseTo=_r1, time window
+    SP-&gt;&gt;U: Set-Cookie session, redirect to /dashboard</pre>
+</figure>
+<p><strong>IdP-initiated</strong> SSO starts from the IdP&rsquo;s application portal instead, with no <code>AuthnRequest</code>. It is convenient for users but weaker, because the SP cannot check <code>InResponseTo</code> and is more exposed to replayed or injected assertions. Accept it only if customers need it, and enforce one-time use of assertion ids.</p>
+<p>Validating a SAML response is where implementations fail. XML signatures sign a referenced element, not the whole document, so an attacker can wrap a forged assertion around a genuinely signed one (<strong>XML signature wrapping</strong>). Use a mature library, validate against the schema, and only read data from the exact element whose signature was verified.</p>
+<h3 id="saml-or-oidc">SAML or OIDC?<a class="heading-anchor" href="#saml-or-oidc" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      <th>SAML 2.0</th>
+      <th>OpenID Connect</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Format</td>
+      <td>XML, XML Signature</td>
+      <td>JSON, JWT</td>
+    </tr>
+    <tr>
+      <td>Mobile and SPA support</td>
+      <td>Poor (built for browser POSTs)</td>
+      <td>Good</td>
+    </tr>
+    <tr>
+      <td>API access</td>
+      <td>No; authentication only</td>
+      <td>Yes, via OAuth 2.0 access tokens</td>
+    </tr>
+    <tr>
+      <td>Enterprise IdP support</td>
+      <td>Universal</td>
+      <td>Universal for modern IdPs</td>
+    </tr>
+    <tr>
+      <td>Choose when</td>
+      <td>A customer&rsquo;s IdP or policy requires it</td>
+      <td>Anything new</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>A common architecture puts a <strong>broker</strong> in the middle. Your application speaks only OIDC to one internal identity service (Keycloak, Auth0, Cognito), and that broker federates to each enterprise customer&rsquo;s SAML or OIDC IdP. Adding a customer then means configuring the broker, not changing code. Group membership arrives through the assertion attributes, and user accounts are created and removed through <strong>SCIM</strong> provisioning so that a leaver loses access when the IdP disables them.</p>
+<h2 id="jwt-and-paseto">JWT and PASETO<a class="heading-anchor" href="#jwt-and-paseto" aria-label="Link to this section">#</a></h2>
+<p>A <strong>JWT (JSON Web Token)</strong> is three base64url parts: a header naming the algorithm, a payload of claims, and a signature. It is <strong>signed, not encrypted</strong>: anyone holding it can read the claims.</p>
+<p>Validating a JWT correctly means checking all of these, in this order:</p>
+<ol>
+<li>The algorithm is one you <strong>expect</strong> (pin <code>RS256</code> or <code>ES256</code>; reject <code>none</code> and any algorithm you did not configure).</li>
+<li>The signature verifies with a key from the issuer&rsquo;s JWKS, selected by <code>kid</code>.</li>
+<li><code>iss</code> is the trusted issuer.</li>
+<li><code>aud</code> contains <strong>your</strong> API&rsquo;s identifier. A token issued for a different API must be rejected even if its signature is valid.</li>
+<li><code>exp</code> is in the future and <code>nbf</code>/<code>iat</code> are not in the future, with a small clock-skew allowance (about 60 seconds).</li>
+<li>Required scopes or claims are present.</li>
+</ol>
+<p><strong>PASETO (Platform-Agnostic Security Tokens)</strong> removes the algorithm choice that causes most JWT bugs. A token&rsquo;s version and purpose (<code>v4.public</code>, <code>v4.local</code>) fix the algorithm, so there is no <code>alg</code> header to tamper with and no <code>none</code> option. PASETO is a sound choice inside a system you control. JWT remains necessary wherever you integrate with OIDC providers and off-the-shelf gateways, which all speak JWT.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      <th>JWT</th>
+      <th>PASETO</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Algorithm choice</td>
+      <td>In the token header (a source of bugs)</td>
+      <td>Fixed by version</td>
+    </tr>
+    <tr>
+      <td>Encrypted variant</td>
+      <td>JWE, complex</td>
+      <td><code>local</code> purpose, built in</td>
+    </tr>
+    <tr>
+      <td>Ecosystem</td>
+      <td>Every IdP, gateway and library</td>
+      <td>Smaller</td>
+    </tr>
+    <tr>
+      <td>Use it for</td>
+      <td>OIDC, interoperability</td>
+      <td>Internal tokens you issue and consume yourself</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h2 id="token-lifetimes-rotation-and-revocation">Token lifetimes, rotation and revocation<a class="heading-anchor" href="#token-lifetimes-rotation-and-revocation" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Token</th>
+      <th>Typical lifetime</th>
+      <th>Where it lives</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Authorisation code</td>
+      <td>30 to 60 seconds, single use</td>
+      <td>Browser redirect</td>
+    </tr>
+    <tr>
+      <td>Access token</td>
+      <td><strong>5 to 15 minutes</strong></td>
+      <td>Client memory or the BFF</td>
+    </tr>
+    <tr>
+      <td>ID token</td>
+      <td>Minutes; used once at login</td>
+      <td>Client</td>
+    </tr>
+    <tr>
+      <td>Refresh token</td>
+      <td>Hours to 90 days, <strong>rotated on each use</strong></td>
+      <td>Server side (BFF) or secure device storage</td>
+    </tr>
+    <tr>
+      <td>Application session</td>
+      <td>Hours, with an idle timeout</td>
+      <td><code>HttpOnly</code> cookie</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Refresh token rotation:</strong> each time a refresh token is used, the server issues a new one and invalidates the old one. If an old refresh token is ever presented again, someone has stolen and used it, so the server revokes the whole token family and forces a new login.</p>
+<p>A JWT access token cannot be recalled, so revocation has three options:</p>
+<ol>
+<li><strong>Keep access tokens short</strong> and revoke the refresh token. The user is fully out within one access-token lifetime. This is the default.</li>
+<li><strong>Introspection (RFC 7662):</strong> the API asks the authorisation server whether an opaque token is still active. Immediate, at the cost of a network call (cache results for a few seconds).</li>
+<li><strong>A deny list</strong> of revoked token ids (<code>jti</code>) or &ldquo;tokens issued before time T for user U are invalid&rdquo;, pushed to every API. Useful for emergency logout after an account compromise.</li>
+</ol>
+<p><strong>Key rotation:</strong> the IdP publishes the new public key in the JWKS <strong>before</strong> signing with it, signs new tokens with it, and keeps the old key published until every token signed with it has expired. Resource servers cache the JWKS and refetch when they see an unknown <code>kid</code>, with a rate limit so forged <code>kid</code> values cannot trigger a fetch storm.</p>
+<h2 id="multi-factor-authentication-and-passkeys">Multi-factor authentication and passkeys<a class="heading-anchor" href="#multi-factor-authentication-and-passkeys" aria-label="Link to this section">#</a></h2>
+<p>Passwords alone fail to phishing and credential stuffing. The strength of the second factor matters:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Factor</th>
+      <th>Phishing resistant</th>
+      <th>Notes</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>SMS one-time code</td>
+      <td>No</td>
+      <td>SIM swap and interception; better than nothing</td>
+    </tr>
+    <tr>
+      <td>TOTP authenticator app</td>
+      <td>No</td>
+      <td>A phishing site can relay the code in real time</td>
+    </tr>
+    <tr>
+      <td>Push approval</td>
+      <td>No</td>
+      <td>Vulnerable to &ldquo;MFA fatigue&rdquo; spamming; add number matching</td>
+    </tr>
+    <tr>
+      <td><strong>Passkeys / WebAuthn (FIDO2)</strong></td>
+      <td><strong>Yes</strong></td>
+      <td>The credential is bound to the site&rsquo;s origin, so a look-alike domain cannot use it</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>A <strong>passkey</strong> is a public-key credential stored on the user&rsquo;s device or synced through their platform account. At registration the device creates a key pair per site and sends the public key; at login the site sends a challenge and the device signs it after a local check (fingerprint, face, PIN). No shared secret is stored on the server, so a database leak reveals nothing usable. Passkeys are the direction for consumer and workforce login alike.</p>
+<h2 id="service-to-service-authentication">Service-to-service authentication<a class="heading-anchor" href="#service-to-service-authentication" aria-label="Link to this section">#</a></h2>
+<p>Inside the system, services must authenticate each other too. A flat network where any pod can call any service is how one compromised component becomes a full breach.</p>
+<ul>
+<li><strong>Mutual TLS (mTLS):</strong> both sides present certificates. A service mesh (Istio, Linkerd) issues short-lived certificates with a workload identity (for example a <strong>SPIFFE</strong> id such as <code>spiffe://prod/ns/payments/sa/payments-api</code>) and rotates them automatically. The receiving service knows exactly which workload called it.</li>
+<li><strong>Client credentials tokens:</strong> a service gets an OAuth token for itself and presents it, which gives scopes and audit trails at the application layer.</li>
+<li><strong>Propagating the user:</strong> when a request carries a user, pass a token for the user (or exchange it for a narrower one with RFC 8693) so downstream services can make authorisation decisions about the user, not just the calling service.</li>
+</ul>
+<figure class="diagram" aria-label="Where each identity is verified in a typical design"><figcaption class="diagram__title">Where each identity is verified in a typical design</figcaption>
+  <pre class="mermaid">flowchart LR
+    B[Browser] -- session cookie --&gt; BFF[BFF / web app]
+    BFF -- OIDC login --&gt; IdP[Identity provider]
+    IdP -- SAML/OIDC federation --&gt; EIdP[Customer IdP]
+    BFF -- user access token --&gt; GW[API gateway&lt;br/&gt;validates JWT]
+    GW -- user token + mTLS --&gt; S1[Order service]
+    S1 -- exchanged token + mTLS --&gt; S2[Payment service]
+    J[Batch job] -- client credentials --&gt; GW</pre>
+</figure>
+<h2 id="designing-authentication-in-a-design-review">Designing authentication in a design review<a class="heading-anchor" href="#designing-authentication-in-a-design-review" aria-label="Link to this section">#</a></h2>
+<aside class="callout callout--review" role="note">
+  <p class="callout__title"><span class="callout__label">Review tip</span><span class="callout__heading">What to say in two minutes</span></p>
+  <div class="callout__body"><p>&ldquo;Users sign in through an OIDC identity provider with the authorisation code flow and PKCE; enterprise tenants federate through SAML or OIDC at the IdP. The web app keeps tokens server-side and gives the browser an HttpOnly session cookie. APIs accept short-lived JWT access tokens, validated at the gateway by issuer, audience, expiry and signature against the cached JWKS. Refresh tokens rotate and are revocable. Services authenticate each other with mTLS.&rdquo; Then move on to authorisation, which is where the design-specific decisions are.</p></div>
+</aside><h2 id="common-mistakes">Common mistakes<a class="heading-anchor" href="#common-mistakes" aria-label="Link to this section">#</a></h2>
+<aside class="callout callout--mistake" role="note">
+  <p class="callout__title"><span class="callout__label">Common mistake</span><span class="callout__heading">Accepting any valid JWT</span></p>
+  <div class="callout__body"><p>A signature check alone is not validation. A token issued by your IdP for a <em>different</em> API has a valid signature. Check issuer, audience, expiry and the expected algorithm every time.</p></div>
+</aside><ul>
+<li><strong>Using OAuth access tokens as proof of identity</strong> instead of an OIDC ID token.</li>
+<li><strong>Sending ID tokens to APIs</strong> as if they were access tokens.</li>
+<li><strong>Keying user accounts on email</strong> instead of the issuer and subject pair.</li>
+<li><strong>Implicit flow or password grant</strong> in a new design.</li>
+<li><strong>Wildcard redirect URIs</strong>, which let an attacker receive authorisation codes.</li>
+<li><strong>Long-lived access tokens with no revocation path.</strong></li>
+<li><strong>Hand-written SAML parsing</strong>, vulnerable to signature wrapping.</li>
+<li><strong>No deprovisioning</strong>: a user removed from the corporate directory keeps access because nothing told your app.</li>
+</ul>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>What is the difference between OAuth 2.0 and OpenID Connect?</strong>
+OAuth 2.0 delegates access to an API with an access token. OpenID Connect adds an ID token that tells the client who authenticated, which makes it an authentication protocol.</p>
+<p><strong>What attack does PKCE prevent?</strong>
+Interception of the authorisation code. Only the client holding the original code verifier can exchange the code for tokens.</p>
+<p><strong>Why must a resource server check the <code>aud</code> claim?</strong>
+Because a token correctly signed by the same IdP but issued for another API would otherwise be accepted.</p>
+<p><strong>When would you still implement SAML?</strong>
+When enterprise customers&rsquo; identity providers or policies require it for workforce single sign-on, which is common in B2B products.</p>
+<p><strong>How do you log out a user whose access tokens are JWTs?</strong>
+Revoke the refresh token and let the short-lived access token expire, or, for immediate effect, use introspection or a pushed deny list.</p>
+<p><strong>Why are passkeys phishing resistant?</strong>
+The private key signs a challenge only for the origin it was registered with, so a look-alike site cannot obtain a usable signature, and no shared secret exists to steal.</p>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/system-design/building-blocks/authorization-and-access-control/">Authorisation and Access Control: RBAC, ABAC, ReBAC and Policy Engines</a></li>
+<li><a href="/system-design/building-blocks/security-fundamentals/">HTTPS, Password Storage and API Request Signing</a></li>
+<li><a href="/system-design/building-blocks/api-design/">API Design</a></li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/spring/security/oauth2-oidc-and-jwt/" rel="noopener">OAuth 2.0, OpenID Connect and JWT with Spring Security</a></li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/spring/security/security-filter-chain/" rel="noopener">Spring Security Filter Chain</a></li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="https://www.rfc-editor.org/rfc/rfc6749" rel="noopener">RFC 6749: The OAuth 2.0 Authorization Framework</a>.</li>
+<li><a href="https://www.rfc-editor.org/rfc/rfc7636" rel="noopener">RFC 7636: Proof Key for Code Exchange</a>.</li>
+<li><a href="https://www.rfc-editor.org/rfc/rfc9700" rel="noopener">RFC 9700: Best Current Practice for OAuth 2.0 Security</a>.</li>
+<li><a href="https://www.rfc-editor.org/rfc/rfc7519" rel="noopener">RFC 7519: JSON Web Token</a>, <a href="https://www.rfc-editor.org/rfc/rfc7662" rel="noopener">RFC 7662: Token Introspection</a>, <a href="https://www.rfc-editor.org/rfc/rfc8628" rel="noopener">RFC 8628: Device Authorization Grant</a>, <a href="https://www.rfc-editor.org/rfc/rfc8693" rel="noopener">RFC 8693: Token Exchange</a>.</li>
+<li><a href="https://openid.net/specs/openid-connect-core-1_0.html" rel="noopener">OpenID Connect Core 1.0</a>.</li>
+<li>OASIS. <em>Security Assertion Markup Language (SAML) V2.0 Technical Overview</em>, 2008.</li>
+<li><a href="https://www.w3.org/TR/webauthn-2/" rel="noopener">W3C Web Authentication (WebAuthn) Level 2</a>.</li>
+<li><a href="https://github.com/paseto-standard/paseto-spec" rel="noopener">PASETO specification</a>.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/authorization-and-access-control/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Authorisation and access control</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/api-design/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">API design</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/security-fundamentals/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Security fundamentals</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/back-of-the-envelope-estimation/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Back-of-the-envelope estimation</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/cap-theorem-and-pacelc/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">CAP and PACELC</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/system-design/building-blocks/api-design/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">API design</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/system-design/building-blocks/authorization-and-access-control/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Authorisation and access control</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#sessions-and-cookies-the-baseline">Sessions and cookies: the baseline</a></li>
+    <li><a href="#oauth-20-the-roles">OAuth 2.0: the roles</a></li>
+    <li><a href="#authorisation-code-flow-with-pkce">Authorisation code flow with PKCE</a>
+      <ul>
+        <li><a href="#single-page-applications-and-the-backend-for-frontend">Single-page applications and the backend-for-frontend</a></li>
+      </ul>
+    </li>
+    <li><a href="#other-oauth-20-grants">Other OAuth 2.0 grants</a></li>
+    <li><a href="#openid-connect">OpenID Connect</a></li>
+    <li><a href="#saml-20-enterprise-single-sign-on">SAML 2.0: enterprise single sign-on</a>
+      <ul>
+        <li><a href="#saml-or-oidc">SAML or OIDC?</a></li>
+      </ul>
+    </li>
+    <li><a href="#jwt-and-paseto">JWT and PASETO</a></li>
+    <li><a href="#token-lifetimes-rotation-and-revocation">Token lifetimes, rotation and revocation</a></li>
+    <li><a href="#multi-factor-authentication-and-passkeys">Multi-factor authentication and passkeys</a></li>
+    <li><a href="#service-to-service-authentication">Service-to-service authentication</a></li>
+    <li><a href="#designing-authentication-in-a-design-review">Designing authentication in a design review</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">System Design Knowledge Hub</p>
+      <p>Frame the problem. Size it. Defend the design.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/system-design/about/">About &amp; conventions</a></li><li><a href="/system-design/tags/">All tags</a></li>
+      <li><a href="/system-design/index.xml">RSS feed</a></li>
+      <li><a href="/system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/system-design/js/main.min.7df302013800cdf0ad85b3a99cc18168c11c0c335fe58af84892ff9d9a263710.js" defer></script>
+<script src="/system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+  <script src="/assets/protect.js" defer></script>
+</body>
+</html>

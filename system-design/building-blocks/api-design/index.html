@@ -1,0 +1,708 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>API Design: REST, gRPC, GraphQL, Pagination and Idempotency · System Design Knowledge Hub</title>
+<meta name="description" content="How to design the API in a system design answer: choosing between REST, gRPC and GraphQL, resource modelling, cursor versus offset pagination, versioning and backward compatibility, idempotency keys for safe retries, error contracts, rate-limit headers, long-running operations and webhooks.">
+<link rel="canonical" href="https://samirsahoo.github.io/system-design/building-blocks/api-design/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="System Design Knowledge Hub">
+<meta property="og:title" content="API Design: REST, gRPC, GraphQL, Pagination and Idempotency">
+<meta property="og:description" content="How to design the API in a system design answer: choosing between REST, gRPC and GraphQL, resource modelling, cursor versus offset pagination, versioning and backward compatibility, idempotency keys for safe retries, error contracts, rate-limit headers, long-running operations and webhooks.">
+<meta property="og:url" content="https://samirsahoo.github.io/system-design/building-blocks/api-design/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="API Design: REST, gRPC, GraphQL, Pagination and Idempotency">
+<meta name="twitter:description" content="How to design the API in a system design answer: choosing between REST, gRPC and GraphQL, resource modelling, cursor versus offset pagination, versioning and backward compatibility, idempotency keys for safe retries, error contracts, rate-limit headers, long-running operations and webhooks.">
+<meta name="keywords" content="system-design, api-design, rest, grpc, graphql, idempotency">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-12-13","description":"How to design the API in a system design answer: choosing between REST, gRPC and GraphQL, resource modelling, cursor versus offset pagination, versioning and backward compatibility, idempotency keys for safe retries, error contracts, rate-limit headers, long-running operations and webhooks.","headline":"API Design: REST, gRPC, GraphQL, Pagination and Idempotency","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, api-design, rest, grpc, graphql, idempotency","proficiencyLevel":"Intermediate","publisher":{"@type":"Organization","name":"System Design Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/building-blocks/api-design/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/","name":"System Design Building Blocks","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/api-design/","name":"API design","position":3}]}
+</script>
+
+<link rel="icon" href="/system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/system-design/css/site.min.34160e54b75a680683a9b0bc1d13c7411e820988eceafbdee3667d2d7b6862e4.css" integrity="sha256-NBYOVLdaaAaDqbC8HRPHQR6CCYjs6vve42Z9LXtoYuQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-building-blocks">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/system-design/" aria-label="System Design Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/system-design/search/" method="get" data-index="/system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/system-design/learning-paths/">Learning paths</a>
+      <a href="/system-design/glossary/">Glossary</a>
+      <a href="/system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/learning-paths/">Learning Paths</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/learning-paths/system-design-preparation/">System design preparation</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/system-design/building-blocks/">System Design Building Blocks</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/back-of-the-envelope-estimation/">Back-of-the-envelope estimation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/scaling-from-zero-to-millions/">Scaling to millions of users</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/load-balancing/">Load balancing and proxies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/caching-strategies/">Caching strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/consistent-hashing/">Consistent hashing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/cap-theorem-and-pacelc/">CAP and PACELC</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/choosing-a-database/">Choosing a database</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/unique-id-generation/">Unique ID generation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Queues and delivery semantics</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/real-time-communication/">Real-time communication</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/deployment-strategies/">Deployment strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/security-fundamentals/">Security fundamentals</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/dns-and-web-request-lifecycle/">DNS and the request lifecycle</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/probabilistic-data-structures/">Probabilistic data structures</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/resilience-patterns/">Resilience patterns</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/api-design/" aria-current="page">API design</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/authentication-and-sso/">Authentication and SSO</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/authorization-and-access-control/">Authorisation and access control</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/sharding-and-replication/">Sharding and replication</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/zero-downtime-schema-migrations/">Zero-downtime migrations</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/case-studies/">System Design Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/order-management-system/">Order Management System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/url-shortener/">URL Shortener</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/rate-limiter/">Rate Limiter</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/payment-system/">Payment System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/proximity-service/">Proximity Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/chat-system/">Chat System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/news-feed/">News Feed</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/notification-service/">Notification Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/video-streaming/">Video Streaming</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/web-crawler/">Web Crawler</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/search-autocomplete/">Search Autocomplete</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-key-value-store/">Distributed Key-Value Store</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/collaborative-editing/">Collaborative Editing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/stock-exchange/">Stock Exchange</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ride-sharing/">Ride Sharing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/metrics-monitoring/">Metrics and Alerting</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/flash-sale/">Flash Sale</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/file-storage-sync/">File Storage and Sync</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/gaming-leaderboard/">Gaming leaderboard</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/hotel-reservation/">Hotel reservation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/nearby-friends/">Nearby friends</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/maps-and-routing/">Maps and routing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-message-queue/">Distributed message queue</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ad-click-aggregation/">Ad click aggregation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-email/">Distributed email</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/object-storage/">Object storage</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/digital-wallet/">Digital wallet</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/inventory-management/">Inventory management</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/system-design/">Home</a></li>
+    <li><a href="/system-design/building-blocks/">System Design Building Blocks</a></li>
+    <li><span aria-current="page">API design</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">API Design: REST, gRPC, GraphQL, Pagination and Idempotency</h1><p class="article__lede" itemprop="description">How to design the API in a system design answer: choosing between REST, gRPC and GraphQL, resource modelling, cursor versus offset pagination, versioning and backward compatibility, idempotency keys for safe retries, error contracts, rate-limit headers, long-running operations and webhooks.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--intermediate">Intermediate</span></li>
+  <li>11 min read</li>
+  <li>Java 21</li>
+  <li>Reviewed <time datetime="2026-12-13">December 13, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/api-design/">#Api-Design</a><a class="tag" href="/system-design/tags/rest/">#Rest</a><a class="tag" href="/system-design/tags/grpc/">#Grpc</a><a class="tag" href="/system-design/tags/graphql/">#Graphql</a><a class="tag" href="/system-design/tags/idempotency/">#Idempotency</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/system-design/introduction/">Introduction</a>, <a href="/system-design/building-blocks/dns-and-web-request-lifecycle/">DNS and the request lifecycle</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#choosing-a-style-rest-grpc-or-graphql">Choosing a style: REST, gRPC or GraphQL</a></li>
+    <li><a href="#modelling-resources">Modelling resources</a></li>
+    <li><a href="#pagination">Pagination</a>
+      <ul>
+        <li><a href="#offset-pagination">Offset pagination</a></li>
+        <li><a href="#cursor-keyset-pagination">Cursor (keyset) pagination</a></li>
+      </ul>
+    </li>
+    <li><a href="#idempotency-keys">Idempotency keys</a></li>
+    <li><a href="#versioning-and-backward-compatibility">Versioning and backward compatibility</a></li>
+    <li><a href="#error-contracts">Error contracts</a></li>
+    <li><a href="#rate-limit-headers">Rate-limit headers</a></li>
+    <li><a href="#long-running-operations">Long-running operations</a></li>
+    <li><a href="#webhooks">Webhooks</a></li>
+    <li><a href="#designing-the-api-in-a-design-review">Designing the API in a design review</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="simple-definition">Simple definition<a class="heading-anchor" href="#simple-definition" aria-label="Link to this section">#</a></h2>
+<p>An <strong>API</strong> is the contract between a system and its callers: which operations exist, what they accept, what they return, and what they promise when things go wrong. In a system design the API step comes straight after requirements, because it turns each functional requirement into a concrete operation with inputs and outputs, and those operations decide the data model.</p>
+<p>A good API is:</p>
+<ul>
+<li><strong>Predictable:</strong> the same conventions everywhere, so a caller who knows one endpoint can guess the next.</li>
+<li><strong>Safe to retry:</strong> a caller who loses a response can send the request again without causing a second side effect.</li>
+<li><strong>Evolvable:</strong> fields can be added and behaviour extended without breaking existing clients.</li>
+<li><strong>Efficient for its main use:</strong> the common screen or job needs one or two calls, not twenty.</li>
+</ul>
+<h2 id="choosing-a-style-rest-grpc-or-graphql">Choosing a style: REST, gRPC or GraphQL<a class="heading-anchor" href="#choosing-a-style-rest-grpc-or-graphql" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      <th><strong>REST (HTTP + JSON)</strong></th>
+      <th><strong>gRPC (HTTP/2 + Protocol Buffers)</strong></th>
+      <th><strong>GraphQL</strong></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Model</td>
+      <td>Resources and HTTP verbs</td>
+      <td>Remote procedures on typed services</td>
+      <td>One endpoint; the client writes a query for the exact shape it needs</td>
+    </tr>
+    <tr>
+      <td>Payload</td>
+      <td>Text JSON</td>
+      <td>Compact binary</td>
+      <td>JSON</td>
+    </tr>
+    <tr>
+      <td>Contract</td>
+      <td>OpenAPI (optional)</td>
+      <td><code>.proto</code> file (required, code-generated)</td>
+      <td>Schema (required)</td>
+    </tr>
+    <tr>
+      <td>Streaming</td>
+      <td>Server-Sent Events, WebSockets on the side</td>
+      <td>Built in: server, client and bidirectional</td>
+      <td>Subscriptions</td>
+    </tr>
+    <tr>
+      <td>HTTP caching</td>
+      <td><strong>Excellent</strong>: <code>GET</code>, <code>ETag</code>, CDNs</td>
+      <td>Poor</td>
+      <td>Poor (usually <code>POST</code>)</td>
+    </tr>
+    <tr>
+      <td>Browser support</td>
+      <td>Native</td>
+      <td>Needs gRPC-Web and a proxy</td>
+      <td>Native</td>
+    </tr>
+    <tr>
+      <td>Best fit</td>
+      <td>Public APIs, CRUD on resources, anything cacheable</td>
+      <td><strong>Internal service-to-service</strong> calls, low latency, streaming</td>
+      <td>Client-driven UIs aggregating many backends</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>A common and defensible combination is <strong>REST at the public edge, gRPC between internal services</strong>, and optionally a <strong>GraphQL or backend-for-frontend layer</strong> for a mobile app that would otherwise make many round trips.</p>
+<aside class="callout callout--tradeoff" role="note">
+  <p class="callout__title"><span class="callout__label">Trade-off</span><span class="callout__heading">GraphQL moves complexity to the server</span></p>
+  <div class="callout__body"><p>GraphQL removes over-fetching and under-fetching for clients, but the server now accepts arbitrary queries. One request can ask for users, their orders, each order&rsquo;s items and each item&rsquo;s reviews: an N+1 query problem and a denial-of-service vector in one. A production GraphQL server needs a batching data loader, query depth and cost limits, and persisted queries. Choose it when many different clients need different shapes of the same data, not by default.</p></div>
+</aside><h2 id="modelling-resources">Modelling resources<a class="heading-anchor" href="#modelling-resources" aria-label="Link to this section">#</a></h2>
+<p>REST models <strong>nouns</strong>, and HTTP verbs supply the action:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">POST   /v1/orders                    create an order               201 Created + Location
+</span></span><span class="line"><span class="cl">GET    /v1/orders/{orderId}          read one                      200
+</span></span><span class="line"><span class="cl">GET    /v1/orders?status=open        list with a filter            200
+</span></span><span class="line"><span class="cl">PATCH  /v1/orders/{orderId}          partial update                200
+</span></span><span class="line"><span class="cl">DELETE /v1/orders/{orderId}          cancel or delete              204
+</span></span><span class="line"><span class="cl">POST   /v1/orders/{orderId}/refunds  sub-resource for an action    201
+</span></span></code></pre></div><p>Guidelines that keep a REST API predictable:</p>
+<ul>
+<li><strong>Plural nouns, stable identifiers.</strong> Use opaque external ids (<code>ord_8f3k2...</code>), never auto-increment database keys, which leak volume and invite enumeration.</li>
+<li><strong>Model actions as sub-resources</strong> when they have their own lifecycle. A refund is a thing with a status, so <code>POST /orders/{id}/refunds</code> beats <code>POST /orders/{id}/refund-it</code>.</li>
+<li><strong>Nest at most one level.</strong> <code>/customers/{id}/orders</code> is clear; <code>/customers/{id}/orders/{id}/items/{id}/reviews</code> couples the URL to the data model.</li>
+<li><strong>Respect verb semantics.</strong> <code>GET</code> must have no side effects, because caches, crawlers and prefetchers will call it.</li>
+</ul>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Verb</th>
+      <th>Safe (no side effects)</th>
+      <th>Idempotent (same result if repeated)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>GET</code>, <code>HEAD</code></td>
+      <td>Yes</td>
+      <td>Yes</td>
+    </tr>
+    <tr>
+      <td><code>PUT</code></td>
+      <td>No</td>
+      <td><strong>Yes</strong>: it replaces the whole resource</td>
+    </tr>
+    <tr>
+      <td><code>DELETE</code></td>
+      <td>No</td>
+      <td><strong>Yes</strong>: deleting twice leaves it deleted</td>
+    </tr>
+    <tr>
+      <td><code>PATCH</code></td>
+      <td>No</td>
+      <td>Not necessarily</td>
+    </tr>
+    <tr>
+      <td><code>POST</code></td>
+      <td>No</td>
+      <td><strong>No</strong>, unless made so with an idempotency key</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h2 id="pagination">Pagination<a class="heading-anchor" href="#pagination" aria-label="Link to this section">#</a></h2>
+<p>Any endpoint that returns a list must be paginated from the first version. A list that is small today will not be small in two years, and adding pagination later breaks every client.</p>
+<h3 id="offset-pagination">Offset pagination<a class="heading-anchor" href="#offset-pagination" aria-label="Link to this section">#</a></h3>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">GET /v1/orders?limit=50&amp;offset=10000
+</span></span><span class="line"><span class="cl">SELECT * FROM orders ORDER BY created_at DESC LIMIT 50 OFFSET 10000;
+</span></span></code></pre></div><p>Offset is simple and supports &ldquo;jump to page 200&rdquo;, but it has two problems at scale:</p>
+<ol>
+<li><strong>It gets slower with depth.</strong> The database still reads and discards the first 10,000 rows. Page 1 is fast; page 2,000 scans 100,000 rows.</li>
+<li><strong>It skips and duplicates under concurrent writes.</strong> If a new order is inserted while a user reads page 1, every row shifts down by one and the user sees the last row of page 1 again on page 2.</li>
+</ol>
+<h3 id="cursor-keyset-pagination">Cursor (keyset) pagination<a class="heading-anchor" href="#cursor-keyset-pagination" aria-label="Link to this section">#</a></h3>
+<p>The cursor encodes the position of the last row returned, and the next query starts after it using an index:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-sql" data-lang="sql"><span class="line"><span class="cl"><span class="c1">-- first page
+</span></span></span><span class="line"><span class="cl"><span class="k">SELECT</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">orders</span><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="n">customer_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">:</span><span class="k">c</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="k">ORDER</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="n">created_at</span><span class="w"> </span><span class="k">DESC</span><span class="p">,</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="k">DESC</span><span class="w"> </span><span class="k">LIMIT</span><span class="w"> </span><span class="mi">50</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c1">-- next page: start after the last (created_at, id) seen
+</span></span></span><span class="line"><span class="cl"><span class="k">SELECT</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">orders</span><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="n">customer_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">:</span><span class="k">c</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="k">AND</span><span class="w"> </span><span class="p">(</span><span class="n">created_at</span><span class="p">,</span><span class="w"> </span><span class="n">id</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="p">(:</span><span class="n">lastCreatedAt</span><span class="p">,</span><span class="w"> </span><span class="p">:</span><span class="n">lastId</span><span class="p">)</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="k">ORDER</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="n">created_at</span><span class="w"> </span><span class="k">DESC</span><span class="p">,</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="k">DESC</span><span class="w"> </span><span class="k">LIMIT</span><span class="w"> </span><span class="mi">50</span><span class="p">;</span><span class="w">
+</span></span></span></code></pre></div><div class="highlight"><pre tabindex="0" class="chroma"><code class="language-json" data-lang="json"><span class="line"><span class="cl"><span class="p">{</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&#34;data&#34;</span><span class="p">:</span> <span class="p">[</span> <span class="p">{</span> <span class="nt">&#34;id&#34;</span><span class="p">:</span> <span class="s2">&#34;ord_9x1&#34;</span><span class="p">,</span> <span class="nt">&#34;createdAt&#34;</span><span class="p">:</span> <span class="s2">&#34;2026-12-12T10:04:11Z&#34;</span> <span class="p">}</span> <span class="p">],</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&#34;nextCursor&#34;</span><span class="p">:</span> <span class="s2">&#34;eyJjIjoiMjAyNi0xMi0xMlQxMDowNDoxMVoiLCJpIjoib3JkXzl4MSJ9&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&#34;hasMore&#34;</span><span class="p">:</span> <span class="kc">true</span>
+</span></span><span class="line"><span class="cl"><span class="p">}</span>
+</span></span></code></pre></div><p>Every page costs the same index seek, however deep, and concurrent inserts do not shift the window. Include a <strong>unique tie-breaker</strong> (the id) in the sort, or rows with equal timestamps are skipped. Make the cursor <strong>opaque</strong> (base64-encoded, ideally signed) so clients cannot build their own and you can change its contents later.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      <th>Offset</th>
+      <th>Cursor</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Cost of a deep page</td>
+      <td>Grows with depth</td>
+      <td>Constant</td>
+    </tr>
+    <tr>
+      <td>Stable under inserts</td>
+      <td>No</td>
+      <td>Yes</td>
+    </tr>
+    <tr>
+      <td>Jump to page N</td>
+      <td>Yes</td>
+      <td>No</td>
+    </tr>
+    <tr>
+      <td>Total count</td>
+      <td>Easy but expensive</td>
+      <td>Usually omitted</td>
+    </tr>
+    <tr>
+      <td>Fits</td>
+      <td>Small admin tables</td>
+      <td>Feeds, timelines, any large or live list</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Feeds, timelines, chat history and activity logs should always use cursors. The <a href="/system-design/case-studies/news-feed/">news feed</a> and <a href="/system-design/case-studies/chat-system/">chat system</a> case studies both depend on it.</p>
+<h2 id="idempotency-keys">Idempotency keys<a class="heading-anchor" href="#idempotency-keys" aria-label="Link to this section">#</a></h2>
+<p>Networks lose responses. A client that sent <code>POST /payments</code> and got a timeout does not know whether the payment happened. If it retries a plain <code>POST</code>, it may pay twice. An <strong>idempotency key</strong> makes the retry safe.</p>
+<ol>
+<li>The client generates a unique key (a UUID) <strong>per logical operation</strong> and sends it in a header: <code>Idempotency-Key: 5f0c...</code>.</li>
+<li>The server stores the key with the request fingerprint and, when done, the response.</li>
+<li>A repeat request with the same key returns the <strong>stored response</strong> without executing again.</li>
+</ol>
+<figure class="diagram" aria-label="Idempotency key: the retry returns the first result"><figcaption class="diagram__title">Idempotency key: the retry returns the first result</figcaption>
+  <pre class="mermaid">sequenceDiagram
+    participant C as Client
+    participant A as Payments API
+    participant S as Key store
+    C-&gt;&gt;A: POST /payments, Idempotency-Key: k1
+    A-&gt;&gt;S: insert k1 (status IN_PROGRESS) if absent
+    A-&gt;&gt;A: charge the card
+    A-&gt;&gt;S: k1 -&gt; COMPLETED + response 201
+    A--xC: response lost (timeout)
+    C-&gt;&gt;A: POST /payments, Idempotency-Key: k1 (retry)
+    A-&gt;&gt;S: k1 exists, COMPLETED
+    A--&gt;&gt;C: stored 201 response, no second charge</pre>
+</figure>
+<p>The details that make it correct:</p>
+<ul>
+<li><strong>Claim the key atomically before doing the work</strong>, with a unique constraint or <code>INSERT ... ON CONFLICT DO NOTHING</code>. Two concurrent retries must not both proceed. The second sees <code>IN_PROGRESS</code> and gets <code>409 Conflict</code> (or waits).</li>
+<li><strong>Store a fingerprint of the request body.</strong> The same key with a different body is a client bug; return <code>422</code> rather than the stored response.</li>
+<li><strong>Write the key and the business change in the same transaction</strong> where possible. If the charge commits and the key update does not, the retry charges again.</li>
+<li><strong>Expire keys</strong> after a window longer than any client&rsquo;s retry period (Stripe uses 24 hours).</li>
+</ul>
+<p>Implementation detail and the database schema live in <a href="https://samirsahoo.github.io/design-patterns-hub/microservices/reliability/idempotency/" rel="noopener">Idempotency</a>; the <a href="/system-design/case-studies/payment-system/">payment system</a> case study uses the pattern end to end.</p>
+<h2 id="versioning-and-backward-compatibility">Versioning and backward compatibility<a class="heading-anchor" href="#versioning-and-backward-compatibility" aria-label="Link to this section">#</a></h2>
+<p>The real goal is <strong>not to need a new version</strong>. Most changes can be made compatibly if both sides follow two rules:</p>
+<ul>
+<li><strong>Servers only add.</strong> New optional fields, new endpoints, new enum values (documented as possible). Never remove or rename a field, change its type, or make an optional input required.</li>
+<li><strong>Clients ignore what they do not know.</strong> Unknown fields must not cause errors. This is what makes additive changes safe. Protocol Buffers does this by design, which is why field numbers must never be reused.</li>
+</ul>
+<p>When a breaking change is unavoidable, version explicitly:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Strategy</th>
+      <th>Example</th>
+      <th>Notes</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>URL path</strong></td>
+      <td><code>/v2/orders</code></td>
+      <td>Most visible, easy to route and cache; the common choice</td>
+    </tr>
+    <tr>
+      <td>Header</td>
+      <td><code>Accept: application/vnd.shop.v2+json</code></td>
+      <td>Clean URLs, harder to test in a browser</td>
+    </tr>
+    <tr>
+      <td>Date-based</td>
+      <td><code>Stripe-Version: 2026-11-01</code></td>
+      <td>Each account pins a version; the server transforms responses between versions</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Run old and new versions side by side, publish a deprecation date, send <code>Deprecation</code> and <code>Sunset</code> response headers, and measure traffic on the old version before turning it off.</p>
+<h2 id="error-contracts">Error contracts<a class="heading-anchor" href="#error-contracts" aria-label="Link to this section">#</a></h2>
+<p>Errors are part of the API. A client must be able to tell, from the response alone, whether to retry, fix the request, or give up. Use HTTP status codes for the category and a structured body for the detail. RFC 9457 <strong>Problem Details</strong> is the standard shape:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-json" data-lang="json"><span class="line"><span class="cl"><span class="p">{</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&#34;type&#34;</span><span class="p">:</span> <span class="s2">&#34;https://api.example.com/problems/insufficient-funds&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&#34;title&#34;</span><span class="p">:</span> <span class="s2">&#34;Insufficient funds&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&#34;status&#34;</span><span class="p">:</span> <span class="mi">422</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&#34;detail&#34;</span><span class="p">:</span> <span class="s2">&#34;Wallet balance is 40.00 EUR; the payment needs 55.00 EUR.&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&#34;instance&#34;</span><span class="p">:</span> <span class="s2">&#34;/v1/payments/pay_7Hq2&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&#34;code&#34;</span><span class="p">:</span> <span class="s2">&#34;INSUFFICIENT_FUNDS&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">  <span class="nt">&#34;traceId&#34;</span><span class="p">:</span> <span class="s2">&#34;4bf92f3577b34da6a3ce929d0e0e4736&#34;</span>
+</span></span><span class="line"><span class="cl"><span class="p">}</span>
+</span></span></code></pre></div><div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Status</th>
+      <th>Meaning for the client</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>400</code></td>
+      <td>Malformed request; fix it, do not retry</td>
+    </tr>
+    <tr>
+      <td><code>401</code></td>
+      <td>Not authenticated; get a token</td>
+    </tr>
+    <tr>
+      <td><code>403</code></td>
+      <td>Authenticated but not allowed</td>
+    </tr>
+    <tr>
+      <td><code>404</code></td>
+      <td>Not found (also the right answer for an object the caller may not see)</td>
+    </tr>
+    <tr>
+      <td><code>409</code></td>
+      <td>Conflict with current state (version mismatch, duplicate in progress)</td>
+    </tr>
+    <tr>
+      <td><code>422</code></td>
+      <td>Well-formed but breaks a business rule</td>
+    </tr>
+    <tr>
+      <td><code>429</code></td>
+      <td>Too many requests; wait for <code>Retry-After</code></td>
+    </tr>
+    <tr>
+      <td><code>500</code></td>
+      <td>Server bug; retry with care</td>
+    </tr>
+    <tr>
+      <td><code>503</code></td>
+      <td>Temporarily unavailable; retry with backoff</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Give every error a <strong>stable machine-readable code</strong> that clients branch on; the human message can then change freely. Never put stack traces or SQL in error bodies.</p>
+<h2 id="rate-limit-headers">Rate-limit headers<a class="heading-anchor" href="#rate-limit-headers" aria-label="Link to this section">#</a></h2>
+<p>Tell clients their limits so well-behaved ones can slow down before being rejected:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">HTTP/1.1 429 Too Many Requests
+</span></span><span class="line"><span class="cl">Retry-After: 12
+</span></span><span class="line"><span class="cl">RateLimit-Policy: 100;w=60
+</span></span><span class="line"><span class="cl">RateLimit: limit=100, remaining=0, reset=12
+</span></span></code></pre></div><p>The algorithms behind the limit are in the <a href="/system-design/case-studies/rate-limiter/">rate limiter</a> case study.</p>
+<h2 id="long-running-operations">Long-running operations<a class="heading-anchor" href="#long-running-operations" aria-label="Link to this section">#</a></h2>
+<p>An operation that takes longer than a few seconds (a video transcode, a report export, a bulk import) should not hold an HTTP connection open. Accept it, return a handle, and let the client follow up:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">POST /v1/exports                     -&gt; 202 Accepted
+</span></span><span class="line"><span class="cl">                                        Location: /v1/operations/op_51k
+</span></span><span class="line"><span class="cl">GET  /v1/operations/op_51k           -&gt; 200 {&#34;status&#34;: &#34;RUNNING&#34;, &#34;progress&#34;: 0.4}
+</span></span><span class="line"><span class="cl">GET  /v1/operations/op_51k           -&gt; 200 {&#34;status&#34;: &#34;SUCCEEDED&#34;, &#34;result&#34;: &#34;/v1/exports/exp_2a&#34;}
+</span></span></code></pre></div><p>The client can poll with backoff, or register a <strong>webhook</strong> to be called when the operation finishes.</p>
+<h2 id="webhooks">Webhooks<a class="heading-anchor" href="#webhooks" aria-label="Link to this section">#</a></h2>
+<p>A webhook is an API in reverse: your system calls the customer&rsquo;s endpoint when an event happens. Design it as carefully as an inbound API:</p>
+<ul>
+<li><strong>Sign every payload</strong> with an HMAC of the body and a timestamp, so the receiver can verify the sender and reject replays (see <a href="/system-design/building-blocks/security-fundamentals/">security fundamentals</a>).</li>
+<li><strong>Deliver at least once and say so.</strong> Include a unique event id so receivers can deduplicate.</li>
+<li><strong>Retry with backoff for hours or days</strong>, then move to a dead-letter list the customer can inspect and replay.</li>
+<li><strong>Send small, self-describing events</strong> (<code>order.paid</code> with the order id and version), and let the receiver fetch current state if needed. Do not rely on webhooks arriving in order.</li>
+</ul>
+<h2 id="designing-the-api-in-a-design-review">Designing the API in a design review<a class="heading-anchor" href="#designing-the-api-in-a-design-review" aria-label="Link to this section">#</a></h2>
+<aside class="callout callout--review" role="note">
+  <p class="callout__title"><span class="callout__label">Review tip</span><span class="callout__heading">Five minutes on the API</span></p>
+  <div class="callout__body"><p>List one operation per functional requirement, with method, path, the important inputs and the response. Then say three things unprompted: how lists are paginated (cursor), how writes are made safe to retry (idempotency key), and how the API is authenticated (bearer token at the gateway). Those three sentences answer the follow-ups most reviewers would otherwise ask.</p></div>
+</aside><p>For a URL shortener, for example:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">POST /v1/links          { longUrl, customAlias?, expiresAt? }  -&gt; 201 { shortCode, shortUrl }
+</span></span><span class="line"><span class="cl">                        Idempotency-Key header
+</span></span><span class="line"><span class="cl">GET  /{shortCode}       -&gt; 301/302 Location: longUrl
+</span></span><span class="line"><span class="cl">GET  /v1/links?cursor=  -&gt; 200 { data: [...], nextCursor }
+</span></span><span class="line"><span class="cl">DELETE /v1/links/{shortCode}                                   -&gt; 204
+</span></span></code></pre></div><h2 id="common-mistakes">Common mistakes<a class="heading-anchor" href="#common-mistakes" aria-label="Link to this section">#</a></h2>
+<aside class="callout callout--mistake" role="note">
+  <p class="callout__title"><span class="callout__label">Common mistake</span><span class="callout__heading">Offset pagination on a feed</span></p>
+  <div class="callout__body"><p><code>OFFSET 100000</code> reads and throws away 100,000 rows, and new posts shift every page so users see duplicates. Use a cursor on an indexed, unique sort key.</p></div>
+</aside><ul>
+<li><strong>Exposing database ids</strong> that reveal volume and invite enumeration.</li>
+<li><strong><code>GET</code> endpoints with side effects</strong>, which caches and prefetchers will trigger.</li>
+<li><strong>Retrying <code>POST</code> without an idempotency key</strong>, causing duplicate orders and charges.</li>
+<li><strong>Breaking changes without a version</strong>: renaming a field, making an optional input required, or changing a type.</li>
+<li><strong><code>200 OK</code> with an error in the body</strong>, which breaks every client, proxy and monitor that reads status codes.</li>
+<li><strong>Chatty APIs</strong> that need one call per item, so a screen of 50 items makes 51 requests.</li>
+</ul>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>When would you choose gRPC over REST?</strong>
+For internal service-to-service calls that need low latency, compact payloads, strict typed contracts or streaming. REST remains the better public edge, because it is cacheable and works in every browser.</p>
+<p><strong>Why is cursor pagination better than offset for a feed?</strong>
+Each page is an index seek of constant cost, and inserts do not shift the page window, so users see no duplicates or gaps.</p>
+<p><strong>How does an idempotency key prevent a double charge?</strong>
+The server claims the key atomically before charging and stores the result; a retry with the same key returns the stored result without charging again.</p>
+<p><strong>Which HTTP methods are idempotent by definition?</strong>
+<code>GET</code>, <code>HEAD</code>, <code>PUT</code> and <code>DELETE</code>. <code>POST</code> is not, and <code>PATCH</code> need not be.</p>
+<p><strong>What is a backward-compatible change?</strong>
+One that existing clients do not notice: adding optional fields or new endpoints. Removing, renaming, retyping, or making an input required is breaking.</p>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/system-design/building-blocks/resilience-patterns/">Resilience Patterns: Timeouts, Retries, Circuit Breakers and Load Shedding</a></li>
+<li><a href="/system-design/building-blocks/real-time-communication/">Long Polling, WebSockets and Server-Sent Events</a></li>
+<li><a href="/system-design/case-studies/payment-system/">Designing a Payment System</a></li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/microservices/fundamentals/api-gateway/" rel="noopener">API Gateway</a></li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/microservices/fundamentals/synchronous-versus-asynchronous-communication/" rel="noopener">Synchronous versus Asynchronous Communication</a></li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/encoding-and-schema-evolution/" rel="noopener">Encoding and Schema Evolution</a></li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Roy T. Fielding. <em>Architectural Styles and the Design of Network-based Software Architectures</em>. PhD dissertation, UC Irvine, 2000: chapter 5 (REST).</li>
+<li><a href="https://www.rfc-editor.org/rfc/rfc9110" rel="noopener">RFC 9110: HTTP Semantics</a> — method safety and idempotency.</li>
+<li><a href="https://www.rfc-editor.org/rfc/rfc9457" rel="noopener">RFC 9457: Problem Details for HTTP APIs</a>.</li>
+<li><a href="https://cloud.google.com/apis/design" rel="noopener">Google API Design Guide</a> — resource-oriented design, long-running operations, compatibility.</li>
+<li><a href="https://grpc.io/docs/" rel="noopener">gRPC documentation</a> and <a href="https://spec.graphql.org/" rel="noopener">GraphQL specification</a>.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/resilience-patterns/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Resilience patterns</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/security-fundamentals/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Security fundamentals</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/payment-system/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Payment System</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/url-shortener/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">URL Shortener</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/hotel-reservation/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Hotel reservation</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/system-design/building-blocks/resilience-patterns/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Resilience patterns</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/system-design/building-blocks/authentication-and-sso/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Authentication and SSO</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#choosing-a-style-rest-grpc-or-graphql">Choosing a style: REST, gRPC or GraphQL</a></li>
+    <li><a href="#modelling-resources">Modelling resources</a></li>
+    <li><a href="#pagination">Pagination</a>
+      <ul>
+        <li><a href="#offset-pagination">Offset pagination</a></li>
+        <li><a href="#cursor-keyset-pagination">Cursor (keyset) pagination</a></li>
+      </ul>
+    </li>
+    <li><a href="#idempotency-keys">Idempotency keys</a></li>
+    <li><a href="#versioning-and-backward-compatibility">Versioning and backward compatibility</a></li>
+    <li><a href="#error-contracts">Error contracts</a></li>
+    <li><a href="#rate-limit-headers">Rate-limit headers</a></li>
+    <li><a href="#long-running-operations">Long-running operations</a></li>
+    <li><a href="#webhooks">Webhooks</a></li>
+    <li><a href="#designing-the-api-in-a-design-review">Designing the API in a design review</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">System Design Knowledge Hub</p>
+      <p>Frame the problem. Size it. Defend the design.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/system-design/about/">About &amp; conventions</a></li><li><a href="/system-design/tags/">All tags</a></li>
+      <li><a href="/system-design/index.xml">RSS feed</a></li>
+      <li><a href="/system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/system-design/js/main.min.7df302013800cdf0ad85b3a99cc18168c11c0c335fe58af84892ff9d9a263710.js" defer></script>
+<script src="/system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+  <script src="/assets/protect.js" defer></script>
+</body>
+</html>

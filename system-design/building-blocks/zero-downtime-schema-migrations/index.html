@@ -1,0 +1,628 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Zero-Downtime Schema Migrations: Expand, Migrate, Contract · System Design Knowledge Hub</title>
+<meta name="description" content="How to change a production database schema while the application keeps serving traffic: why migrations cause outages (locks, rewrites, version skew), the expand-migrate-contract pattern, step-by-step recipes for adding, renaming, splitting and retyping columns, adding indexes and constraints online, backfilling in batches, dual writes versus change data capture, moving a table to a new database, and rollback.">
+<link rel="canonical" href="https://samirsahoo.github.io/system-design/building-blocks/zero-downtime-schema-migrations/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="System Design Knowledge Hub">
+<meta property="og:title" content="Zero-Downtime Schema Migrations: Expand, Migrate, Contract">
+<meta property="og:description" content="How to change a production database schema while the application keeps serving traffic: why migrations cause outages (locks, rewrites, version skew), the expand-migrate-contract pattern, step-by-step recipes for adding, renaming, splitting and retyping columns, adding indexes and constraints online, backfilling in batches, dual writes versus change data capture, moving a table to a new database, and rollback.">
+<meta property="og:url" content="https://samirsahoo.github.io/system-design/building-blocks/zero-downtime-schema-migrations/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Zero-Downtime Schema Migrations: Expand, Migrate, Contract">
+<meta name="twitter:description" content="How to change a production database schema while the application keeps serving traffic: why migrations cause outages (locks, rewrites, version skew), the expand-migrate-contract pattern, step-by-step recipes for adding, renaming, splitting and retyping columns, adding indexes and constraints online, backfilling in batches, dual writes versus change data capture, moving a table to a new database, and rollback.">
+<meta name="keywords" content="system-design, databases, migrations, deployment, schema-evolution">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-12-13","description":"How to change a production database schema while the application keeps serving traffic: why migrations cause outages (locks, rewrites, version skew), the expand-migrate-contract pattern, step-by-step recipes for adding, renaming, splitting and retyping columns, adding indexes and constraints online, backfilling in batches, dual writes versus change data capture, moving a table to a new database, and rollback.","headline":"Zero-Downtime Schema Migrations: Expand, Migrate, Contract","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, databases, migrations, deployment, schema-evolution","proficiencyLevel":"Advanced","publisher":{"@type":"Organization","name":"System Design Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/building-blocks/zero-downtime-schema-migrations/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/","name":"System Design Building Blocks","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/zero-downtime-schema-migrations/","name":"Zero-downtime migrations","position":3}]}
+</script>
+
+<link rel="icon" href="/system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/system-design/css/site.min.34160e54b75a680683a9b0bc1d13c7411e820988eceafbdee3667d2d7b6862e4.css" integrity="sha256-NBYOVLdaaAaDqbC8HRPHQR6CCYjs6vve42Z9LXtoYuQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-building-blocks">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/system-design/" aria-label="System Design Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/system-design/search/" method="get" data-index="/system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/system-design/learning-paths/">Learning paths</a>
+      <a href="/system-design/glossary/">Glossary</a>
+      <a href="/system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/learning-paths/">Learning Paths</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/learning-paths/system-design-preparation/">System design preparation</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/system-design/building-blocks/">System Design Building Blocks</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/back-of-the-envelope-estimation/">Back-of-the-envelope estimation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/scaling-from-zero-to-millions/">Scaling to millions of users</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/load-balancing/">Load balancing and proxies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/caching-strategies/">Caching strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/consistent-hashing/">Consistent hashing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/cap-theorem-and-pacelc/">CAP and PACELC</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/choosing-a-database/">Choosing a database</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/unique-id-generation/">Unique ID generation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Queues and delivery semantics</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/real-time-communication/">Real-time communication</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/deployment-strategies/">Deployment strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/security-fundamentals/">Security fundamentals</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/dns-and-web-request-lifecycle/">DNS and the request lifecycle</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/probabilistic-data-structures/">Probabilistic data structures</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/resilience-patterns/">Resilience patterns</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/api-design/">API design</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/authentication-and-sso/">Authentication and SSO</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/authorization-and-access-control/">Authorisation and access control</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/sharding-and-replication/">Sharding and replication</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/zero-downtime-schema-migrations/" aria-current="page">Zero-downtime migrations</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/case-studies/">System Design Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/order-management-system/">Order Management System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/url-shortener/">URL Shortener</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/rate-limiter/">Rate Limiter</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/payment-system/">Payment System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/proximity-service/">Proximity Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/chat-system/">Chat System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/news-feed/">News Feed</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/notification-service/">Notification Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/video-streaming/">Video Streaming</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/web-crawler/">Web Crawler</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/search-autocomplete/">Search Autocomplete</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-key-value-store/">Distributed Key-Value Store</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/collaborative-editing/">Collaborative Editing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/stock-exchange/">Stock Exchange</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ride-sharing/">Ride Sharing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/metrics-monitoring/">Metrics and Alerting</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/flash-sale/">Flash Sale</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/file-storage-sync/">File Storage and Sync</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/gaming-leaderboard/">Gaming leaderboard</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/hotel-reservation/">Hotel reservation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/nearby-friends/">Nearby friends</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/maps-and-routing/">Maps and routing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-message-queue/">Distributed message queue</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ad-click-aggregation/">Ad click aggregation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-email/">Distributed email</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/object-storage/">Object storage</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/digital-wallet/">Digital wallet</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/inventory-management/">Inventory management</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/system-design/">Home</a></li>
+    <li><a href="/system-design/building-blocks/">System Design Building Blocks</a></li>
+    <li><span aria-current="page">Zero-downtime migrations</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Zero-Downtime Schema Migrations: Expand, Migrate, Contract</h1><p class="article__lede" itemprop="description">How to change a production database schema while the application keeps serving traffic: why migrations cause outages (locks, rewrites, version skew), the expand-migrate-contract pattern, step-by-step recipes for adding, renaming, splitting and retyping columns, adding indexes and constraints online, backfilling in batches, dual writes versus change data capture, moving a table to a new database, and rollback.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--advanced">Advanced</span></li>
+  <li>12 min read</li>
+  <li>Java 21</li>
+  <li>Reviewed <time datetime="2026-12-13">December 13, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/databases/">#Databases</a><a class="tag" href="/system-design/tags/migrations/">#Migrations</a><a class="tag" href="/system-design/tags/deployment/">#Deployment</a><a class="tag" href="/system-design/tags/schema-evolution/">#Schema-Evolution</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/system-design/building-blocks/deployment-strategies/">Deployment strategies</a>, <a href="/system-design/building-blocks/choosing-a-database/">Choosing a database</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#why-migrations-cause-outages">Why migrations cause outages</a>
+      <ul>
+        <li><a href="#problem-1-locks-and-table-rewrites">Problem 1: locks and table rewrites</a></li>
+        <li><a href="#problem-2-version-skew">Problem 2: version skew</a></li>
+      </ul>
+    </li>
+    <li><a href="#expand-migrate-contract">Expand, migrate, contract</a></li>
+    <li><a href="#recipes-for-common-changes">Recipes for common changes</a>
+      <ul>
+        <li><a href="#add-a-column">Add a column</a></li>
+        <li><a href="#add-a-not-null-constraint-to-an-existing-column">Add a NOT NULL constraint to an existing column</a></li>
+        <li><a href="#add-an-index">Add an index</a></li>
+        <li><a href="#rename-a-column">Rename a column</a></li>
+        <li><a href="#change-a-columns-type">Change a column&rsquo;s type</a></li>
+        <li><a href="#split-a-table-or-extract-a-services-data">Split a table or extract a service&rsquo;s data</a></li>
+      </ul>
+    </li>
+    <li><a href="#dual-writes-or-change-data-capture">Dual writes or change data capture</a></li>
+    <li><a href="#backfilling-safely">Backfilling safely</a></li>
+    <li><a href="#moving-a-whole-table-to-a-new-database">Moving a whole table to a new database</a></li>
+    <li><a href="#rollback">Rollback</a></li>
+    <li><a href="#tooling-and-process">Tooling and process</a></li>
+    <li><a href="#in-a-design-review">In a design review</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="simple-definition">Simple definition<a class="heading-anchor" href="#simple-definition" aria-label="Link to this section">#</a></h2>
+<p>A <strong>zero-downtime schema migration</strong> changes the structure of a production database (adding, renaming or removing columns, tables, indexes and constraints) while the application keeps serving requests and without any moment where the running code and the schema disagree.</p>
+<p>The core technique is <strong>expand, migrate, contract</strong> (also called <em>parallel change</em>): never make a breaking change in one step. First <strong>expand</strong> the schema so it supports both the old and the new shape; then <strong>migrate</strong> code and data to the new shape; then <strong>contract</strong> by removing the old shape once nothing uses it.</p>
+<h2 id="why-migrations-cause-outages">Why migrations cause outages<a class="heading-anchor" href="#why-migrations-cause-outages" aria-label="Link to this section">#</a></h2>
+<p>Two separate problems cause almost every migration incident.</p>
+<h3 id="problem-1-locks-and-table-rewrites">Problem 1: locks and table rewrites<a class="heading-anchor" href="#problem-1-locks-and-table-rewrites" aria-label="Link to this section">#</a></h3>
+<p>Many <code>ALTER TABLE</code> statements take a lock that blocks reads or writes, and some rewrite the entire table while holding it. On a table with 500 million rows, a rewrite can take an hour.</p>
+<p>Even a fast <code>ALTER</code> can cause an outage through <strong>lock queueing</strong>. In PostgreSQL, an <code>ALTER TABLE</code> needs an <code>ACCESS EXCLUSIVE</code> lock. If a long-running query holds a weaker lock on the table, the <code>ALTER</code> waits, and <strong>every query that arrives after the <code>ALTER</code> waits behind it</strong>. A metadata change that would take 5 milliseconds blocks the table for as long as the slowest query runs.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-sql" data-lang="sql"><span class="line"><span class="cl"><span class="c1">-- Always bound how long a migration may wait for its lock
+</span></span></span><span class="line"><span class="cl"><span class="k">SET</span><span class="w"> </span><span class="n">lock_timeout</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">&#39;3s&#39;</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="k">SET</span><span class="w"> </span><span class="n">statement_timeout</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">&#39;15min&#39;</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="k">ALTER</span><span class="w"> </span><span class="k">TABLE</span><span class="w"> </span><span class="n">orders</span><span class="w"> </span><span class="k">ADD</span><span class="w"> </span><span class="k">COLUMN</span><span class="w"> </span><span class="n">currency</span><span class="w"> </span><span class="nb">text</span><span class="p">;</span><span class="w">   </span><span class="c1">-- fails fast instead of queueing everyone
+</span></span></span></code></pre></div><p>A migration that fails on <code>lock_timeout</code> can be retried a moment later. A migration that waits indefinitely takes production down.</p>
+<h3 id="problem-2-version-skew">Problem 2: version skew<a class="heading-anchor" href="#problem-2-version-skew" aria-label="Link to this section">#</a></h3>
+<p>During a rolling, blue-green or canary deployment (see <a href="/system-design/building-blocks/deployment-strategies/">deployment strategies</a>), <strong>old and new application versions run at the same time</strong>, often for minutes and sometimes for hours if a rollback happens. Both versions use the same database. So at every moment, the schema must work with <strong>both</strong> the version before the change and the version after it.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">time ─────────────────────────────────────────────────────────►
+</span></span><span class="line"><span class="cl">app v1 ████████████████████░░░░░░░░             (draining)
+</span></span><span class="line"><span class="cl">app v2           ░░░░░░░░████████████████████  (rolling in)
+</span></span><span class="line"><span class="cl">schema must satisfy v1 AND v2 throughout this overlap
+</span></span></code></pre></div><p>Renaming a column in one step breaks this: v1 instances still query the old name the moment the rename runs. Expand-migrate-contract exists to keep both versions working.</p>
+<h2 id="expand-migrate-contract">Expand, migrate, contract<a class="heading-anchor" href="#expand-migrate-contract" aria-label="Link to this section">#</a></h2>
+<figure class="diagram" aria-label="Expand, migrate, contract: each phase is a separate deployment"><figcaption class="diagram__title">Expand, migrate, contract: each phase is a separate deployment</figcaption>
+  <pre class="mermaid">flowchart LR
+    E[&#34;1. Expand&lt;br/&gt;add new shape&lt;br/&gt;(additive only)&#34;] --&gt; W[&#34;2. Write both&lt;br/&gt;app writes old + new&#34;]
+    W --&gt; B[&#34;3. Backfill&lt;br/&gt;copy old rows&lt;br/&gt;in batches&#34;]
+    B --&gt; R[&#34;4. Read new&lt;br/&gt;switch reads,&lt;br/&gt;verify&#34;]
+    R --&gt; S[&#34;5. Stop old writes&lt;br/&gt;new shape only&#34;]
+    S --&gt; C[&#34;6. Contract&lt;br/&gt;drop old shape&#34;]</pre>
+</figure>
+<p>Each arrow is a separate deployment, and each step can be rolled back on its own, because the previous application version still works against the current schema. The cost is time: a rename that would be one statement takes several deployments over days. That cost buys a migration that cannot take the system down.</p>
+<p>The rules that make it work:</p>
+<ol>
+<li><strong>Schema changes are additive until the contract step.</strong> Add columns, tables and indexes; never remove or rename while old code might run.</li>
+<li><strong>New columns are nullable or have a default</strong>, so old code that does not know about them can still insert rows.</li>
+<li><strong>Old code must tolerate the new shape.</strong> It ignores columns it does not know (never <code>SELECT *</code> into a strict mapper that fails on unknown columns).</li>
+<li><strong>Contract only after the last old version is gone</strong>, including any version you might roll back to.</li>
+</ol>
+<h2 id="recipes-for-common-changes">Recipes for common changes<a class="heading-anchor" href="#recipes-for-common-changes" aria-label="Link to this section">#</a></h2>
+<h3 id="add-a-column">Add a column<a class="heading-anchor" href="#add-a-column" aria-label="Link to this section">#</a></h3>
+<p>The easy case, if done carefully.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-sql" data-lang="sql"><span class="line"><span class="cl"><span class="k">ALTER</span><span class="w"> </span><span class="k">TABLE</span><span class="w"> </span><span class="n">orders</span><span class="w"> </span><span class="k">ADD</span><span class="w"> </span><span class="k">COLUMN</span><span class="w"> </span><span class="n">currency</span><span class="w"> </span><span class="nb">text</span><span class="p">;</span><span class="w">                      </span><span class="c1">-- nullable: instant
+</span></span></span><span class="line"><span class="cl"><span class="k">ALTER</span><span class="w"> </span><span class="k">TABLE</span><span class="w"> </span><span class="n">orders</span><span class="w"> </span><span class="k">ADD</span><span class="w"> </span><span class="k">COLUMN</span><span class="w"> </span><span class="n">status</span><span class="w"> </span><span class="nb">text</span><span class="w"> </span><span class="k">NOT</span><span class="w"> </span><span class="k">NULL</span><span class="w"> </span><span class="k">DEFAULT</span><span class="w"> </span><span class="s1">&#39;open&#39;</span><span class="p">;</span><span class="w"> </span><span class="c1">-- instant in PostgreSQL 11+ and MySQL 8.0.12+ (metadata only)
+</span></span></span></code></pre></div><p>In older versions, <code>ADD COLUMN ... DEFAULT</code> rewrote the table. Know which version you run.</p>
+<h3 id="add-a-not-null-constraint-to-an-existing-column">Add a NOT NULL constraint to an existing column<a class="heading-anchor" href="#add-a-not-null-constraint-to-an-existing-column" aria-label="Link to this section">#</a></h3>
+<p>Adding <code>NOT NULL</code> directly scans the whole table under an exclusive lock. Instead:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-sql" data-lang="sql"><span class="line"><span class="cl"><span class="c1">-- 1. add as a CHECK constraint without validating existing rows (instant)
+</span></span></span><span class="line"><span class="cl"><span class="k">ALTER</span><span class="w"> </span><span class="k">TABLE</span><span class="w"> </span><span class="n">orders</span><span class="w"> </span><span class="k">ADD</span><span class="w"> </span><span class="k">CONSTRAINT</span><span class="w"> </span><span class="n">orders_currency_nn</span><span class="w"> </span><span class="k">CHECK</span><span class="w"> </span><span class="p">(</span><span class="n">currency</span><span class="w"> </span><span class="k">IS</span><span class="w"> </span><span class="k">NOT</span><span class="w"> </span><span class="k">NULL</span><span class="p">)</span><span class="w"> </span><span class="k">NOT</span><span class="w"> </span><span class="k">VALID</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c1">-- 2. backfill nulls in batches (see below)
+</span></span></span><span class="line"><span class="cl"><span class="c1">-- 3. validate: scans the table but allows reads and writes meanwhile
+</span></span></span><span class="line"><span class="cl"><span class="k">ALTER</span><span class="w"> </span><span class="k">TABLE</span><span class="w"> </span><span class="n">orders</span><span class="w"> </span><span class="n">VALIDATE</span><span class="w"> </span><span class="k">CONSTRAINT</span><span class="w"> </span><span class="n">orders_currency_nn</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c1">-- 4. PostgreSQL 12+ uses the validated check to set NOT NULL without another scan
+</span></span></span><span class="line"><span class="cl"><span class="k">ALTER</span><span class="w"> </span><span class="k">TABLE</span><span class="w"> </span><span class="n">orders</span><span class="w"> </span><span class="k">ALTER</span><span class="w"> </span><span class="k">COLUMN</span><span class="w"> </span><span class="n">currency</span><span class="w"> </span><span class="k">SET</span><span class="w"> </span><span class="k">NOT</span><span class="w"> </span><span class="k">NULL</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="k">ALTER</span><span class="w"> </span><span class="k">TABLE</span><span class="w"> </span><span class="n">orders</span><span class="w"> </span><span class="k">DROP</span><span class="w"> </span><span class="k">CONSTRAINT</span><span class="w"> </span><span class="n">orders_currency_nn</span><span class="p">;</span><span class="w">
+</span></span></span></code></pre></div><p>The same <code>NOT VALID</code> then <code>VALIDATE</code> approach adds <strong>foreign keys</strong> without blocking writes.</p>
+<h3 id="add-an-index">Add an index<a class="heading-anchor" href="#add-an-index" aria-label="Link to this section">#</a></h3>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-sql" data-lang="sql"><span class="line"><span class="cl"><span class="k">CREATE</span><span class="w"> </span><span class="k">INDEX</span><span class="w"> </span><span class="n">CONCURRENTLY</span><span class="w"> </span><span class="n">idx_orders_customer_created</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="n">orders</span><span class="w"> </span><span class="p">(</span><span class="n">customer_id</span><span class="p">,</span><span class="w"> </span><span class="n">created_at</span><span class="p">);</span><span class="w">
+</span></span></span></code></pre></div><p><code>CONCURRENTLY</code> builds the index without blocking writes, at the cost of a slower build. It cannot run inside a transaction, and if it fails it leaves an <code>INVALID</code> index that must be dropped and rebuilt, so check for invalid indexes afterwards. MySQL&rsquo;s InnoDB builds most indexes online with <code>ALGORITHM=INPLACE, LOCK=NONE</code>.</p>
+<h3 id="rename-a-column">Rename a column<a class="heading-anchor" href="#rename-a-column" aria-label="Link to this section">#</a></h3>
+<p>Never <code>ALTER TABLE ... RENAME COLUMN</code> on a live table used by a rolling deployment. Use the full sequence:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Step</th>
+      <th>Deploy</th>
+      <th>Schema</th>
+      <th>Application</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>1</td>
+      <td>Expand</td>
+      <td>Add <code>full_name</code> (nullable)</td>
+      <td>No change</td>
+    </tr>
+    <tr>
+      <td>2</td>
+      <td>Dual write</td>
+      <td>—</td>
+      <td>Write both <code>name</code> and <code>full_name</code>; read <code>name</code></td>
+    </tr>
+    <tr>
+      <td>3</td>
+      <td>Backfill</td>
+      <td>—</td>
+      <td>Batch job copies <code>name</code> to <code>full_name</code> where null</td>
+    </tr>
+    <tr>
+      <td>4</td>
+      <td>Switch reads</td>
+      <td>—</td>
+      <td>Read <code>full_name</code>, still write both</td>
+    </tr>
+    <tr>
+      <td>5</td>
+      <td>Stop old writes</td>
+      <td>—</td>
+      <td>Write only <code>full_name</code></td>
+    </tr>
+    <tr>
+      <td>6</td>
+      <td>Contract</td>
+      <td>Drop <code>name</code></td>
+      <td>—</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Step 4 is where you verify: compare the two columns on a sample, or read both and log mismatches, before trusting the new one. Rolling back step 4 is a configuration change, because both columns are still correct.</p>
+<h3 id="change-a-columns-type">Change a column&rsquo;s type<a class="heading-anchor" href="#change-a-columns-type" aria-label="Link to this section">#</a></h3>
+<p>Changing <code>int</code> to <code>bigint</code> (a common emergency when an id column approaches 2.1 billion) rewrites the table. Treat it as a rename: add <code>id_new bigint</code>, write both, backfill, switch, contract. For a primary key, the switch also moves the constraint and any foreign keys that reference it, which is a planned, rehearsed step. Monitor id headroom so this is never done under pressure:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-sql" data-lang="sql"><span class="line"><span class="cl"><span class="k">SELECT</span><span class="w"> </span><span class="k">max</span><span class="p">(</span><span class="n">id</span><span class="p">)::</span><span class="nb">numeric</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">2147483647</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="n">fraction_of_int_used</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">orders</span><span class="p">;</span><span class="w">
+</span></span></span></code></pre></div><h3 id="split-a-table-or-extract-a-services-data">Split a table or extract a service&rsquo;s data<a class="heading-anchor" href="#split-a-table-or-extract-a-services-data" aria-label="Link to this section">#</a></h3>
+<p>Moving <code>orders.shipping_*</code> columns into a <code>shipments</code> table, or moving the table into a different service&rsquo;s database, follows the same phases at a larger scale: create the new table, write both, backfill, switch reads, stop the old writes, drop. When the new home is a different database, the &ldquo;write both&rdquo; step needs a decision.</p>
+<h2 id="dual-writes-or-change-data-capture">Dual writes or change data capture<a class="heading-anchor" href="#dual-writes-or-change-data-capture" aria-label="Link to this section">#</a></h2>
+<p>When the old and new locations are in <strong>different databases</strong>, the application cannot write both in one transaction. Two approaches:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      <th><strong>Application dual write</strong></th>
+      <th><strong>Change data capture (CDC)</strong></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>How</td>
+      <td>Code writes to the old store, then the new store</td>
+      <td>A connector (Debezium, DMS, logical replication) tails the old database&rsquo;s log and applies changes to the new store</td>
+    </tr>
+    <tr>
+      <td>Consistency risk</td>
+      <td><strong>High</strong>: a crash between the two writes leaves them different; concurrent writes can arrive in a different order</td>
+      <td>Low: the log is ordered and replayable</td>
+    </tr>
+    <tr>
+      <td>Application changes</td>
+      <td>Every write path</td>
+      <td>None until reads switch</td>
+    </tr>
+    <tr>
+      <td>Catch-up for existing data</td>
+      <td>Separate backfill</td>
+      <td>Initial snapshot, then the stream</td>
+    </tr>
+    <tr>
+      <td>Fits</td>
+      <td>Same database, single transaction</td>
+      <td>Different databases, services or engines</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--warning" role="note">
+  <p class="callout__title"><span class="callout__label">Warning</span><span class="callout__heading">Dual writes across two databases drift</span></p>
+  <div class="callout__body"><p>Writing to two stores without a transaction guarantees that, eventually, one write succeeds and the other fails. Within one database, wrap both in one transaction. Across databases, use CDC or the <a href="https://samirsahoo.github.io/design-patterns-hub/microservices/data-consistency/transactional-outbox/" rel="noopener">transactional outbox</a>, and run a reconciliation job that compares the two and reports differences before you switch reads.</p></div>
+</aside><h2 id="backfilling-safely">Backfilling safely<a class="heading-anchor" href="#backfilling-safely" aria-label="Link to this section">#</a></h2>
+<p>A backfill that runs <code>UPDATE orders SET full_name = name</code> in one statement locks millions of rows, bloats the write-ahead log, overwhelms replicas and may run for hours inside one transaction. Backfill in <strong>small batches by primary key</strong>:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="kt">long</span><span class="w"> </span><span class="n">lastId</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">0</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="kc">true</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="c1">// next window of 5,000 primary keys, found by an index seek</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="n">List</span><span class="o">&lt;</span><span class="n">Long</span><span class="o">&gt;</span><span class="w"> </span><span class="n">ids</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">jdbc</span><span class="p">.</span><span class="na">queryForList</span><span class="p">(</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="s">&#34;SELECT id FROM orders WHERE id &gt; ? ORDER BY id LIMIT 5000&#34;</span><span class="p">,</span><span class="w"> </span><span class="n">Long</span><span class="p">.</span><span class="na">class</span><span class="p">,</span><span class="w"> </span><span class="n">lastId</span><span class="p">);</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">ids</span><span class="p">.</span><span class="na">isEmpty</span><span class="p">())</span><span class="w"> </span><span class="k">break</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kt">long</span><span class="w"> </span><span class="n">upper</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ids</span><span class="p">.</span><span class="na">get</span><span class="p">(</span><span class="n">ids</span><span class="p">.</span><span class="na">size</span><span class="p">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">1</span><span class="p">);</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="n">jdbc</span><span class="p">.</span><span class="na">update</span><span class="p">(</span><span class="s">&#34;&#34;&#34;
+</span></span></span><span class="line"><span class="cl"><span class="s">        UPDATE orders SET full_name = name
+</span></span></span><span class="line"><span class="cl"><span class="s">        WHERE id &gt; ? AND id &lt;= ? AND full_name IS NULL
+</span></span></span><span class="line"><span class="cl"><span class="s">        &#34;&#34;&#34;</span><span class="p">,</span><span class="w"> </span><span class="n">lastId</span><span class="p">,</span><span class="w"> </span><span class="n">upper</span><span class="p">);</span><span class="w">                            </span><span class="c1">// short transaction per batch</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="n">lastId</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">upper</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="n">throttleOnReplicationLag</span><span class="p">(</span><span class="n">Duration</span><span class="p">.</span><span class="na">ofSeconds</span><span class="p">(</span><span class="n">2</span><span class="p">));</span><span class="w">   </span><span class="c1">// pause while replicas are behind</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="p">}</span><span class="w">
+</span></span></span></code></pre></div><p>The properties that make a backfill safe:</p>
+<ul>
+<li><strong>Small batches</strong> (1,000 to 10,000 rows), each its own short transaction.</li>
+<li><strong>Keyset iteration</strong> on the primary key, not <code>OFFSET</code>, so each batch is an index seek.</li>
+<li><strong>Idempotent and resumable:</strong> <code>WHERE full_name IS NULL</code> means a restart continues where it stopped, and rows already written by the new code are not overwritten.</li>
+<li><strong>Throttled on replication lag and database load</strong>, so replicas serving reads do not fall behind.</li>
+<li><strong>Runs after dual writes start</strong>, so rows changed during the backfill are not left stale.</li>
+</ul>
+<p>For MySQL tables where even an online <code>ALTER</code> is too risky, <strong>gh-ost</strong> and <strong>pt-online-schema-change</strong> do this automatically: they build a shadow copy of the table with the new schema, copy rows in batches, apply ongoing changes from the binary log (gh-ost) or triggers (pt-osc), and swap the tables in a brief atomic rename.</p>
+<h2 id="moving-a-whole-table-to-a-new-database">Moving a whole table to a new database<a class="heading-anchor" href="#moving-a-whole-table-to-a-new-database" aria-label="Link to this section">#</a></h2>
+<p>The largest version of this pattern moves a table, or a whole service&rsquo;s data, to a new database or a new engine:</p>
+<figure class="diagram" aria-label="Migrating a table to a new database with CDC and a verified cut-over"><figcaption class="diagram__title">Migrating a table to a new database with CDC and a verified cut-over</figcaption>
+  <pre class="mermaid">sequenceDiagram
+    participant App
+    participant Old as Old database
+    participant CDC as CDC connector
+    participant New as New database
+    Old-&gt;&gt;CDC: snapshot of existing rows
+    CDC-&gt;&gt;New: load snapshot
+    Old--&gt;&gt;CDC: ongoing changes from the log
+    CDC--&gt;&gt;New: apply changes (lag ~ seconds)
+    App-&gt;&gt;New: shadow reads: compare with Old, log mismatches
+    Note over App: mismatches at zero for days
+    App-&gt;&gt;New: switch reads (feature flag, by % of traffic)
+    App-&gt;&gt;New: switch writes, reverse CDC to Old for rollback
+    Note over Old: keep in sync for a rollback window, then retire</pre>
+</figure>
+<p><strong>Shadow reads</strong> (read both, serve the old result, compare) give evidence that the new store is correct before any user depends on it. <strong>Reverse replication</strong> after the write switch keeps the old store current, so a rollback is a flag flip rather than a data recovery. The same procedure moves shards when <a href="/system-design/building-blocks/sharding-and-replication/">resharding</a>.</p>
+<h2 id="rollback">Rollback<a class="heading-anchor" href="#rollback" aria-label="Link to this section">#</a></h2>
+<p>Every migration step needs a rollback plan written down <strong>before</strong> it runs.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Step</th>
+      <th>Rollback</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Expand (add column, table, index)</td>
+      <td>Usually leave it; it is harmless. Drop it later if unwanted</td>
+    </tr>
+    <tr>
+      <td>Dual write</td>
+      <td>Deploy the previous version; the old column is still complete</td>
+    </tr>
+    <tr>
+      <td>Backfill</td>
+      <td>Stop it; it is resumable</td>
+    </tr>
+    <tr>
+      <td>Switch reads</td>
+      <td>Flip the flag back</td>
+    </tr>
+    <tr>
+      <td>Stop old writes</td>
+      <td>Re-enable dual writes and re-backfill the gap</td>
+    </tr>
+    <tr>
+      <td><strong>Contract (drop)</strong></td>
+      <td><strong>No rollback except restoring from backup</strong></td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>This is why the contract step waits: until the old version has been gone for long enough that nobody will roll back to it, and until the new shape has run in production through at least one full business cycle (month-end, a peak day). Some teams rename the old column to <code>name_deprecated_20261213</code> first and drop it weeks later, so code that still reads it fails loudly and can be found.</p>
+<h2 id="tooling-and-process">Tooling and process<a class="heading-anchor" href="#tooling-and-process" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Migrations are code.</strong> Version them with Flyway or Liquibase, review them, and run them in CI against a production-sized copy to measure lock time and duration.</li>
+<li><strong>Separate schema deployment from application deployment.</strong> Each expand or contract is its own change, so no single deployment changes both code and schema in incompatible ways.</li>
+<li><strong>Lint migrations.</strong> Tools such as <code>squawk</code> (PostgreSQL) and <code>strong_migrations</code> (Rails) reject dangerous statements: non-concurrent index builds, <code>NOT NULL</code> without a default, column renames, type changes.</li>
+<li><strong>Watch during and after</strong>: lock waits, replication lag, error rates and query latency, with a person ready to cancel.</li>
+</ul>
+<h2 id="in-a-design-review">In a design review<a class="heading-anchor" href="#in-a-design-review" aria-label="Link to this section">#</a></h2>
+<aside class="callout callout--review" role="note">
+  <p class="callout__title"><span class="callout__label">Review tip</span><span class="callout__heading">When a reviewer asks &ldquo;how would you change this schema?&rdquo;</span></p>
+  <div class="callout__body"><p>Say &ldquo;expand, migrate, contract&rdquo;, then walk the rename recipe: add the new column, write both, backfill in batches throttled on replica lag, switch reads behind a flag with comparison, stop old writes, drop the old column after the rollback window. Mention <code>lock_timeout</code>, <code>CREATE INDEX CONCURRENTLY</code>, and that old and new code run together during a rolling deployment. For a move to another database, say CDC plus shadow reads plus reverse replication for rollback.</p></div>
+</aside><h2 id="common-mistakes">Common mistakes<a class="heading-anchor" href="#common-mistakes" aria-label="Link to this section">#</a></h2>
+<aside class="callout callout--mistake" role="note">
+  <p class="callout__title"><span class="callout__label">Common mistake</span><span class="callout__heading">Renaming or dropping a column in the same release that stops using it</span></p>
+  <div class="callout__body"><p>During the rolling deployment, instances of the previous version are still running and still use the column. They fail at once. Remove usage in one release; drop the column in a later one.</p></div>
+</aside><ul>
+<li><strong>No <code>lock_timeout</code></strong>, so a quick <code>ALTER</code> queues behind a long query and blocks the table.</li>
+<li><strong>Creating an index without <code>CONCURRENTLY</code></strong> on a large, busy table.</li>
+<li><strong>One giant <code>UPDATE</code> for a backfill</strong> instead of throttled, resumable batches.</li>
+<li><strong>Dual writes across two databases</strong> without a transaction, outbox or reconciliation.</li>
+<li><strong>Switching reads without verification</strong>: no shadow reads or comparison.</li>
+<li><strong>Contracting too early</strong>, removing the only rollback path.</li>
+<li><strong>Testing migrations only on a small development database</strong>, where every lock is instant.</li>
+</ul>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>What are the three phases of expand-migrate-contract?</strong>
+Expand the schema additively so both old and new code work; migrate code and data (dual write, backfill, switch reads); contract by removing the old shape after nothing uses it.</p>
+<p><strong>Why must the schema support two application versions at once?</strong>
+Rolling, blue-green and canary deployments run old and new versions together, and a rollback brings the old version back.</p>
+<p><strong>Why can a fast <code>ALTER TABLE</code> still cause an outage?</strong>
+It may wait for a lock behind a long-running query, and every later query queues behind it. A <code>lock_timeout</code> makes it fail fast instead.</p>
+<p><strong>How should a large backfill run?</strong>
+In small, keyset-ordered batches, each a short transaction; idempotent and resumable; throttled on replication lag; and started after dual writes begin.</p>
+<p><strong>Why prefer CDC over application dual writes when moving data between databases?</strong>
+Dual writes across two stores cannot be atomic and drift apart. CDC replays the source&rsquo;s ordered log, so the copy converges and can be verified.</p>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/system-design/building-blocks/deployment-strategies/">Deployment Strategies</a></li>
+<li><a href="/system-design/building-blocks/sharding-and-replication/">Sharding and Replication in Practice</a></li>
+<li><a href="/system-design/building-blocks/api-design/">API Design: versioning and backward compatibility</a></li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/encoding-and-schema-evolution/" rel="noopener">Encoding and Schema Evolution</a></li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/microservices/data-consistency/transactional-outbox/" rel="noopener">Transactional Outbox</a></li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/stream-processing/" rel="noopener">Stream Processing: change data capture</a></li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Danilo Sato. &ldquo;ParallelChange.&rdquo; martinfowler.com, 2014.</li>
+<li>Pramod Sadalage and Scott Ambler. <em>Refactoring Databases: Evolutionary Database Design</em>. Addison-Wesley, 2006.</li>
+<li><a href="https://www.postgresql.org/docs/current/sql-altertable.html" rel="noopener">PostgreSQL documentation: ALTER TABLE</a> and <a href="https://www.postgresql.org/docs/current/sql-createindex.html#SQL-CREATEINDEX-CONCURRENTLY" rel="noopener">CREATE INDEX CONCURRENTLY</a>.</li>
+<li><a href="https://github.com/github/gh-ost" rel="noopener">gh-ost: GitHub&rsquo;s online schema migration tool for MySQL</a>.</li>
+<li><a href="https://debezium.io/documentation/" rel="noopener">Debezium documentation</a>.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/sharding-and-replication/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Sharding and replication</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/api-design/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">API design</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/choosing-a-database/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Choosing a database</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/deployment-strategies/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Deployment strategies</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/authentication-and-sso/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Authentication and SSO</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/system-design/building-blocks/sharding-and-replication/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Sharding and replication</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#why-migrations-cause-outages">Why migrations cause outages</a>
+      <ul>
+        <li><a href="#problem-1-locks-and-table-rewrites">Problem 1: locks and table rewrites</a></li>
+        <li><a href="#problem-2-version-skew">Problem 2: version skew</a></li>
+      </ul>
+    </li>
+    <li><a href="#expand-migrate-contract">Expand, migrate, contract</a></li>
+    <li><a href="#recipes-for-common-changes">Recipes for common changes</a>
+      <ul>
+        <li><a href="#add-a-column">Add a column</a></li>
+        <li><a href="#add-a-not-null-constraint-to-an-existing-column">Add a NOT NULL constraint to an existing column</a></li>
+        <li><a href="#add-an-index">Add an index</a></li>
+        <li><a href="#rename-a-column">Rename a column</a></li>
+        <li><a href="#change-a-columns-type">Change a column&rsquo;s type</a></li>
+        <li><a href="#split-a-table-or-extract-a-services-data">Split a table or extract a service&rsquo;s data</a></li>
+      </ul>
+    </li>
+    <li><a href="#dual-writes-or-change-data-capture">Dual writes or change data capture</a></li>
+    <li><a href="#backfilling-safely">Backfilling safely</a></li>
+    <li><a href="#moving-a-whole-table-to-a-new-database">Moving a whole table to a new database</a></li>
+    <li><a href="#rollback">Rollback</a></li>
+    <li><a href="#tooling-and-process">Tooling and process</a></li>
+    <li><a href="#in-a-design-review">In a design review</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">System Design Knowledge Hub</p>
+      <p>Frame the problem. Size it. Defend the design.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/system-design/about/">About &amp; conventions</a></li><li><a href="/system-design/tags/">All tags</a></li>
+      <li><a href="/system-design/index.xml">RSS feed</a></li>
+      <li><a href="/system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/system-design/js/main.min.7df302013800cdf0ad85b3a99cc18168c11c0c335fe58af84892ff9d9a263710.js" defer></script>
+<script src="/system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+  <script src="/assets/protect.js" defer></script>
+</body>
+</html>

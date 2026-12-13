@@ -1,0 +1,702 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Authorisation and Access Control: RBAC, ABAC, ReBAC and Policy Engines · System Design Knowledge Hub</title>
+<meta name="description" content="How a large system decides who may do what: role-based access control and role explosion, attribute-based access control, relationship-based access control in the style of Google Zanzibar, policy engines such as OPA and Cedar, the PEP/PDP architecture, where to enforce (gateway, service, database row-level security), filtering lists and search results, multi-tenant isolation, permission caching and audit.">
+<link rel="canonical" href="https://samirsahoo.github.io/system-design/building-blocks/authorization-and-access-control/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="System Design Knowledge Hub">
+<meta property="og:title" content="Authorisation and Access Control: RBAC, ABAC, ReBAC and Policy Engines">
+<meta property="og:description" content="How a large system decides who may do what: role-based access control and role explosion, attribute-based access control, relationship-based access control in the style of Google Zanzibar, policy engines such as OPA and Cedar, the PEP/PDP architecture, where to enforce (gateway, service, database row-level security), filtering lists and search results, multi-tenant isolation, permission caching and audit.">
+<meta property="og:url" content="https://samirsahoo.github.io/system-design/building-blocks/authorization-and-access-control/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Authorisation and Access Control: RBAC, ABAC, ReBAC and Policy Engines">
+<meta name="twitter:description" content="How a large system decides who may do what: role-based access control and role explosion, attribute-based access control, relationship-based access control in the style of Google Zanzibar, policy engines such as OPA and Cedar, the PEP/PDP architecture, where to enforce (gateway, service, database row-level security), filtering lists and search results, multi-tenant isolation, permission caching and audit.">
+<meta name="keywords" content="system-design, security, authorization, rbac, abac, access-control, multi-tenancy">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-12-13","description":"How a large system decides who may do what: role-based access control and role explosion, attribute-based access control, relationship-based access control in the style of Google Zanzibar, policy engines such as OPA and Cedar, the PEP/PDP architecture, where to enforce (gateway, service, database row-level security), filtering lists and search results, multi-tenant isolation, permission caching and audit.","headline":"Authorisation and Access Control: RBAC, ABAC, ReBAC and Policy Engines","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, security, authorization, rbac, abac, access-control, multi-tenancy","proficiencyLevel":"Advanced","publisher":{"@type":"Organization","name":"System Design Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/building-blocks/authorization-and-access-control/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/","name":"System Design Building Blocks","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/authorization-and-access-control/","name":"Authorisation and access control","position":3}]}
+</script>
+
+<link rel="icon" href="/system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/system-design/css/site.min.34160e54b75a680683a9b0bc1d13c7411e820988eceafbdee3667d2d7b6862e4.css" integrity="sha256-NBYOVLdaaAaDqbC8HRPHQR6CCYjs6vve42Z9LXtoYuQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-building-blocks">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/system-design/" aria-label="System Design Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/system-design/search/" method="get" data-index="/system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/system-design/learning-paths/">Learning paths</a>
+      <a href="/system-design/glossary/">Glossary</a>
+      <a href="/system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/learning-paths/">Learning Paths</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/learning-paths/system-design-preparation/">System design preparation</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/system-design/building-blocks/">System Design Building Blocks</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/back-of-the-envelope-estimation/">Back-of-the-envelope estimation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/scaling-from-zero-to-millions/">Scaling to millions of users</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/load-balancing/">Load balancing and proxies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/caching-strategies/">Caching strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/consistent-hashing/">Consistent hashing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/cap-theorem-and-pacelc/">CAP and PACELC</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/choosing-a-database/">Choosing a database</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/unique-id-generation/">Unique ID generation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Queues and delivery semantics</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/real-time-communication/">Real-time communication</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/deployment-strategies/">Deployment strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/security-fundamentals/">Security fundamentals</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/dns-and-web-request-lifecycle/">DNS and the request lifecycle</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/probabilistic-data-structures/">Probabilistic data structures</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/resilience-patterns/">Resilience patterns</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/api-design/">API design</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/authentication-and-sso/">Authentication and SSO</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/authorization-and-access-control/" aria-current="page">Authorisation and access control</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/sharding-and-replication/">Sharding and replication</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/zero-downtime-schema-migrations/">Zero-downtime migrations</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/case-studies/">System Design Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/order-management-system/">Order Management System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/url-shortener/">URL Shortener</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/rate-limiter/">Rate Limiter</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/payment-system/">Payment System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/proximity-service/">Proximity Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/chat-system/">Chat System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/news-feed/">News Feed</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/notification-service/">Notification Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/video-streaming/">Video Streaming</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/web-crawler/">Web Crawler</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/search-autocomplete/">Search Autocomplete</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-key-value-store/">Distributed Key-Value Store</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/collaborative-editing/">Collaborative Editing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/stock-exchange/">Stock Exchange</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ride-sharing/">Ride Sharing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/metrics-monitoring/">Metrics and Alerting</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/flash-sale/">Flash Sale</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/file-storage-sync/">File Storage and Sync</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/gaming-leaderboard/">Gaming leaderboard</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/hotel-reservation/">Hotel reservation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/nearby-friends/">Nearby friends</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/maps-and-routing/">Maps and routing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-message-queue/">Distributed message queue</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ad-click-aggregation/">Ad click aggregation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-email/">Distributed email</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/object-storage/">Object storage</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/digital-wallet/">Digital wallet</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/inventory-management/">Inventory management</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/system-design/">Home</a></li>
+    <li><a href="/system-design/building-blocks/">System Design Building Blocks</a></li>
+    <li><span aria-current="page">Authorisation and access control</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Authorisation and Access Control: RBAC, ABAC, ReBAC and Policy Engines</h1><p class="article__lede" itemprop="description">How a large system decides who may do what: role-based access control and role explosion, attribute-based access control, relationship-based access control in the style of Google Zanzibar, policy engines such as OPA and Cedar, the PEP/PDP architecture, where to enforce (gateway, service, database row-level security), filtering lists and search results, multi-tenant isolation, permission caching and audit.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--advanced">Advanced</span></li>
+  <li>12 min read</li>
+  <li>Java 21</li>
+  <li>Reviewed <time datetime="2026-12-13">December 13, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/security/">#Security</a><a class="tag" href="/system-design/tags/authorization/">#Authorization</a><a class="tag" href="/system-design/tags/rbac/">#Rbac</a><a class="tag" href="/system-design/tags/abac/">#Abac</a><a class="tag" href="/system-design/tags/access-control/">#Access-Control</a><a class="tag" href="/system-design/tags/multi-tenancy/">#Multi-Tenancy</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/system-design/building-blocks/authentication-and-sso/">Authentication and SSO</a>, <a href="/system-design/building-blocks/security-fundamentals/">Security fundamentals</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#the-three-models">The three models</a></li>
+    <li><a href="#role-based-access-control">Role-based access control</a>
+      <ul>
+        <li><a href="#role-explosion">Role explosion</a></li>
+      </ul>
+    </li>
+    <li><a href="#attribute-based-access-control">Attribute-based access control</a></li>
+    <li><a href="#relationship-based-access-control-and-zanzibar">Relationship-based access control and Zanzibar</a>
+      <ul>
+        <li><a href="#the-new-enemy-problem">The new-enemy problem</a></li>
+      </ul>
+    </li>
+    <li><a href="#policy-engines-and-the-peppdp-architecture">Policy engines and the PEP/PDP architecture</a></li>
+    <li><a href="#where-to-enforce">Where to enforce</a></li>
+    <li><a href="#filtering-lists-and-search-results">Filtering lists and search results</a></li>
+    <li><a href="#multi-tenant-isolation">Multi-tenant isolation</a></li>
+    <li><a href="#caching-and-consistency-of-permissions">Caching and consistency of permissions</a></li>
+    <li><a href="#audit-and-administration">Audit and administration</a></li>
+    <li><a href="#choosing-a-model-in-a-design-review">Choosing a model in a design review</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="simple-definition">Simple definition<a class="heading-anchor" href="#simple-definition" aria-label="Link to this section">#</a></h2>
+<p><strong>Authorisation</strong> decides whether an authenticated identity may perform an action on a resource. Every decision has the same four inputs:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">subject   who is asking       user:ana, service:billing
+</span></span><span class="line"><span class="cl">action    what they want      read, edit, approve, delete
+</span></span><span class="line"><span class="cl">resource  on what             document:q3-plan, invoice:inv_77
+</span></span><span class="line"><span class="cl">context   under what conditions   time, IP, device posture, MFA level, tenant
+</span></span></code></pre></div><p><a href="/system-design/building-blocks/authentication-and-sso/">Authentication</a> is mostly bought from an identity provider. Authorisation cannot be bought whole, because the rules are about <strong>your</strong> domain: who owns an invoice, which team a project belongs to, whether a contract above €1 million needs a second approver. It is also where most access-control breaches happen. The <a href="/system-design/building-blocks/security-fundamentals/">security fundamentals</a> article shows the most common one: an endpoint that checks the user is logged in but not that the user may touch <em>this</em> record.</p>
+<h2 id="the-three-models">The three models<a class="heading-anchor" href="#the-three-models" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Model</th>
+      <th>Decision based on</th>
+      <th>Example rule</th>
+      <th>Strength</th>
+      <th>Weakness</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>RBAC</strong></td>
+      <td>The user&rsquo;s <strong>roles</strong></td>
+      <td>&ldquo;Editors may edit articles&rdquo;</td>
+      <td>Simple to explain and audit</td>
+      <td>Cannot express ownership or context; roles multiply</td>
+    </tr>
+    <tr>
+      <td><strong>ABAC</strong></td>
+      <td><strong>Attributes</strong> of subject, resource and context</td>
+      <td>&ldquo;Managers may approve expenses in their own department under €5,000 during business hours&rdquo;</td>
+      <td>Very expressive</td>
+      <td>Hard to answer &ldquo;who can see this?&rdquo;; policies sprawl</td>
+    </tr>
+    <tr>
+      <td><strong>ReBAC</strong></td>
+      <td><strong>Relationships</strong> between objects in a graph</td>
+      <td>&ldquo;You may view a file if you can view its folder&rdquo;</td>
+      <td>Models sharing and hierarchies naturally</td>
+      <td>Needs a graph store and careful consistency</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Real systems combine them. Roles cover coarse capabilities, relationships cover ownership and sharing, and attributes add conditions.</p>
+<h2 id="role-based-access-control">Role-based access control<a class="heading-anchor" href="#role-based-access-control" aria-label="Link to this section">#</a></h2>
+<p>In RBAC, permissions are granted to roles and roles are assigned to users:</p>
+<figure class="diagram" aria-label="RBAC: users get roles, roles carry permissions"><figcaption class="diagram__title">RBAC: users get roles, roles carry permissions</figcaption>
+  <pre class="mermaid">flowchart LR
+    U1[ana] --&gt; R1[Editor]
+    U2[ben] --&gt; R2[Viewer]
+    U3[chen] --&gt; R1
+    U3 --&gt; R3[Billing admin]
+    R1 --&gt; P1[article:read]
+    R1 --&gt; P2[article:edit]
+    R2 --&gt; P1
+    R3 --&gt; P3[invoice:read]
+    R3 --&gt; P4[invoice:refund]</pre>
+</figure>
+<p>Check permissions in code, never role names. <code>hasAuthority(&quot;invoice:refund&quot;)</code> survives a reorganisation of roles; <code>hasRole(&quot;FINANCE_LEAD&quot;)</code> scattered through a code base does not.</p>
+<h3 id="role-explosion">Role explosion<a class="heading-anchor" href="#role-explosion" aria-label="Link to this section">#</a></h3>
+<p>RBAC breaks down when access depends on <em>which</em> resource, not just what kind. A role per region per product per level soon produces <code>Editor-EMEA-Payments</code>, <code>Editor-APAC-Payments</code>, <code>Viewer-EMEA-Lending</code>&hellip; Large enterprises have ended up with more roles than employees. Two fixes:</p>
+<ul>
+<li><strong>Scoped role assignments:</strong> assign a role <strong>on a scope</strong> rather than globally: <code>ana is Editor on project:atlas</code>. The role stays generic and the scope says where it applies. This is how cloud IAM (a role binding on a resource or resource group) and most SaaS workspaces work.</li>
+<li><strong>Move the resource-specific part to relationships or attributes</strong>, which is what ReBAC and ABAC are for.</li>
+</ul>
+<h2 id="attribute-based-access-control">Attribute-based access control<a class="heading-anchor" href="#attribute-based-access-control" aria-label="Link to this section">#</a></h2>
+<p>ABAC evaluates rules over attributes:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">permit approve on expense
+</span></span><span class="line"><span class="cl">  when subject.department == resource.department
+</span></span><span class="line"><span class="cl">   and subject.level &gt;= &#34;manager&#34;
+</span></span><span class="line"><span class="cl">   and resource.amount &lt;= 5000
+</span></span><span class="line"><span class="cl">   and context.mfa == true
+</span></span></code></pre></div><p>ABAC handles context that RBAC cannot: data residency, classification labels, time windows, device trust, step-up authentication for risky actions. Its weakness is the reverse question. &ldquo;Who can approve this expense?&rdquo; requires evaluating the rule against every user, which does not scale and makes access reviews hard. Keep attribute rules few and use them as <strong>conditions on top of</strong> roles or relationships, not as the only model.</p>
+<h2 id="relationship-based-access-control-and-zanzibar">Relationship-based access control and Zanzibar<a class="heading-anchor" href="#relationship-based-access-control-and-zanzibar" aria-label="Link to this section">#</a></h2>
+<p>Sharing models, such as Google Drive&rsquo;s, GitHub&rsquo;s or Notion&rsquo;s, are graphs: users belong to groups, groups are granted access to folders, folders contain documents, and permissions inherit down the tree. Google&rsquo;s <strong>Zanzibar</strong> system (2019) stores this as <strong>relation tuples</strong> and is the basis of OpenFGA, SpiceDB, Permify and others.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">document:q3-plan#parent@folder:finance
+</span></span><span class="line"><span class="cl">folder:finance#viewer@group:finance-team#member
+</span></span><span class="line"><span class="cl">group:finance-team#member@user:ana
+</span></span><span class="line"><span class="cl">document:q3-plan#owner@user:ben
+</span></span></code></pre></div><p>The schema defines how relations combine:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">type document
+</span></span><span class="line"><span class="cl">  relations
+</span></span><span class="line"><span class="cl">    define parent: [folder]
+</span></span><span class="line"><span class="cl">    define owner:  [user]
+</span></span><span class="line"><span class="cl">    define editor: [user, group#member] or owner
+</span></span><span class="line"><span class="cl">    define viewer: [user, group#member] or editor or viewer from parent
+</span></span></code></pre></div><p><code>check(user:ana, viewer, document:q3-plan)</code> walks the graph: Ana is a member of finance-team, which is a viewer of the finance folder, which is the parent of the document. Allowed.</p>
+<figure class="diagram" aria-label="ReBAC check: permission inherited through group and folder"><figcaption class="diagram__title">ReBAC check: permission inherited through group and folder</figcaption>
+  <pre class="mermaid">flowchart LR
+    A[user:ana] -- member --&gt; G[group:finance-team]
+    G -- viewer --&gt; F[folder:finance]
+    F -- parent of --&gt; D[document:q3-plan]
+    B[user:ben] -- owner --&gt; D</pre>
+</figure>
+<p>What a Zanzibar-style service provides:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>API</th>
+      <th>Answers</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>Check(subject, relation, object)</code></td>
+      <td>May this user do this? Used on every request</td>
+    </tr>
+    <tr>
+      <td><code>ListObjects(subject, relation, type)</code></td>
+      <td>Which documents can Ana view? Used for lists and search</td>
+    </tr>
+    <tr>
+      <td><code>ListUsers(object, relation)</code></td>
+      <td>Who can view this document? Used for sharing dialogs and access reviews</td>
+    </tr>
+    <tr>
+      <td><code>Write(tuples)</code></td>
+      <td>Grant or revoke</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h3 id="the-new-enemy-problem">The new-enemy problem<a class="heading-anchor" href="#the-new-enemy-problem" aria-label="Link to this section">#</a></h3>
+<p>Permission changes and content changes race. Ben removes Ana from a document, then adds confidential text. If the permission check reads a <strong>stale replica</strong> that still has Ana&rsquo;s old access, Ana sees the new text. Zanzibar solves this with a consistency token (a &ldquo;zookie&rdquo;): the content write records the permission-store snapshot it followed, and later checks must read at least that fresh a snapshot. In your own design, the same rule applies: a permission check protecting newly written content must not read permission data older than the revocation that preceded the write.</p>
+<h2 id="policy-engines-and-the-peppdp-architecture">Policy engines and the PEP/PDP architecture<a class="heading-anchor" href="#policy-engines-and-the-peppdp-architecture" aria-label="Link to this section">#</a></h2>
+<p>Hard-coding authorisation as <code>if</code> statements in every handler scatters policy through the code, where nobody can review it as a whole. The standard alternative separates the roles:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Component</th>
+      <th>Job</th>
+      <th>Example</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Policy enforcement point (PEP)</strong></td>
+      <td>Intercepts the request, asks for a decision, enforces it</td>
+      <td>Gateway filter, Spring <code>@PreAuthorize</code>, a middleware</td>
+    </tr>
+    <tr>
+      <td><strong>Policy decision point (PDP)</strong></td>
+      <td>Evaluates policy and returns permit or deny</td>
+      <td>OPA, Cedar, OpenFGA, an internal authorisation service</td>
+    </tr>
+    <tr>
+      <td><strong>Policy information point (PIP)</strong></td>
+      <td>Supplies attributes and relationships the PDP needs</td>
+      <td>User directory, resource metadata, relation tuples</td>
+    </tr>
+    <tr>
+      <td><strong>Policy administration point (PAP)</strong></td>
+      <td>Where policies are written, reviewed and versioned</td>
+      <td>Git repository with tests and code review</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<figure class="diagram" aria-label="Policy enforcement and decision points"><figcaption class="diagram__title">Policy enforcement and decision points</figcaption>
+  <pre class="mermaid">sequenceDiagram
+    participant C as Client
+    participant PEP as Service (PEP)
+    participant PDP as Policy engine (PDP)
+    participant PIP as Attribute / tuple store (PIP)
+    C-&gt;&gt;PEP: POST /expenses/e9/approve
+    PEP-&gt;&gt;PDP: allow? subject=ana action=approve resource=expense:e9
+    PDP-&gt;&gt;PIP: ana.department, e9.department, e9.amount
+    PIP--&gt;&gt;PDP: finance, finance, 3200
+    PDP--&gt;&gt;PEP: permit (policy expense-approval v14)
+    PEP-&gt;&gt;PEP: approve, write audit record
+    PEP--&gt;&gt;C: 200</pre>
+</figure>
+<p><strong>Policy as code</strong> keeps policies in version control with unit tests and review, like any other code:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-rego" data-lang="rego"><span class="line"><span class="cl"><span class="kd">package</span><span class="w"> </span><span class="nx">expenses</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="kd">default</span><span class="w"> </span><span class="nx">allow</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="kc">false</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="n">allow</span><span class="w"> </span><span class="kd">if</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="nx">input</span><span class="o">.</span><span class="nx">action</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s2">&#34;approve&#34;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="nx">input</span><span class="o">.</span><span class="nx">subject</span><span class="o">.</span><span class="nx">department</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="nx">input</span><span class="o">.</span><span class="nx">resource</span><span class="o">.</span><span class="nx">department</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="nx">input</span><span class="o">.</span><span class="nx">subject</span><span class="o">.</span><span class="nx">level</span><span class="w"> </span><span class="kd">in</span><span class="w"> </span><span class="p">{</span><span class="s2">&#34;manager&#34;</span><span class="o">,</span><span class="w"> </span><span class="s2">&#34;director&#34;</span><span class="p">}</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="nx">input</span><span class="o">.</span><span class="nx">resource</span><span class="o">.</span><span class="nx">amount</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="mi">5000</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="p">}</span><span class="w">
+</span></span></span></code></pre></div><div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">// AWS Cedar equivalent
+</span></span><span class="line"><span class="cl">permit (principal, action == Action::&#34;approve&#34;, resource is Expense)
+</span></span><span class="line"><span class="cl">when { principal.department == resource.department
+</span></span><span class="line"><span class="cl">    &amp;&amp; resource.amount &lt;= 5000 };
+</span></span></code></pre></div><p>OPA&rsquo;s Rego is general-purpose and common in infrastructure (Kubernetes admission, API gateways). Cedar is designed for application authorisation, is analysable (you can prove two policies are equivalent or that no policy grants a permission) and is used by Amazon Verified Permissions.</p>
+<p>Run the PDP <strong>close to the PEP</strong>: as a library, or as a sidecar on the same host. A remote call per authorisation decision adds latency to every request and makes the PDP a single point of failure.</p>
+<h2 id="where-to-enforce">Where to enforce<a class="heading-anchor" href="#where-to-enforce" aria-label="Link to this section">#</a></h2>
+<p>Enforce in layers. Each layer catches what the one before it cannot see.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Layer</th>
+      <th>Checks</th>
+      <th>Why it is not enough alone</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>API gateway</strong></td>
+      <td>Token valid, scopes present, tenant active, coarse route rules</td>
+      <td>Does not know who owns <code>invoice:77</code></td>
+    </tr>
+    <tr>
+      <td><strong>Service</strong></td>
+      <td>Fine-grained checks on the specific object and action</td>
+      <td>A missed check on one endpoint exposes data</td>
+    </tr>
+    <tr>
+      <td><strong>Database row-level security</strong></td>
+      <td>Rows filtered by tenant or owner whatever the query</td>
+      <td>Coarse; cannot express every business rule</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The gateway is a good place to reject obviously bad requests cheaply. The <strong>service is where the real decision belongs</strong>, because only the service knows the resource. Database row-level security is a backstop that catches the endpoint someone forgot.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-sql" data-lang="sql"><span class="line"><span class="cl"><span class="c1">-- PostgreSQL row-level security as a tenant backstop
+</span></span></span><span class="line"><span class="cl"><span class="k">ALTER</span><span class="w"> </span><span class="k">TABLE</span><span class="w"> </span><span class="n">invoices</span><span class="w"> </span><span class="n">ENABLE</span><span class="w"> </span><span class="k">ROW</span><span class="w"> </span><span class="k">LEVEL</span><span class="w"> </span><span class="k">SECURITY</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="k">CREATE</span><span class="w"> </span><span class="n">POLICY</span><span class="w"> </span><span class="n">tenant_isolation</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="n">invoices</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">  </span><span class="k">USING</span><span class="w"> </span><span class="p">(</span><span class="n">tenant_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">current_setting</span><span class="p">(</span><span class="s1">&#39;app.tenant_id&#39;</span><span class="p">)::</span><span class="n">uuid</span><span class="p">);</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="c1">-- the service sets the tenant for each transaction
+</span></span></span><span class="line"><span class="cl"><span class="k">SET</span><span class="w"> </span><span class="k">LOCAL</span><span class="w"> </span><span class="n">app</span><span class="p">.</span><span class="n">tenant_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">&#39;6f1c2a90-...&#39;</span><span class="p">;</span><span class="w">
+</span></span></span></code></pre></div><h2 id="filtering-lists-and-search-results">Filtering lists and search results<a class="heading-anchor" href="#filtering-lists-and-search-results" aria-label="Link to this section">#</a></h2>
+<p>Checking one object is easy. Checking a list is where designs go wrong. <code>GET /documents?q=budget</code> might match 40,000 documents of which the user can see 12. The options:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Approach</th>
+      <th>How</th>
+      <th>Fits</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Pre-filter in the query</strong></td>
+      <td>Add the permission condition to the database or search query (<code>WHERE tenant_id = ? AND owner_id = ?</code>, or an ACL field in the search index)</td>
+      <td>Simple ownership or tenant rules</td>
+    </tr>
+    <tr>
+      <td><strong>Ask the PDP for the allowed set</strong></td>
+      <td><code>ListObjects</code> returns ids the user can see; query with <code>id IN (...)</code></td>
+      <td>ReBAC with moderate result sets</td>
+    </tr>
+    <tr>
+      <td><strong>Post-filter</strong></td>
+      <td>Fetch candidates, check each, drop denied</td>
+      <td>Small result sets only; pages come back short and counts leak</td>
+    </tr>
+    <tr>
+      <td><strong>Denormalised ACLs</strong></td>
+      <td>Store the list of groups allowed to see each document in the search index; query with the user&rsquo;s groups</td>
+      <td>Large-scale search (enterprise search, email)</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<aside class="callout callout--warning" role="note">
+  <p class="callout__title"><span class="callout__label">Warning</span><span class="callout__heading">Post-filtering leaks information</span></p>
+  <div class="callout__body"><p>If a search returns &ldquo;40,000 results&rdquo; and then shows 12, the count reveals that confidential documents matching &ldquo;layoffs&rdquo; exist. Filter before counting, or do not show counts.</p></div>
+</aside><h2 id="multi-tenant-isolation">Multi-tenant isolation<a class="heading-anchor" href="#multi-tenant-isolation" aria-label="Link to this section">#</a></h2>
+<p>In a multi-tenant SaaS product, the most damaging authorisation bug is one tenant seeing another&rsquo;s data. Treat tenant isolation as a separate, structural control rather than another rule:</p>
+<ul>
+<li><strong>Every row carries a <code>tenant_id</code></strong>, and every query is scoped by it. Enforce this in the data-access layer (a repository base class, a Hibernate filter) and with row-level security as a backstop, so a missing <code>WHERE</code> cannot cross tenants.</li>
+<li><strong>Take the tenant from the verified token</strong>, never from a request parameter or header the client controls.</li>
+<li><strong>Include the tenant in every cache key</strong>, every object-storage path and every search index filter. Cross-tenant leaks often happen in caches, not databases.</li>
+<li><strong>Choose the isolation level per tier of customer:</strong> shared tables (cheapest), schema per tenant, database per tenant, or a dedicated cell for the largest or most regulated customers.</li>
+</ul>
+<h2 id="caching-and-consistency-of-permissions">Caching and consistency of permissions<a class="heading-anchor" href="#caching-and-consistency-of-permissions" aria-label="Link to this section">#</a></h2>
+<p>Authorisation runs on every request, so it must be fast, but permissions also change and revocation must take effect.</p>
+<ul>
+<li><strong>Cache decisions briefly</strong> (seconds) in the PEP, keyed by subject, action, resource and policy version.</li>
+<li><strong>Cache inputs longer</strong> (group memberships, role assignments) with change events to invalidate them.</li>
+<li><strong>Put coarse, stable data in the token</strong> (tenant, a few roles), but never fine-grained permissions. A token with 400 permissions is huge, and it keeps granting them until it expires even after they are revoked.</li>
+<li><strong>Decide the acceptable staleness explicitly.</strong> A revoked editor keeping access for 30 seconds may be fine; an offboarded employee keeping production access for an hour is not. Revocations that matter should bypass caches or push invalidations.</li>
+</ul>
+<h2 id="audit-and-administration">Audit and administration<a class="heading-anchor" href="#audit-and-administration" aria-label="Link to this section">#</a></h2>
+<p>Authorisation must be explainable after the fact:</p>
+<ul>
+<li><strong>Log every decision on sensitive actions</strong> with subject, action, resource, decision, policy version and the reason (which rule or relationship granted it). Without the policy version, you cannot reconstruct why access was granted last March.</li>
+<li><strong>Support access reviews</strong>: periodic &ldquo;who can do what&rdquo; reports for managers to confirm. This needs the reverse query (<code>ListUsers</code>), which is one reason ReBAC systems store relationships explicitly.</li>
+<li><strong>Separate duties</strong> for high-risk actions: the person who creates a payment cannot approve it.</li>
+<li><strong>Break-glass access</strong> for emergencies: time-limited, requiring justification, loudly alerted and reviewed afterwards. Never a permanent shared admin account.</li>
+</ul>
+<h2 id="choosing-a-model-in-a-design-review">Choosing a model in a design review<a class="heading-anchor" href="#choosing-a-model-in-a-design-review" aria-label="Link to this section">#</a></h2>
+<aside class="callout callout--review" role="note">
+  <p class="callout__title"><span class="callout__label">Review tip</span><span class="callout__heading">A defensible default</span></p>
+  <div class="callout__body"><p>&ldquo;Coarse checks at the gateway from token scopes and tenant. Fine-grained checks in each service through a shared authorisation library or a policy engine sidecar. Roles for capabilities, scoped to a workspace or project. Ownership and sharing as relationships if users share objects with each other. Tenant id from the token on every query, with row-level security as a backstop. Lists filtered in the query, not after it. Decisions on sensitive actions audited with the policy version.&rdquo; Then adapt: a document-sharing product leans on ReBAC; a regulated bank adds ABAC conditions and separation of duties.</p></div>
+</aside><div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Product</th>
+      <th>Primary model</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Internal admin tool</td>
+      <td>RBAC</td>
+    </tr>
+    <tr>
+      <td>B2B SaaS with workspaces</td>
+      <td>Scoped RBAC + tenant isolation</td>
+    </tr>
+    <tr>
+      <td>Document or file sharing (<a href="/system-design/case-studies/file-storage-sync/">file storage and sync</a>, <a href="/system-design/case-studies/collaborative-editing/">collaborative editing</a>)</td>
+      <td>ReBAC</td>
+    </tr>
+    <tr>
+      <td>Banking, healthcare, government</td>
+      <td>RBAC + ABAC conditions + separation of duties</td>
+    </tr>
+    <tr>
+      <td>Cloud platform IAM</td>
+      <td>Scoped roles + attribute conditions + explicit deny</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h2 id="common-mistakes">Common mistakes<a class="heading-anchor" href="#common-mistakes" aria-label="Link to this section">#</a></h2>
+<aside class="callout callout--mistake" role="note">
+  <p class="callout__title"><span class="callout__label">Common mistake</span><span class="callout__heading">Checking the route but not the object</span></p>
+  <div class="callout__body"><p><code>@PreAuthorize(&quot;hasAuthority('invoice:read')&quot;)</code> says the user may read invoices. It does not say the user may read <em>this</em> invoice. Every object access needs an ownership, tenant or relationship check, ideally inside the query.</p></div>
+</aside><ul>
+<li><strong>Taking the tenant id from a header or path parameter</strong> instead of the verified token.</li>
+<li><strong>Checking role names in code</strong>, which ties the code to the organisation chart.</li>
+<li><strong>Putting every permission in the JWT</strong>, which bloats it and delays revocation.</li>
+<li><strong>Post-filtering search results</strong>, which breaks pagination and leaks counts.</li>
+<li><strong>Cache keys without the tenant</strong>, so one tenant is served another&rsquo;s cached response.</li>
+<li><strong>Authorisation only at the gateway</strong>, which cannot see resource ownership.</li>
+<li><strong>No audit trail of decisions</strong>, so access cannot be explained or reviewed.</li>
+</ul>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>What is the difference between RBAC and ReBAC?</strong>
+RBAC grants permissions through roles assigned to users. ReBAC derives permissions from relationships in a graph (member of a group, owner of a folder, parent of a document), so it expresses sharing and inheritance directly.</p>
+<p><strong>What is role explosion, and how do you avoid it?</strong>
+Roles multiplying to encode which resources they apply to. Assign generic roles on a scope (a project or workspace) and model resource-specific access with relationships or attributes.</p>
+<p><strong>What is the new-enemy problem?</strong>
+A permission revocation followed by a content change, where a stale permission check lets the revoked user see the new content. Checks must read permission data at least as fresh as the content they protect.</p>
+<p><strong>Why enforce in the service rather than only at the gateway?</strong>
+Only the service knows the specific resource and its owner, tenant and state. The gateway can check the token, not the object.</p>
+<p><strong>How do you filter a search result list by permission?</strong>
+Put the permission condition into the query or index (tenant and ACL fields), or get the allowed ids from the authorisation service first. Avoid filtering after fetching.</p>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/system-design/building-blocks/authentication-and-sso/">Authentication and Single Sign-On</a></li>
+<li><a href="/system-design/building-blocks/security-fundamentals/">HTTPS, Password Storage and API Request Signing</a></li>
+<li><a href="/system-design/case-studies/file-storage-sync/">Designing File Storage and Sync</a></li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/spring/security/method-level-security/" rel="noopener">Method-Level Security with Spring</a></li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/microservices/fundamentals/api-gateway/" rel="noopener">API Gateway</a></li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Ruoming Pang et al. &ldquo;Zanzibar: Google&rsquo;s Consistent, Global Authorization System.&rdquo; <em>USENIX ATC</em>, 2019.</li>
+<li>NIST. <em>Guide to Attribute Based Access Control (ABAC) Definition and Considerations</em>, SP 800-162, 2014.</li>
+<li>David F. Ferraiolo and D. Richard Kuhn. &ldquo;Role-Based Access Controls.&rdquo; <em>15th National Computer Security Conference</em>, 1992.</li>
+<li><a href="https://www.openpolicyagent.org/docs/" rel="noopener">Open Policy Agent documentation</a>.</li>
+<li><a href="https://www.cedarpolicy.com/" rel="noopener">Cedar policy language</a>.</li>
+<li><a href="https://openfga.dev/docs" rel="noopener">OpenFGA documentation</a>.</li>
+<li><a href="https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html" rel="noopener">OWASP Authorization Cheat Sheet</a>.</li>
+<li><a href="https://www.postgresql.org/docs/current/ddl-rowsecurity.html" rel="noopener">PostgreSQL row security policies</a>.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/api-design/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">API design</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/file-storage-sync/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">File Storage and Sync</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/collaborative-editing/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Collaborative Editing</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/authentication-and-sso/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Authentication and SSO</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/security-fundamentals/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Security fundamentals</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/system-design/building-blocks/authentication-and-sso/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Authentication and SSO</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/system-design/building-blocks/sharding-and-replication/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">Sharding and replication</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#the-three-models">The three models</a></li>
+    <li><a href="#role-based-access-control">Role-based access control</a>
+      <ul>
+        <li><a href="#role-explosion">Role explosion</a></li>
+      </ul>
+    </li>
+    <li><a href="#attribute-based-access-control">Attribute-based access control</a></li>
+    <li><a href="#relationship-based-access-control-and-zanzibar">Relationship-based access control and Zanzibar</a>
+      <ul>
+        <li><a href="#the-new-enemy-problem">The new-enemy problem</a></li>
+      </ul>
+    </li>
+    <li><a href="#policy-engines-and-the-peppdp-architecture">Policy engines and the PEP/PDP architecture</a></li>
+    <li><a href="#where-to-enforce">Where to enforce</a></li>
+    <li><a href="#filtering-lists-and-search-results">Filtering lists and search results</a></li>
+    <li><a href="#multi-tenant-isolation">Multi-tenant isolation</a></li>
+    <li><a href="#caching-and-consistency-of-permissions">Caching and consistency of permissions</a></li>
+    <li><a href="#audit-and-administration">Audit and administration</a></li>
+    <li><a href="#choosing-a-model-in-a-design-review">Choosing a model in a design review</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">System Design Knowledge Hub</p>
+      <p>Frame the problem. Size it. Defend the design.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/system-design/about/">About &amp; conventions</a></li><li><a href="/system-design/tags/">All tags</a></li>
+      <li><a href="/system-design/index.xml">RSS feed</a></li>
+      <li><a href="/system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/system-design/js/main.min.7df302013800cdf0ad85b3a99cc18168c11c0c335fe58af84892ff9d9a263710.js" defer></script>
+<script src="/system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+  <script src="/assets/protect.js" defer></script>
+</body>
+</html>

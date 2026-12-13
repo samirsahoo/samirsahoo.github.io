@@ -1,0 +1,786 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Resilience Patterns: Timeouts, Retries, Circuit Breakers and Load Shedding · System Design Knowledge Hub</title>
+<meta name="description" content="How a distributed system survives slow and failing dependencies: timeout budgets, retries with exponential backoff and jitter, retry budgets, circuit breakers, bulkheads, backpressure, load shedding, graceful degradation, and the silent failure modes that look healthy on a dashboard while users suffer.">
+<link rel="canonical" href="https://samirsahoo.github.io/system-design/building-blocks/resilience-patterns/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="System Design Knowledge Hub">
+<meta property="og:title" content="Resilience Patterns: Timeouts, Retries, Circuit Breakers and Load Shedding">
+<meta property="og:description" content="How a distributed system survives slow and failing dependencies: timeout budgets, retries with exponential backoff and jitter, retry budgets, circuit breakers, bulkheads, backpressure, load shedding, graceful degradation, and the silent failure modes that look healthy on a dashboard while users suffer.">
+<meta property="og:url" content="https://samirsahoo.github.io/system-design/building-blocks/resilience-patterns/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Resilience Patterns: Timeouts, Retries, Circuit Breakers and Load Shedding">
+<meta name="twitter:description" content="How a distributed system survives slow and failing dependencies: timeout budgets, retries with exponential backoff and jitter, retry budgets, circuit breakers, bulkheads, backpressure, load shedding, graceful degradation, and the silent failure modes that look healthy on a dashboard while users suffer.">
+<meta name="keywords" content="system-design, resilience, reliability, distributed-systems, fault-tolerance">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-12-13","description":"How a distributed system survives slow and failing dependencies: timeout budgets, retries with exponential backoff and jitter, retry budgets, circuit breakers, bulkheads, backpressure, load shedding, graceful degradation, and the silent failure modes that look healthy on a dashboard while users suffer.","headline":"Resilience Patterns: Timeouts, Retries, Circuit Breakers and Load Shedding","inLanguage":"en","isAccessibleForFree":true,"keywords":"system-design, resilience, reliability, distributed-systems, fault-tolerance","proficiencyLevel":"Intermediate","publisher":{"@type":"Organization","name":"System Design Knowledge Hub"},"url":"https://samirsahoo.github.io/system-design/building-blocks/resilience-patterns/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/","name":"System Design Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/","name":"System Design Building Blocks","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/system-design/building-blocks/resilience-patterns/","name":"Resilience patterns","position":3}]}
+</script>
+
+<link rel="icon" href="/system-design/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/system-design/css/site.min.34160e54b75a680683a9b0bc1d13c7411e820988eceafbdee3667d2d7b6862e4.css" integrity="sha256-NBYOVLdaaAaDqbC8HRPHQR6CCYjs6vve42Z9LXtoYuQ=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-building-blocks">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/system-design/" aria-label="System Design Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M9 21.5 16 9l7 12.5M11.6 17h8.8" stroke="var(--accent-contrast)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span class="brand__text"><span class="brand__name">Java &amp; Software Architecture</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/system-design/search/" method="get" data-index="/system-design/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/system-design/learning-paths/">Learning paths</a>
+      <a href="/system-design/glossary/">Glossary</a>
+      <a href="/system-design/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/learning-paths/">Learning Paths</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/learning-paths/system-design-preparation/">System design preparation</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/system-design/building-blocks/">System Design Building Blocks</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/back-of-the-envelope-estimation/">Back-of-the-envelope estimation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/scaling-from-zero-to-millions/">Scaling to millions of users</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/load-balancing/">Load balancing and proxies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/caching-strategies/">Caching strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/consistent-hashing/">Consistent hashing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/cap-theorem-and-pacelc/">CAP and PACELC</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/choosing-a-database/">Choosing a database</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/unique-id-generation/">Unique ID generation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Queues and delivery semantics</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/real-time-communication/">Real-time communication</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/deployment-strategies/">Deployment strategies</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/security-fundamentals/">Security fundamentals</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/dns-and-web-request-lifecycle/">DNS and the request lifecycle</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/probabilistic-data-structures/">Probabilistic data structures</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/resilience-patterns/" aria-current="page">Resilience patterns</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/api-design/">API design</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/authentication-and-sso/">Authentication and SSO</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/authorization-and-access-control/">Authorisation and access control</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/sharding-and-replication/">Sharding and replication</a></li>
+      <li class="nav-tree__item"><a href="/system-design/building-blocks/zero-downtime-schema-migrations/">Zero-downtime migrations</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/case-studies/">System Design Case Studies</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/order-management-system/">Order Management System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/url-shortener/">URL Shortener</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/rate-limiter/">Rate Limiter</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/payment-system/">Payment System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/proximity-service/">Proximity Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/chat-system/">Chat System</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/news-feed/">News Feed</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/notification-service/">Notification Service</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/video-streaming/">Video Streaming</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/web-crawler/">Web Crawler</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/search-autocomplete/">Search Autocomplete</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-key-value-store/">Distributed Key-Value Store</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/collaborative-editing/">Collaborative Editing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/stock-exchange/">Stock Exchange</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ride-sharing/">Ride Sharing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/metrics-monitoring/">Metrics and Alerting</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/flash-sale/">Flash Sale</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/file-storage-sync/">File Storage and Sync</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/gaming-leaderboard/">Gaming leaderboard</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/hotel-reservation/">Hotel reservation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/nearby-friends/">Nearby friends</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/maps-and-routing/">Maps and routing</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-message-queue/">Distributed message queue</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/ad-click-aggregation/">Ad click aggregation</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/distributed-email/">Distributed email</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/object-storage/">Object storage</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/digital-wallet/">Digital wallet</a></li>
+      <li class="nav-tree__item"><a href="/system-design/case-studies/inventory-management/">Inventory management</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/system-design/self-review/">Self Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-check/">Quick check</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/design-review-checklist/">Design review checklist</a></li>
+      <li class="nav-tree__item"><a href="/system-design/self-review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/system-design/">Home</a></li>
+    <li><a href="/system-design/building-blocks/">System Design Building Blocks</a></li>
+    <li><span aria-current="page">Resilience patterns</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Resilience Patterns: Timeouts, Retries, Circuit Breakers and Load Shedding</h1><p class="article__lede" itemprop="description">How a distributed system survives slow and failing dependencies: timeout budgets, retries with exponential backoff and jitter, retry budgets, circuit breakers, bulkheads, backpressure, load shedding, graceful degradation, and the silent failure modes that look healthy on a dashboard while users suffer.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--intermediate">Intermediate</span></li>
+  <li>16 min read</li>
+  <li>Java 21</li>
+  <li>Reviewed <time datetime="2026-12-13">December 13, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/system-design/tags/system-design/">#System-Design</a><a class="tag" href="/system-design/tags/resilience/">#Resilience</a><a class="tag" href="/system-design/tags/reliability/">#Reliability</a><a class="tag" href="/system-design/tags/distributed-systems/">#Distributed-Systems</a><a class="tag" href="/system-design/tags/fault-tolerance/">#Fault-Tolerance</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/system-design/building-blocks/load-balancing/">Load balancing and proxies</a>, <a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Queues and delivery semantics</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#why-distributed-systems-fail-differently">Why distributed systems fail differently</a></li>
+    <li><a href="#timeouts-the-pattern-everything-else-depends-on">Timeouts: the pattern everything else depends on</a>
+      <ul>
+        <li><a href="#choosing-a-value">Choosing a value</a></li>
+        <li><a href="#deadline-propagation">Deadline propagation</a></li>
+      </ul>
+    </li>
+    <li><a href="#retries-useful-and-the-most-common-cause-of-self-inflicted-outages">Retries: useful, and the most common cause of self-inflicted outages</a>
+      <ul>
+        <li><a href="#retry-only-what-is-safe-and-likely-to-succeed">Retry only what is safe and likely to succeed</a></li>
+        <li><a href="#exponential-backoff-with-jitter">Exponential backoff with jitter</a></li>
+        <li><a href="#retry-amplification-and-retry-budgets">Retry amplification and retry budgets</a></li>
+      </ul>
+    </li>
+    <li><a href="#circuit-breakers">Circuit breakers</a></li>
+    <li><a href="#bulkheads">Bulkheads</a></li>
+    <li><a href="#backpressure-and-load-shedding">Backpressure and load shedding</a>
+      <ul>
+        <li><a href="#unbounded-queues-hide-failure">Unbounded queues hide failure</a></li>
+        <li><a href="#backpressure">Backpressure</a></li>
+        <li><a href="#load-shedding">Load shedding</a></li>
+      </ul>
+    </li>
+    <li><a href="#graceful-degradation-and-fallbacks">Graceful degradation and fallbacks</a></li>
+    <li><a href="#silent-failure-modes">Silent failure modes</a>
+      <ul>
+        <li><a href="#why-the-api-is-slow-when-the-servers-look-healthy">Why the API is slow when the servers look healthy</a></li>
+      </ul>
+    </li>
+    <li><a href="#putting-the-patterns-together">Putting the patterns together</a></li>
+    <li><a href="#in-a-design-review">In a design review</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="simple-definition">Simple definition<a class="heading-anchor" href="#simple-definition" aria-label="Link to this section">#</a></h2>
+<p><strong>Resilience</strong> is a system&rsquo;s ability to keep doing useful work when parts of it are slow, failing or overloaded. In a distributed system something is always degraded, so resilience is not about preventing failure. It is about <strong>containing</strong> it: stopping one slow dependency from consuming every thread, every connection and every retry until the whole system falls over.</p>
+<p>Six patterns do almost all of the work:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Pattern</th>
+      <th>Question it answers</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Timeout</strong></td>
+      <td>How long am I willing to wait?</td>
+    </tr>
+    <tr>
+      <td><strong>Retry with backoff and jitter</strong></td>
+      <td>Is this failure transient, and how do I try again without making it worse?</td>
+    </tr>
+    <tr>
+      <td><strong>Circuit breaker</strong></td>
+      <td>Should I stop calling a dependency that is clearly broken?</td>
+    </tr>
+    <tr>
+      <td><strong>Bulkhead</strong></td>
+      <td>How do I stop one dependency&rsquo;s failure from using up resources shared with the others?</td>
+    </tr>
+    <tr>
+      <td><strong>Backpressure and load shedding</strong></td>
+      <td>What do I do when more work arrives than I can finish?</td>
+    </tr>
+    <tr>
+      <td><strong>Graceful degradation</strong></td>
+      <td>What smaller answer can I give when the full answer is unavailable?</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h2 id="why-distributed-systems-fail-differently">Why distributed systems fail differently<a class="heading-anchor" href="#why-distributed-systems-fail-differently" aria-label="Link to this section">#</a></h2>
+<p>A single process either works or crashes. A distributed system has a third state that causes most outages: <strong>slow</strong>. A dependency that returns errors fails fast, and the caller can react. A dependency that takes 30 seconds to answer holds the caller&rsquo;s thread, connection and memory for 30 seconds, and the caller cannot tell whether the answer is coming.</p>
+<p>The arithmetic shows why slow is worse than down. A service handles 1,000 requests a second with an average latency of 50 ms. By Little&rsquo;s law the number of requests in flight is <code>throughput × latency</code>:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">healthy:   1,000 req/s × 0.05 s  =    50 requests in flight
+</span></span><span class="line"><span class="cl">slow dep:  1,000 req/s × 5.00 s  = 5,000 requests in flight
+</span></span></code></pre></div><p>With a 200-thread pool, the healthy service uses a quarter of its threads. When one downstream call slows to 5 seconds, the service needs 5,000 threads, has 200, and starts queueing or rejecting <strong>every</strong> request, including the ones that never touch the slow dependency. That is a <strong>cascading failure</strong>: the fault spreads upstream through exhausted resources, not through errors.</p>
+<figure class="diagram" aria-label="A cascading failure: one slow dependency exhausts every caller upstream"><figcaption class="diagram__title">A cascading failure: one slow dependency exhausts every caller upstream</figcaption>
+  <pre class="mermaid">flowchart LR
+    U[Users] --&gt; G[API gateway]
+    G --&gt; O[Order service]
+    G --&gt; C[Catalogue service]
+    O --&gt; P[Payment service]
+    O --&gt; I[Inventory service]
+    P --&gt; B[(Bank API&lt;br/&gt;slow: 30 s)]
+    B -. threads held .-&gt; P
+    P -. pool exhausted .-&gt; O
+    O -. pool exhausted .-&gt; G
+    G -. catalogue starves too .-&gt; C</pre>
+</figure>
+<p>Every pattern in this article exists to break one link in that chain.</p>
+<h2 id="timeouts-the-pattern-everything-else-depends-on">Timeouts: the pattern everything else depends on<a class="heading-anchor" href="#timeouts-the-pattern-everything-else-depends-on" aria-label="Link to this section">#</a></h2>
+<p>Every network call needs a timeout. A call without one can wait forever, and &ldquo;forever&rdquo; is the default in many HTTP clients and JDBC drivers.</p>
+<h3 id="choosing-a-value">Choosing a value<a class="heading-anchor" href="#choosing-a-value" aria-label="Link to this section">#</a></h3>
+<p>Choose a timeout from the dependency&rsquo;s <strong>measured latency distribution</strong>, not from a round number:</p>
+<ul>
+<li>Set it a little above the dependency&rsquo;s <strong>p99.9</strong> under normal load. If p99.9 is 180 ms, a 250 ms timeout loses about one request in a thousand to a timeout and frees the thread quickly when the dependency degrades.</li>
+<li>A 30-second timeout on a call whose p99 is 40 ms is not a timeout. It is a promise to hold a thread for 30 seconds during the next incident.</li>
+</ul>
+<p>There are two separate timeouts, and both must be set:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Timeout</th>
+      <th>Covers</th>
+      <th>Typical value</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Connect timeout</strong></td>
+      <td>Establishing the TCP (and TLS) connection</td>
+      <td>Short, 100 ms to 1 s; an unreachable host should fail fast</td>
+    </tr>
+    <tr>
+      <td><strong>Read (response) timeout</strong></td>
+      <td>Waiting for the response after the request is sent</td>
+      <td>From the dependency&rsquo;s latency percentiles</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h3 id="deadline-propagation">Deadline propagation<a class="heading-anchor" href="#deadline-propagation" aria-label="Link to this section">#</a></h3>
+<p>Timeouts must shrink as a request travels deeper. If the user-facing request has a 2-second budget and the gateway spends 300 ms, the order service has 1.7 seconds left, not a fresh 2 seconds. A downstream service that keeps working after the caller has given up is doing <strong>orphaned work</strong>: it uses capacity to compute an answer nobody will read.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">client deadline 2,000 ms
+</span></span><span class="line"><span class="cl">  gateway       spent 300 ms  -&gt; passes remaining 1,700 ms
+</span></span><span class="line"><span class="cl">  order svc     spent 200 ms  -&gt; passes remaining 1,500 ms to payment
+</span></span><span class="line"><span class="cl">  payment svc   checks: 1,500 ms left, bank p99 is 900 ms -&gt; proceeds
+</span></span><span class="line"><span class="cl">                if fewer than 900 ms were left -&gt; fail now, do not start
+</span></span></code></pre></div><p>gRPC carries the deadline in the request metadata and cancels downstream calls automatically. Over HTTP, pass the remaining budget in a header (for example <code>X-Request-Deadline</code>) and check it before starting expensive work.</p>
+<h2 id="retries-useful-and-the-most-common-cause-of-self-inflicted-outages">Retries: useful, and the most common cause of self-inflicted outages<a class="heading-anchor" href="#retries-useful-and-the-most-common-cause-of-self-inflicted-outages" aria-label="Link to this section">#</a></h2>
+<p>A retry turns a transient failure, such as a dropped packet, a leader election or a pod restart, into a success. The same retry turns a capacity problem into a larger capacity problem.</p>
+<h3 id="retry-only-what-is-safe-and-likely-to-succeed">Retry only what is safe and likely to succeed<a class="heading-anchor" href="#retry-only-what-is-safe-and-likely-to-succeed" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Failure</th>
+      <th>Retry?</th>
+      <th>Why</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Connection refused, reset, DNS failure</td>
+      <td>Yes</td>
+      <td>Usually transient</td>
+    </tr>
+    <tr>
+      <td><code>503 Service Unavailable</code>, <code>429 Too Many Requests</code></td>
+      <td>Yes, honouring <code>Retry-After</code></td>
+      <td>The server is asking you to come back later</td>
+    </tr>
+    <tr>
+      <td>Timeout on a <strong>read</strong></td>
+      <td>Yes</td>
+      <td>Reads are idempotent</td>
+    </tr>
+    <tr>
+      <td>Timeout on a <strong>write</strong></td>
+      <td>Only with an idempotency key</td>
+      <td>The write may already have happened</td>
+    </tr>
+    <tr>
+      <td><code>400</code>, <code>401</code>, <code>403</code>, <code>404</code>, <code>422</code></td>
+      <td><strong>No</strong></td>
+      <td>The same request will fail the same way</td>
+    </tr>
+    <tr>
+      <td><code>500</code></td>
+      <td>Cautiously</td>
+      <td>It may be a bug, which retrying will not fix</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The write case is the important one. A payment request that timed out may have charged the card. Retrying it without an <a href="/system-design/building-blocks/api-design/">idempotency key</a> can charge it twice. A retry is only safe on an operation that is idempotent by nature or made idempotent by a key.</p>
+<h3 id="exponential-backoff-with-jitter">Exponential backoff with jitter<a class="heading-anchor" href="#exponential-backoff-with-jitter" aria-label="Link to this section">#</a></h3>
+<p>Retrying immediately hits a struggling server again within milliseconds. <strong>Exponential backoff</strong> waits longer each time: 100 ms, 200 ms, 400 ms, 800 ms, up to a cap.</p>
+<p>Backoff alone is not enough. If 10,000 clients fail at the same moment, they all wait 100 ms and retry at the same moment, then all wait 200 ms and retry together again. The load arrives in synchronised waves. <strong>Jitter</strong> randomises the wait so retries spread out:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">full jitter:  sleep = random(0, min(cap, base × 2^attempt))
+</span></span></code></pre></div><div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="kt">long</span><span class="w"> </span><span class="nf">backoffMillis</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">attempt</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kt">long</span><span class="w"> </span><span class="n">cap</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">10_000</span><span class="p">,</span><span class="w"> </span><span class="n">base</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">100</span><span class="p">;</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="kt">long</span><span class="w"> </span><span class="n">ceiling</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Math</span><span class="p">.</span><span class="na">min</span><span class="p">(</span><span class="n">cap</span><span class="p">,</span><span class="w"> </span><span class="n">base</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="p">(</span><span class="n">1L</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">attempt</span><span class="p">));</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">ThreadLocalRandom</span><span class="p">.</span><span class="na">current</span><span class="p">().</span><span class="na">nextLong</span><span class="p">(</span><span class="n">ceiling</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">1</span><span class="p">);</span><span class="w"> </span><span class="c1">// full jitter</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="p">}</span><span class="w">
+</span></span></span></code></pre></div><h3 id="retry-amplification-and-retry-budgets">Retry amplification and retry budgets<a class="heading-anchor" href="#retry-amplification-and-retry-budgets" aria-label="Link to this section">#</a></h3>
+<p>Retries multiply through layers. If each of four layers retries 3 times (4 attempts), one user request can become <code>4 × 4 × 4 × 4 = 256</code> calls on the bottom service, at the moment that service is already failing.</p>
+<aside class="callout callout--warning" role="note">
+  <p class="callout__title"><span class="callout__label">Warning</span><span class="callout__heading">Retry at one layer only</span></p>
+  <div class="callout__body"><p>Retry at the layer closest to the failure, or at the edge, but not at every layer. A stack where every service retries three times turns a 10% error rate at the database into a load multiplier large enough to keep it down permanently.</p></div>
+</aside><p>A <strong>retry budget</strong> caps retries as a fraction of normal traffic, rather than per request. For example: retries may add at most 10% to the request rate over the last 10 seconds. When the dependency is healthy, the few failures are all retried. When it is broken, the budget runs out almost at once and the client stops adding load. Envoy, Finagle and gRPC&rsquo;s retry throttling all implement this idea.</p>
+<h2 id="circuit-breakers">Circuit breakers<a class="heading-anchor" href="#circuit-breakers" aria-label="Link to this section">#</a></h2>
+<p>A timeout limits how long one call waits. A <strong>circuit breaker</strong> stops making calls at all once a dependency is clearly unhealthy, so callers fail in microseconds instead of waiting for a timeout on every request.</p>
+<figure class="diagram" aria-label="Circuit breaker states"><figcaption class="diagram__title">Circuit breaker states</figcaption>
+  <pre class="mermaid">stateDiagram-v2
+    [*] --&gt; Closed
+    Closed --&gt; Open: failure rate over threshold&lt;br/&gt;in the sliding window
+    Open --&gt; HalfOpen: wait duration elapsed
+    HalfOpen --&gt; Closed: trial calls succeed
+    HalfOpen --&gt; Open: a trial call fails
+    note right of Open: calls fail immediately&lt;br/&gt;with a fallback</pre>
+</figure>
+<ul>
+<li><strong>Closed:</strong> calls pass through. The breaker records outcomes in a sliding window (the last 100 calls, or the last 10 seconds).</li>
+<li><strong>Open:</strong> the failure rate (or slow-call rate) passed a threshold, for example 50% of at least 20 calls. Calls fail immediately, and the dependency gets time to recover without load.</li>
+<li><strong>Half-open:</strong> after a wait (for example 30 seconds), a few trial calls go through. If they succeed the breaker closes; if not, it opens again.</li>
+</ul>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="n">CircuitBreakerConfig</span><span class="w"> </span><span class="n">config</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">CircuitBreakerConfig</span><span class="p">.</span><span class="na">custom</span><span class="p">()</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">.</span><span class="na">slidingWindowType</span><span class="p">(</span><span class="n">SlidingWindowType</span><span class="p">.</span><span class="na">COUNT_BASED</span><span class="p">)</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">.</span><span class="na">slidingWindowSize</span><span class="p">(</span><span class="n">100</span><span class="p">)</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">.</span><span class="na">minimumNumberOfCalls</span><span class="p">(</span><span class="n">20</span><span class="p">)</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">.</span><span class="na">failureRateThreshold</span><span class="p">(</span><span class="n">50</span><span class="p">)</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">.</span><span class="na">slowCallDurationThreshold</span><span class="p">(</span><span class="n">Duration</span><span class="p">.</span><span class="na">ofMillis</span><span class="p">(</span><span class="n">500</span><span class="p">))</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">.</span><span class="na">slowCallRateThreshold</span><span class="p">(</span><span class="n">80</span><span class="p">)</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">.</span><span class="na">waitDurationInOpenState</span><span class="p">(</span><span class="n">Duration</span><span class="p">.</span><span class="na">ofSeconds</span><span class="p">(</span><span class="n">30</span><span class="p">))</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">.</span><span class="na">permittedNumberOfCallsInHalfOpenState</span><span class="p">(</span><span class="n">5</span><span class="p">)</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">.</span><span class="na">build</span><span class="p">();</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="n">CircuitBreaker</span><span class="w"> </span><span class="n">breaker</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">CircuitBreaker</span><span class="p">.</span><span class="na">of</span><span class="p">(</span><span class="s">&#34;bank-api&#34;</span><span class="p">,</span><span class="w"> </span><span class="n">config</span><span class="p">);</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="n">Supplier</span><span class="o">&lt;</span><span class="n">Quote</span><span class="o">&gt;</span><span class="w"> </span><span class="n">guarded</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">CircuitBreaker</span><span class="p">.</span><span class="na">decorateSupplier</span><span class="p">(</span><span class="n">breaker</span><span class="p">,</span><span class="w"> </span><span class="n">bankClient</span><span class="p">::</span><span class="n">quote</span><span class="p">);</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="n">Quote</span><span class="w"> </span><span class="n">quote</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Try</span><span class="p">.</span><span class="na">ofSupplier</span><span class="p">(</span><span class="n">guarded</span><span class="p">).</span><span class="na">recover</span><span class="p">(</span><span class="n">ex</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">Quote</span><span class="p">.</span><span class="na">cachedOrUnavailable</span><span class="p">()).</span><span class="na">get</span><span class="p">();</span><span class="w">
+</span></span></span></code></pre></div><p>Two settings are often missed. <strong>Count slow calls as failures</strong>, because a dependency that answers in 20 seconds is broken even if it returns <code>200</code>. And set a <strong>minimum number of calls</strong>, so two failures out of three at 3 a.m. do not open the breaker.</p>
+<p>Keep one breaker <strong>per dependency</strong>, and ideally per endpoint or per shard: if one of eight database shards is down, a single shared breaker either stays closed and lets the bad shard hurt everyone, or opens and blocks the seven healthy shards. Implementation detail lives in <a href="https://samirsahoo.github.io/design-patterns-hub/microservices/reliability/circuit-breakers-and-resilience4j/" rel="noopener">Circuit Breakers and Resilience4j</a>.</p>
+<h2 id="bulkheads">Bulkheads<a class="heading-anchor" href="#bulkheads" aria-label="Link to this section">#</a></h2>
+<p>A ship&rsquo;s bulkheads divide the hull into watertight compartments, so one breach floods one compartment. In software a <strong>bulkhead</strong> gives each dependency its own limited pool of resources, so a slow dependency can exhaust only its own pool.</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">without bulkheads:   200 shared threads
+</span></span><span class="line"><span class="cl">                     bank API slows -&gt; 200 threads waiting on the bank -&gt; catalogue starves
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">with bulkheads:      bank API      max 40 concurrent calls
+</span></span><span class="line"><span class="cl">                     inventory     max 60
+</span></span><span class="line"><span class="cl">                     catalogue     max 80
+</span></span><span class="line"><span class="cl">                     bank API slows -&gt; 40 threads stuck, 160 still serving everyone else
+</span></span></code></pre></div><p>Bulkheads take several forms:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Form</th>
+      <th>Isolates</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Separate thread pool or semaphore per dependency</td>
+      <td>Threads inside one service</td>
+    </tr>
+    <tr>
+      <td>Separate connection pool per downstream</td>
+      <td>Connections</td>
+    </tr>
+    <tr>
+      <td>Separate deployments for critical and bulk traffic</td>
+      <td>Whole instances (for example, a separate fleet for checkout and for search)</td>
+    </tr>
+    <tr>
+      <td><strong>Cell-based architecture</strong></td>
+      <td>Whole stacks: each cell serves a slice of customers, so one bad deploy or poison request hurts one cell</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>With virtual threads (Java 21), threads are no longer the scarce resource, but the bulkhead is still needed: the scarce resource moves to connections, memory and the downstream&rsquo;s own capacity. A semaphore limiting concurrent calls is the bulkhead that still applies.</p>
+<h2 id="backpressure-and-load-shedding">Backpressure and load shedding<a class="heading-anchor" href="#backpressure-and-load-shedding" aria-label="Link to this section">#</a></h2>
+<p>When work arrives faster than a system can finish it, the excess must go somewhere. There are only three options: buffer it, slow the sender, or drop it.</p>
+<h3 id="unbounded-queues-hide-failure">Unbounded queues hide failure<a class="heading-anchor" href="#unbounded-queues-hide-failure" aria-label="Link to this section">#</a></h3>
+<p>A queue in front of an overloaded service grows without limit. Every request now waits behind all the earlier ones, latency climbs for everyone, and most requests time out at the client <strong>after</strong> the server has spent work on them. The server is fully busy doing work nobody will read. This state is called <strong>congestion collapse</strong>, and an unbounded queue is the usual cause.</p>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">Bound every queue</span></p>
+  <div class="callout__body"><p>Every queue, thread pool and buffer needs a maximum size. A bounded queue turns invisible overload into a visible rejection, which the caller can act on. An unbounded queue turns overload into latency for everyone and, eventually, an out-of-memory crash.</p></div>
+</aside><h3 id="backpressure">Backpressure<a class="heading-anchor" href="#backpressure" aria-label="Link to this section">#</a></h3>
+<p><strong>Backpressure</strong> pushes the overload signal back to the producer so it slows down. TCP flow control, Reactive Streams <code>request(n)</code>, a Kafka consumer that reads only as fast as it processes, and an HTTP <code>429</code> with <code>Retry-After</code> are all backpressure. It works when the producer can wait. Users clicking a button cannot, so user-facing services also need load shedding.</p>
+<h3 id="load-shedding">Load shedding<a class="heading-anchor" href="#load-shedding" aria-label="Link to this section">#</a></h3>
+<p><strong>Load shedding</strong> rejects some work early and cheaply so the rest completes on time. Rejecting a request costs microseconds; serving it badly costs the full work and still fails.</p>
+<p>Good load shedding is selective:</p>
+<ol>
+<li><strong>Shed by priority.</strong> Keep checkout, drop recommendations. Keep interactive traffic, defer batch jobs. Tag requests with a priority at the edge.</li>
+<li><strong>Shed by deadline.</strong> A request that has already waited longer than its caller&rsquo;s timeout is dropped from the queue without being processed.</li>
+<li><strong>Shed by concurrency, not by fixed rate.</strong> An adaptive limit (in the style of TCP Vegas or Netflix&rsquo;s concurrency-limits library) measures latency and lowers the concurrency limit as latency rises, finding the real capacity instead of guessing it.</li>
+<li><strong>Process newest first under overload.</strong> When a queue is long, the oldest requests have probably timed out already. Switching to LIFO under pressure serves requests that can still succeed.</li>
+</ol>
+<p>The <a href="/system-design/case-studies/flash-sale/">flash sale</a> case study applies this at the extreme: it sheds 99.8% of traffic at the edge so the inventory database sees only requests that can still buy something.</p>
+<h2 id="graceful-degradation-and-fallbacks">Graceful degradation and fallbacks<a class="heading-anchor" href="#graceful-degradation-and-fallbacks" aria-label="Link to this section">#</a></h2>
+<p>When a dependency is unavailable, the best response is often a smaller correct answer, not an error:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Dependency down</th>
+      <th>Degraded answer</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Recommendation service</td>
+      <td>Show best-sellers from a static list</td>
+    </tr>
+    <tr>
+      <td>Personalised pricing</td>
+      <td>Show the list price</td>
+    </tr>
+    <tr>
+      <td>Review counts</td>
+      <td>Hide the stars, keep the product page</td>
+    </tr>
+    <tr>
+      <td>Search</td>
+      <td>Serve the last cached results for popular queries</td>
+    </tr>
+    <tr>
+      <td>Fraud scoring</td>
+      <td>Allow small transactions, queue large ones for review</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>A fallback must be <strong>cheaper and more reliable than the thing it replaces</strong>. A fallback that calls another remote service can fail at the same time for the same reason. The safest fallbacks are static data, a local cache, or a sensible default. Decide each fallback as a product decision, too: allowing unscored payments during a fraud-service outage is a business risk someone must accept in advance.</p>
+<h2 id="silent-failure-modes">Silent failure modes<a class="heading-anchor" href="#silent-failure-modes" aria-label="Link to this section">#</a></h2>
+<p>The failures that do the most damage are the ones that do not page anyone. Each of these looks healthy on a typical dashboard:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Silent failure</th>
+      <th>What the dashboard shows</th>
+      <th>What users see</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Tail latency</strong></td>
+      <td>Average latency 40 ms, CPU at 20%</td>
+      <td>One request in a hundred takes 4 seconds</td>
+    </tr>
+    <tr>
+      <td><strong>Connection pool exhaustion</strong></td>
+      <td>Low CPU, low database load</td>
+      <td>Requests wait for a pool connection, then time out</td>
+    </tr>
+    <tr>
+      <td><strong>Retry hiding errors</strong></td>
+      <td>0.1% error rate</td>
+      <td>Every request takes three attempts and three times the latency</td>
+    </tr>
+    <tr>
+      <td><strong>Dead-letter queue filling</strong></td>
+      <td>Consumer lag zero</td>
+      <td>Orders silently not processed</td>
+    </tr>
+    <tr>
+      <td><strong>Stale cache after a failed refresh</strong></td>
+      <td>Cache hit rate 99%</td>
+      <td>Prices from yesterday</td>
+    </tr>
+    <tr>
+      <td><strong>Health check that checks nothing</strong></td>
+      <td>All instances healthy</td>
+      <td>Instances return errors for every real request</td>
+    </tr>
+    <tr>
+      <td><strong>Partial batch failure</strong></td>
+      <td>Job &ldquo;succeeded&rdquo;</td>
+      <td>3% of records skipped and never retried</td>
+    </tr>
+    <tr>
+      <td><strong>Clock skew</strong></td>
+      <td>Nothing</td>
+      <td>Tokens rejected, events out of order, TTLs wrong</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h3 id="why-the-api-is-slow-when-the-servers-look-healthy">Why the API is slow when the servers look healthy<a class="heading-anchor" href="#why-the-api-is-slow-when-the-servers-look-healthy" aria-label="Link to this section">#</a></h3>
+<p>The most common version is <strong>tail latency through fan-out</strong>. A page that calls 100 backends in parallel waits for the slowest. If each backend has a 1% chance of a slow response, the chance that at least one of the 100 is slow is:</p>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-text" data-lang="text"><span class="line"><span class="cl">P(at least one slow) = 1 − 0.99^100 ≈ 63%
+</span></span></code></pre></div><p>So a backend that is fast 99% of the time makes most page loads slow. CPU at 20% says nothing about this, because the time is spent waiting: on locks, on a full connection pool, on garbage collection pauses, on one overloaded shard, or on a noisy neighbour.</p>
+<p>Defences:</p>
+<ul>
+<li><strong>Measure percentiles, never averages.</strong> Track p50, p99 and p99.9 per endpoint and per dependency.</li>
+<li><strong>Hedged requests.</strong> If a read has not returned by the p95 latency, send the same request to a second replica and use whichever answers first. This cuts the tail at the cost of a few percent extra load. Only hedge idempotent reads.</li>
+<li><strong>Watch saturation, not utilisation.</strong> Pool wait time, queue depth, and threads blocked tell you about overload long before CPU does.</li>
+<li><strong>Make health checks real.</strong> A readiness check should exercise the critical path (can I get a database connection?) but must not call every dependency, or one failing dependency marks every instance unhealthy at once.</li>
+</ul>
+<aside class="callout callout--tip" role="note">
+  <p class="callout__title"><span class="callout__label">Tip</span><span class="callout__heading">Alert on symptoms, investigate with causes</span></p>
+  <div class="callout__body"><p>Alert on what users feel: error rate and latency percentiles at the edge, per critical journey. Use CPU, pool usage and queue depth to explain an alert, not to raise one. A symptom alert catches every silent failure in the table above; a cause alert catches only the causes someone predicted.</p></div>
+</aside><h2 id="putting-the-patterns-together">Putting the patterns together<a class="heading-anchor" href="#putting-the-patterns-together" aria-label="Link to this section">#</a></h2>
+<p>The patterns are layered around each outbound call in a fixed order. The order matters: the bulkhead should reject before a thread is committed, and the timeout must apply to each attempt, not to all retries combined.</p>
+<figure class="diagram" aria-label="Order of resilience wrappers around one outbound call"><figcaption class="diagram__title">Order of resilience wrappers around one outbound call</figcaption>
+  <pre class="mermaid">flowchart LR
+    R[Request] --&gt; BH{Bulkhead&lt;br/&gt;slot free?}
+    BH -- no --&gt; F[Fallback]
+    BH -- yes --&gt; CB{Circuit&lt;br/&gt;closed?}
+    CB -- no --&gt; F
+    CB -- yes --&gt; RT[Retry with&lt;br/&gt;backoff + budget]
+    RT --&gt; TO[Timeout&lt;br/&gt;per attempt]
+    TO --&gt; D[(Dependency)]
+    TO -- fails --&gt; RT
+    RT -- exhausted --&gt; F</pre>
+</figure>
+<div class="highlight"><pre tabindex="0" class="chroma"><code class="language-java" data-lang="java"><span class="line"><span class="cl"><span class="n">Supplier</span><span class="o">&lt;</span><span class="n">Quote</span><span class="o">&gt;</span><span class="w"> </span><span class="n">call</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">bankClient</span><span class="p">.</span><span class="na">quote</span><span class="p">(</span><span class="n">request</span><span class="p">);</span><span class="w">            </span><span class="c1">// per-attempt timeout set in the client</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="n">Supplier</span><span class="o">&lt;</span><span class="n">Quote</span><span class="o">&gt;</span><span class="w"> </span><span class="n">decorated</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Decorators</span><span class="p">.</span><span class="na">ofSupplier</span><span class="p">(</span><span class="n">call</span><span class="p">)</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">.</span><span class="na">withRetry</span><span class="p">(</span><span class="n">Retry</span><span class="p">.</span><span class="na">of</span><span class="p">(</span><span class="s">&#34;bank-api&#34;</span><span class="p">,</span><span class="w"> </span><span class="n">retryConfig</span><span class="p">))</span><span class="w">               </span><span class="c1">// backoff + jitter, idempotent only</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">.</span><span class="na">withCircuitBreaker</span><span class="p">(</span><span class="n">breaker</span><span class="p">)</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">.</span><span class="na">withBulkhead</span><span class="p">(</span><span class="n">Bulkhead</span><span class="p">.</span><span class="na">of</span><span class="p">(</span><span class="s">&#34;bank-api&#34;</span><span class="p">,</span><span class="w"> </span><span class="n">bulkheadConfig</span><span class="p">))</span><span class="w">      </span><span class="c1">// max 40 concurrent</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">.</span><span class="na">withFallback</span><span class="p">(</span><span class="n">List</span><span class="p">.</span><span class="na">of</span><span class="p">(</span><span class="n">CallNotPermittedException</span><span class="p">.</span><span class="na">class</span><span class="p">,</span><span class="w"> </span><span class="n">BulkheadFullException</span><span class="p">.</span><span class="na">class</span><span class="p">,</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">                              </span><span class="n">TimeoutException</span><span class="p">.</span><span class="na">class</span><span class="p">),</span><span class="w"> </span><span class="n">ex</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">Quote</span><span class="p">.</span><span class="na">unavailable</span><span class="p">())</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="w">        </span><span class="p">.</span><span class="na">decorate</span><span class="p">();</span><span class="w">
+</span></span></span></code></pre></div><h2 id="in-a-design-review">In a design review<a class="heading-anchor" href="#in-a-design-review" aria-label="Link to this section">#</a></h2>
+<aside class="callout callout--review" role="note">
+  <p class="callout__title"><span class="callout__label">Review tip</span><span class="callout__heading">Where resilience questions come from</span></p>
+  <div class="callout__body"><p>After you draw an architecture, a reviewer picks an arrow and asks &ldquo;what if this is slow?&rdquo; Answer in order: a timeout from the latency percentiles, a retry only if the call is idempotent, a circuit breaker so callers fail fast, a bulkhead so the failure stays local, and the degraded answer the user sees. Then name the metric that would tell you it happened.</p></div>
+</aside><p>Useful numbers to say out loud:</p>
+<ul>
+<li>Timeout: just above the dependency&rsquo;s p99.9.</li>
+<li>Retries: 2 to 3 attempts, full jitter, a budget of about 10% extra load.</li>
+<li>Breaker: open at about 50% failures over a window of at least 20 calls; half-open after 10 to 60 seconds.</li>
+<li>Fan-out tail: <code>1 − (1 − p)^n</code> — 100 calls at 1% each gives about 63%.</li>
+</ul>
+<h2 id="common-mistakes">Common mistakes<a class="heading-anchor" href="#common-mistakes" aria-label="Link to this section">#</a></h2>
+<aside class="callout callout--mistake" role="note">
+  <p class="callout__title"><span class="callout__label">Common mistake</span><span class="callout__heading">Retrying non-idempotent writes</span></p>
+  <div class="callout__body"><p>A timed-out write may have succeeded. Retrying it without an idempotency key creates duplicate orders, double charges and duplicate emails. Make the operation idempotent first, then retry it.</p></div>
+</aside><ul>
+<li><strong>No timeout</strong>, or the library&rsquo;s default of infinity.</li>
+<li><strong>Retrying at every layer</strong>, which multiplies load on the failing service.</li>
+<li><strong>Backoff without jitter</strong>, which synchronises clients into waves.</li>
+<li><strong>One circuit breaker shared across shards or endpoints</strong>, so one bad partition blocks the healthy ones.</li>
+<li><strong>Unbounded queues and thread pools</strong>, which convert overload into latency and memory exhaustion.</li>
+<li><strong>A fallback that calls another remote service</strong> and fails for the same reason.</li>
+<li><strong>Dashboards built on averages</strong>, which hide every tail-latency problem.</li>
+</ul>
+<h2 id="quick-check">Quick check<a class="heading-anchor" href="#quick-check" aria-label="Link to this section">#</a></h2>
+<p><strong>Why is a slow dependency more dangerous than one that is down?</strong>
+A down dependency fails fast and frees the caller. A slow one holds threads and connections for the full timeout, so the caller runs out of resources and fails for every request, including those that do not use the dependency.</p>
+<p><strong>Why add jitter to exponential backoff?</strong>
+Without it, clients that failed together retry together, in synchronised waves that keep the server overloaded.</p>
+<p><strong>What is a retry budget?</strong>
+A cap on retries as a fraction of normal traffic. Retries help during isolated failures and stop automatically during a real outage.</p>
+<p><strong>What does a circuit breaker&rsquo;s half-open state do?</strong>
+It lets a few trial calls through after a wait. Success closes the breaker; failure opens it again.</p>
+<p><strong>Why does a page that fans out to 100 backends often feel slow when each backend is fast 99% of the time?</strong>
+The page waits for the slowest call, and <code>1 − 0.99^100 ≈ 63%</code> of pages hit at least one slow response.</p>
+<p><strong>When should you shed load instead of queueing it?</strong>
+When the work cannot wait: queued user requests time out at the client while the server still spends effort on them. Reject early and cheaply instead.</p>
+<h2 id="related-topics">Related topics<a class="heading-anchor" href="#related-topics" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><a href="/system-design/building-blocks/api-design/">API Design: REST, gRPC, GraphQL, Pagination and Idempotency</a></li>
+<li><a href="/system-design/building-blocks/message-queues-and-delivery-semantics/">Message Queues and Delivery Semantics</a></li>
+<li><a href="/system-design/case-studies/rate-limiter/">Designing a Rate Limiter</a></li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/microservices/reliability/circuit-breakers-and-resilience4j/" rel="noopener">Circuit Breakers and Resilience4j</a></li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/microservices/reliability/idempotency/" rel="noopener">Idempotency</a></li>
+<li><a href="https://samirsahoo.github.io/design-patterns-hub/data-systems/distributed-systems-faults/" rel="noopener">The Trouble with Distributed Systems</a></li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Michael T. Nygard. <em>Release It! Design and Deploy Production-Ready Software</em>, 2nd ed. Pragmatic Bookshelf, 2018: stability patterns and anti-patterns.</li>
+<li>Jeffrey Dean and Luiz André Barroso. &ldquo;The Tail at Scale.&rdquo; <em>Communications of the ACM</em> 56(2), 2013.</li>
+<li>Marc Brooker. &ldquo;Exponential Backoff and Jitter.&rdquo; AWS Architecture Blog, 2015.</li>
+<li>Betsy Beyer et al. <em>Site Reliability Engineering</em>. O&rsquo;Reilly, 2016: chapters 21 (handling overload) and 22 (addressing cascading failures).</li>
+<li><a href="https://resilience4j.readme.io/" rel="noopener">Resilience4j documentation</a>.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/deployment-strategies/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Deployment strategies</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/rate-limiter/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Rate Limiter</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/case-studies/flash-sale/">
+        <span class="card__eyebrow">System Design Case Studies</span>
+        <span class="card__title">Flash Sale</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/cap-theorem-and-pacelc/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">CAP and PACELC</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/system-design/building-blocks/consistent-hashing/">
+        <span class="card__eyebrow">System Design Building Blocks</span>
+        <span class="card__title">Consistent hashing</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/system-design/building-blocks/probabilistic-data-structures/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">Probabilistic data structures</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/system-design/building-blocks/api-design/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">API design</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#why-distributed-systems-fail-differently">Why distributed systems fail differently</a></li>
+    <li><a href="#timeouts-the-pattern-everything-else-depends-on">Timeouts: the pattern everything else depends on</a>
+      <ul>
+        <li><a href="#choosing-a-value">Choosing a value</a></li>
+        <li><a href="#deadline-propagation">Deadline propagation</a></li>
+      </ul>
+    </li>
+    <li><a href="#retries-useful-and-the-most-common-cause-of-self-inflicted-outages">Retries: useful, and the most common cause of self-inflicted outages</a>
+      <ul>
+        <li><a href="#retry-only-what-is-safe-and-likely-to-succeed">Retry only what is safe and likely to succeed</a></li>
+        <li><a href="#exponential-backoff-with-jitter">Exponential backoff with jitter</a></li>
+        <li><a href="#retry-amplification-and-retry-budgets">Retry amplification and retry budgets</a></li>
+      </ul>
+    </li>
+    <li><a href="#circuit-breakers">Circuit breakers</a></li>
+    <li><a href="#bulkheads">Bulkheads</a></li>
+    <li><a href="#backpressure-and-load-shedding">Backpressure and load shedding</a>
+      <ul>
+        <li><a href="#unbounded-queues-hide-failure">Unbounded queues hide failure</a></li>
+        <li><a href="#backpressure">Backpressure</a></li>
+        <li><a href="#load-shedding">Load shedding</a></li>
+      </ul>
+    </li>
+    <li><a href="#graceful-degradation-and-fallbacks">Graceful degradation and fallbacks</a></li>
+    <li><a href="#silent-failure-modes">Silent failure modes</a>
+      <ul>
+        <li><a href="#why-the-api-is-slow-when-the-servers-look-healthy">Why the API is slow when the servers look healthy</a></li>
+      </ul>
+    </li>
+    <li><a href="#putting-the-patterns-together">Putting the patterns together</a></li>
+    <li><a href="#in-a-design-review">In a design review</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#quick-check">Quick check</a></li>
+    <li><a href="#related-topics">Related topics</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">System Design Knowledge Hub</p>
+      <p>Frame the problem. Size it. Defend the design.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/system-design/about/">About &amp; conventions</a></li><li><a href="/system-design/tags/">All tags</a></li>
+      <li><a href="/system-design/index.xml">RSS feed</a></li>
+      <li><a href="/system-design/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Java examples target Java 21 LTS.</p>
+  </div>
+</footer>
+
+<script src="/system-design/js/main.min.7df302013800cdf0ad85b3a99cc18168c11c0c335fe58af84892ff9d9a263710.js" defer></script>
+<script src="/system-design/js/vendor/mermaid.min.js" defer></script>
+<script src="/system-design/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+  <script src="/assets/protect.js" defer></script>
+</body>
+</html>
