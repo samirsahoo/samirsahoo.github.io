@@ -1,0 +1,825 @@
+<!doctype html>
+<html lang="en-US">
+<head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="copyright" content="&copy; 2026 Samir Kumar Sahoo (https://github.com/samirsahoo). All rights reserved.">
+<meta name="author" content="Samir Kumar Sahoo">
+<title>Classic RAG vs GraphRAG vs Agentic RAG: Choosing the Right Design · Enterprise AI &amp; Agentic AI Knowledge Hub</title>
+<meta name="description" content="Two independent design axes, index shape and control flow, explain the three RAG families. Covers flows and a reference architecture for each, a side-by-side comparison of cost, latency and failure modes, how to combine them, and a decision guide.">
+<link rel="canonical" href="https://samirsahoo.github.io/enterprise-ai/rag/classic-vs-graphrag-vs-agentic/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1419" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="Enterprise AI &amp; Agentic AI Knowledge Hub">
+<meta property="og:title" content="Classic RAG vs GraphRAG vs Agentic RAG: Choosing the Right Design">
+<meta property="og:description" content="Two independent design axes, index shape and control flow, explain the three RAG families. Covers flows and a reference architecture for each, a side-by-side comparison of cost, latency and failure modes, how to combine them, and a decision guide.">
+<meta property="og:url" content="https://samirsahoo.github.io/enterprise-ai/rag/classic-vs-graphrag-vs-agentic/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Classic RAG vs GraphRAG vs Agentic RAG: Choosing the Right Design">
+<meta name="twitter:description" content="Two independent design axes, index shape and control flow, explain the three RAG families. Covers flows and a reference architecture for each, a side-by-side comparison of cost, latency and failure modes, how to combine them, and a decision guide.">
+<meta name="keywords" content="rag, graphrag, agentic-ai, architecture">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TechArticle","author":{"@type":"Organization","name":"Samir Kumar Sahoo"},"dateModified":"2026-12-17","description":"Two independent design axes, index shape and control flow, explain the three RAG families. Covers flows and a reference architecture for each, a side-by-side comparison of cost, latency and failure modes, how to combine them, and a decision guide.","headline":"Classic RAG vs GraphRAG vs Agentic RAG: Choosing the Right Design","inLanguage":"en","isAccessibleForFree":true,"keywords":"rag, graphrag, agentic-ai, architecture","proficiencyLevel":"Advanced","publisher":{"@type":"Organization","name":"Enterprise AI \u0026 Agentic AI Knowledge Hub"},"url":"https://samirsahoo.github.io/enterprise-ai/rag/classic-vs-graphrag-vs-agentic/"}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://samirsahoo.github.io/enterprise-ai/","name":"Enterprise AI \u0026 Agentic AI Knowledge Hub","position":1},{"@type":"ListItem","item":"https://samirsahoo.github.io/enterprise-ai/rag/","name":"2 · RAG \u0026 GraphRAG","position":2},{"@type":"ListItem","item":"https://samirsahoo.github.io/enterprise-ai/rag/classic-vs-graphrag-vs-agentic/","name":"Classic vs GraphRAG vs agentic","position":3}]}
+</script>
+
+<link rel="icon" href="/enterprise-ai/favicon.svg" type="image/svg+xml">
+<script>(function(){try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}})();</script>
+<link rel="stylesheet" href="/enterprise-ai/css/site.min.90b582461dc18501830b01ee3f447d0a40aacbcb1bc9a0ddba86763cd9f2ba6f.css" integrity="sha256-kLWCRh3BhQGDCwHuP0R9CkCqy8sbyaDduoZ2PNnyum8=">
+<noscript><style>.sidebar{display:block!important;position:static!important;transform:none!important}.theme-toggle,.search,.nav-toggle{display:none!important}</style></noscript>
+
+</head>
+<body class="kind-page section-rag">
+  <a class="skip-link" href="#main">Skip to content</a><header class="site-header">
+  <div class="site-header__inner">
+    <button class="nav-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <a class="brand" href="/enterprise-ai/" aria-label="Enterprise AI &amp; Agentic AI Knowledge Hub home">
+      <svg class="brand__mark" aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="2" y="2" width="28" height="28" rx="6" fill="var(--accent)"/><path d="M10 11 16 8l6 3M10 11v10M22 11v10M10 21l6 3 6-3M16 8v16M10 11l12 10M22 11 10 21" stroke="var(--accent-contrast)" stroke-width="1.6" stroke-linecap="round" fill="none"/><circle cx="16" cy="16" r="2.6" fill="var(--accent-contrast)"/></svg>
+      <span class="brand__text"><span class="brand__name">Enterprise AI &amp; Agentic AI</span> <span class="brand__sub">Knowledge Hub</span></span>
+    </a>
+    <form class="search" role="search" action="/enterprise-ai/search/" method="get" data-index="/enterprise-ai/search-index.json">
+      <label class="visually-hidden" for="search-input">Search the handbook</label>
+      <input id="search-input" class="search__input" type="search" name="q" placeholder="Search…" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false" role="combobox">
+      <kbd class="search__hint" aria-hidden="true">/</kbd>
+      <div id="search-results" class="search__results" role="listbox" hidden></div>
+    </form>
+    <nav class="top-nav" aria-label="Site">
+      <a href="/enterprise-ai/learning-paths/">Learning paths</a>
+      <a href="/enterprise-ai/glossary/">Glossary</a>
+      <a href="/enterprise-ai/about/">About</a>
+      <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle color theme">
+        <svg class="icon-sun" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+  <div class="layout">
+<nav id="sidebar" class="sidebar" aria-label="Topics">
+  <div class="sidebar__inner">
+    <ul class="nav-tree">
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/enterprise-ai/learning-paths/">Learning Paths</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/enterprise-ai/learning-paths/ai-architect/">AI Architect Learning Path</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/enterprise-ai/foundations/">1 · LLM Foundations</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/enterprise-ai/foundations/ai-engineering-fundamentals/">AI engineering fundamentals</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/foundations/how-llms-work/">How LLMs work</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/foundations/training-and-sampling/">Training, scaling &amp; sampling</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/foundations/inference-and-serving/">Inference, latency &amp; cost</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/foundations/inference-optimization/">Inference optimisation</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/foundations/prompt-engineering/">Prompt &amp; context engineering</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/foundations/customizing-models/">Prompting vs RAG vs fine-tuning</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/foundations/finetuning-in-depth/">Fine-tuning in depth</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/foundations/dataset-engineering/">Dataset engineering</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/foundations/evaluation-methodology/">Evaluation methodology</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/foundations/evaluating-ai-systems/">Evaluating AI systems</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/foundations/model-selection/">Model selection</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/foundations/enterprise-ai-stack/">Enterprise AI stack</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/foundations/ai-engineering-architecture/">AI engineering architecture</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/foundations/user-feedback/">User feedback</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/foundations/on-prem-and-hybrid-deployment/">On-prem &amp; hybrid deployment</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/foundations/llmops/">LLMOps &amp; observability</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/foundations/genai-adoption-strategy/">GenAI adoption strategy</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/foundations/financial-services-hybrid-ai/">Hybrid AI in financial services</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item is-active-branch">
+  <details open>
+    <summary>
+      <a href="/enterprise-ai/rag/">2 · RAG &amp; GraphRAG</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/enterprise-ai/rag/rag-fundamentals/">RAG fundamentals</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/rag/chunking-and-embeddings/">Chunking &amp; embeddings</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/rag/vector-databases/">Vector databases</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/rag/advanced-retrieval/">Advanced retrieval</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/rag/graphrag/">GraphRAG</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/rag/classic-vs-graphrag-vs-agentic/" aria-current="page">Classic vs GraphRAG vs agentic</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/rag/rag-evaluation/">RAG evaluation</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/rag/case-study-knowledge-assistant/">Case study: knowledge assistant</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/enterprise-ai/agentic-ai/">3 · Agentic AI &amp; MCP</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/enterprise-ai/agentic-ai/what-is-an-agent/">What is an agent?</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/agentic-ai/agentic-progression-and-spar/">Levels, SPAR &amp; keystones</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/agentic-ai/tool-calling/">Tool calling</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/agentic-ai/agent-planning-and-failure-modes/">Planning &amp; failure modes</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/agentic-ai/model-context-protocol/">MCP</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/agentic-ai/agentic-workflow-patterns/">Workflow &amp; agent patterns</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/agentic-ai/multi-agent-systems/">Multi-agent systems</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/agentic-ai/agent-memory-and-state/">Memory &amp; state</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/agentic-ai/agent-reliability-and-evaluation/">Reliability &amp; evaluation</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/agentic-ai/agent-protocols/">Agent protocol stack</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/agentic-ai/agent-harness-and-skills/">Harnesses &amp; skills</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/agentic-ai/computer-use-agents/">Computer-use agents</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/agentic-ai/agent-identity-and-access/">Agent identity &amp; access</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/agentic-ai/agentic-ai-strategy/">Agentic AI strategy</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/agentic-ai/agent-building-playbook/">Agent building playbook</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/agentic-ai/case-study-support-agent/">Case study: support agent</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/enterprise-ai/spring-ai-governance/">4 · Spring AI &amp; Governance</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/enterprise-ai/spring-ai-governance/spring-ai-fundamentals/">Spring AI fundamentals</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/spring-ai-governance/spring-ai-rag/">Spring AI RAG</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/spring-ai-governance/spring-ai-tools-mcp-memory/">Spring AI tools, MCP &amp; memory</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/spring-ai-governance/spring-ai-production/">Spring AI in production</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/spring-ai-governance/ai-security/">AI security</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/spring-ai-governance/ai-governance/">AI governance</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/enterprise-ai/agent-frameworks/">5 · Agent Frameworks</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/enterprise-ai/agent-frameworks/framework-landscape/">Framework landscape</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/agent-frameworks/python-typescript-frameworks/">Python &amp; TypeScript frameworks</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/agent-frameworks/jvm-agent-frameworks/">JVM &amp; .NET frameworks</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/agent-frameworks/managed-agent-platforms/">Managed platforms</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/enterprise-ai/claude/">6 · Claude for Engineering</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/enterprise-ai/claude/claude-models-and-selection/">Claude models &amp; selection</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/claude/claude-api-for-developers/">Claude API for builders</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/claude/claude-code-in-practice/">Claude Code in practice</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/claude/claude-code-best-practices-cheatsheet/">Cheatsheet: best practices</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/claude/claude-code-commands-cheatsheet/">Cheatsheet: commands</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/claude/claude-code-hooks-reference/">Reference: hooks</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/claude/claude-code-settings-reference/">Reference: settings</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/claude/claude-code-skills-reference/">Reference: skills</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/claude/claude-code-subagents-reference/">Reference: sub-agents</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/claude/claude-code-mcp-reference/">Reference: MCP</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/claude/claude-code-plugins-reference/">Reference: plugins</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/claude/claude-code-output-styles-and-status-line/">Reference: output styles &amp; status line</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/claude/claude-agent-sdk/">Claude Agent SDK</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/claude/claude-code-automation-and-parallel-work/">Automation &amp; parallel work</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/claude/claude-code-for-teams/">Claude Code for teams</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/claude/claude-code-troubleshooting/">Troubleshooting</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/claude/claude-across-the-sdlc/">Claude across the SDLC</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/claude/using-claude-intelligently/">Using Claude intelligently</a></li>
+    </ul>
+  </details>
+</li>
+
+<li class="nav-tree__item">
+  <details>
+    <summary>
+      <a href="/enterprise-ai/review/">Review</a>
+    </summary>
+    <ul>
+      <li class="nav-tree__item"><a href="/enterprise-ai/review/architecture-review-framework/">Architecture review framework</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/review/review-questions/">Review questions</a></li>
+      <li class="nav-tree__item"><a href="/enterprise-ai/review/quick-reference/">Quick reference</a></li>
+    </ul>
+  </details>
+</li>
+
+    </ul>
+  </div>
+</nav>
+<div class="sidebar-backdrop" hidden></div>
+
+    <main id="main" class="main" tabindex="-1">
+<div class="page-grid has-toc">
+  <article class="article" itemscope itemtype="https://schema.org/TechArticle">
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/enterprise-ai/">Home</a></li>
+    <li><a href="/enterprise-ai/rag/">2 · RAG &amp; GraphRAG</a></li>
+    <li><span aria-current="page">Classic vs GraphRAG vs agentic</span></li>
+  </ol>
+</nav>
+
+    <header class="article__header">
+      <h1 itemprop="headline">Classic RAG vs GraphRAG vs Agentic RAG: Choosing the Right Design</h1><p class="article__lede" itemprop="description">Two independent design axes, index shape and control flow, explain the three RAG families. Covers flows and a reference architecture for each, a side-by-side comparison of cost, latency and failure modes, how to combine them, and a decision guide.</p>
+<ul class="article-meta" aria-label="Article details">
+  <li><span class="badge badge--advanced">Advanced</span></li>
+  <li>15 min read</li>
+  <li>Reviewed <time datetime="2026-12-17">December 17, 2026</time></li>
+  <li class="article-meta__tags"><a class="tag" href="/enterprise-ai/tags/rag/">#Rag</a><a class="tag" href="/enterprise-ai/tags/graphrag/">#Graphrag</a><a class="tag" href="/enterprise-ai/tags/agentic-ai/">#Agentic-Ai</a><a class="tag" href="/enterprise-ai/tags/architecture/">#Architecture</a>
+  </li>
+</ul>
+
+    </header>
+<aside class="prereqs" aria-label="Prerequisites">
+  <strong>Before you read:</strong>
+  <a href="/enterprise-ai/rag/rag-fundamentals/">RAG fundamentals</a>, <a href="/enterprise-ai/rag/advanced-retrieval/">Advanced retrieval</a>, <a href="/enterprise-ai/rag/graphrag/">GraphRAG</a>
+</aside>
+
+    <details class="toc toc--inline">
+      <summary>On this page</summary>
+      <nav>
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#the-two-axis-model">The two-axis model</a></li>
+    <li><a href="#classic-rag">Classic RAG</a>
+      <ul>
+        <li><a href="#how-it-works">How it works</a></li>
+        <li><a href="#strengths-and-limits">Strengths and limits</a></li>
+      </ul>
+    </li>
+    <li><a href="#graphrag">GraphRAG</a>
+      <ul>
+        <li><a href="#how-it-works-1">How it works</a></li>
+        <li><a href="#strengths-and-limits-1">Strengths and limits</a></li>
+      </ul>
+    </li>
+    <li><a href="#agentic-rag">Agentic RAG</a>
+      <ul>
+        <li><a href="#how-it-works-2">How it works</a></li>
+        <li><a href="#common-agentic-patterns">Common agentic patterns</a></li>
+        <li><a href="#strengths-and-limits-2">Strengths and limits</a></li>
+      </ul>
+    </li>
+    <li><a href="#side-by-side-comparison">Side-by-side comparison</a></li>
+    <li><a href="#reference-architecture-one-platform-three-paths">Reference architecture: one platform, three paths</a></li>
+    <li><a href="#choosing-a-decision-guide">Choosing: a decision guide</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#review-questions">Review questions</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+    </details>
+    <div class="prose" itemprop="articleBody">
+      <h2 id="simple-definition">Simple definition<a class="heading-anchor" href="#simple-definition" aria-label="Link to this section">#</a></h2>
+<p>The three names do not describe three competing products. They describe changes on <strong>two separate axes</strong> of one design:</p>
+<ul>
+<li><strong>Classic RAG</strong> is the baseline. It uses an index of text chunks and retrieves from it once per question.</li>
+<li><strong>GraphRAG</strong> changes the <strong>index</strong>. Besides chunks, it stores entities, the relationships between them and summaries of related groups of entities.</li>
+<li><strong>Agentic RAG</strong> changes the <strong>control flow</strong>. A model decides what to retrieve, from which source, how many times, and when it has enough evidence to stop.</li>
+</ul>
+<p>Because the axes are independent, you can combine them. For example, an agent can use a graph index as one of its tools.</p>
+<aside class="callout callout--key" role="note">
+  <p class="callout__title"><span class="callout__label">Key concept</span><span class="callout__heading">The one idea to keep</span></p>
+  <div class="callout__body"><p>If the answer depends on <strong>relationships across documents</strong>, you have an <em>index</em> problem, and GraphRAG is the fix. If the answer needs <strong>several lookups, a plan, or a check of what was found</strong>, you have a <em>control-flow</em> problem, and an agent is the fix. An agent on a weak index does not fix retrieval. It reaches the same wrong answer, only more slowly and at higher cost.</p></div>
+</aside><h2 id="the-two-axis-model">The two-axis model<a class="heading-anchor" href="#the-two-axis-model" aria-label="Link to this section">#</a></h2>
+<figure class="diagram" aria-label="Index shape vs control flow"><figcaption class="diagram__title">Index shape vs control flow</figcaption>
+  <pre class="mermaid">quadrantChart
+    title RAG designs on two axes
+    x-axis &#34;Single pass&#34; --&gt; &#34;Agent loop&#34;
+    y-axis &#34;Chunk index&#34; --&gt; &#34;Graph index&#34;
+    quadrant-1 &#34;Agentic GraphRAG&#34;
+    quadrant-2 &#34;GraphRAG&#34;
+    quadrant-3 &#34;Classic RAG&#34;
+    quadrant-4 &#34;Agentic RAG&#34;</pre>
+</figure>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      <th><strong>Single retrieval pass</strong></th>
+      <th><strong>Agent-controlled loop</strong></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Chunk index</strong></td>
+      <td>Classic RAG, including advanced RAG with hybrid search and reranking</td>
+      <td>Agentic RAG</td>
+    </tr>
+    <tr>
+      <td><strong>Graph + chunk index</strong></td>
+      <td>GraphRAG (local, global or DRIFT search)</td>
+      <td>Agentic GraphRAG: the graph is one of several tools</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>Every variant still has the same four parts: a <strong>knowledge source</strong>, an <strong>index</strong>, a <strong>retrieval step</strong> and a <strong>generation step</strong>. Only the shape of the index and the shape of retrieval change.</p>
+<figure class="diagram" aria-label="The four parts every RAG variant shares"><figcaption class="diagram__title">The four parts every RAG variant shares</figcaption>
+  <pre class="mermaid">flowchart LR
+    KS[&#34;Knowledge source&lt;br/&gt;docs, tickets, contracts, DBs&#34;] --&gt; IX[&#34;Index&lt;br/&gt;chunks or graph&#34;]
+    IX --&gt; RT[&#34;Retrieval&lt;br/&gt;one pass or loop&#34;]
+    Q[&#34;Question&#34;] --&gt; RT
+    RT --&gt; GN[&#34;Generation&lt;br/&gt;grounded answer + citations&#34;]</pre>
+</figure>
+<h2 id="classic-rag">Classic RAG<a class="heading-anchor" href="#classic-rag" aria-label="Link to this section">#</a></h2>
+<h3 id="how-it-works">How it works<a class="heading-anchor" href="#how-it-works" aria-label="Link to this section">#</a></h3>
+<p>Classic RAG has an offline <strong>ingestion</strong> flow and an online <strong>query</strong> flow. Both must use the <strong>same embedding model</strong>. If they differ, the question and the chunks are embedded in different vector spaces and similarity search returns noise.</p>
+<figure class="diagram" aria-label="Classic RAG: ingestion and query"><figcaption class="diagram__title">Classic RAG: ingestion and query</figcaption>
+  <pre class="mermaid">flowchart TB
+    subgraph ING[&#34;Ingestion — offline&#34;]
+        direction LR
+        D[&#34;Documents&#34;] --&gt; P[&#34;Parse &amp; clean&#34;] --&gt; CH[&#34;Chunk&lt;br/&gt;+ title, heading, neighbours&#34;]
+        CH --&gt; EM[&#34;Embed&lt;br/&gt;model E&#34;]
+        EM --&gt; VDB[(&#34;Vector store&lt;br/&gt;vector + text + metadata&#34;)]
+    end
+    subgraph QRY[&#34;Query — per request&#34;]
+        direction LR
+        Q[&#34;Question&#34;] --&gt; QT[&#34;Rewrite / expand&#34;] --&gt; QE[&#34;Embed&lt;br/&gt;same model E&#34;]
+        QE --&gt; HS[&#34;Hybrid search&lt;br/&gt;vector + BM25&#34;]
+        HS --&gt; ACL[&#34;ACL &amp; metadata filter&#34;]
+        ACL --&gt; RR[&#34;Rerank&lt;br/&gt;~50 → ~5&#34;]
+        RR --&gt; PR[&#34;Assemble prompt&lt;br/&gt;source-labelled chunks&#34;]
+        PR --&gt; LLM[&#34;LLM: answer&lt;br/&gt;with chunk citations&#34;]
+    end
+    VDB -.-&gt; HS</pre>
+</figure>
+<p>The components that matter most:</p>
+<ul>
+<li><strong>Chunking.</strong> Chunks that are too small lose their context. Chunks that are too large blur the embedding and waste prompt space. Put the document title and section heading in every chunk, and keep links to neighbouring chunks so you can widen the context later. That often helps more than a new embedding model. See <a href="/enterprise-ai/rag/chunking-and-embeddings/">chunking and embeddings</a>.</li>
+<li><strong>Hybrid search.</strong> Dense vectors match meaning, and BM25 matches exact terms such as product codes. Merge the two result lists with reciprocal rank fusion (RRF).</li>
+<li><strong>Permission filtering.</strong> Filter by tenant and access level <em>before</em> any text reaches the model. This is a security control, not a quality tweak.</li>
+<li><strong>Reranking.</strong> Retrieve wide and rerank narrow, for example 50 candidates down to 5. This raises quality and adds tens to hundreds of milliseconds.</li>
+<li><strong>Prompt assembly.</strong> Label each chunk with its source and tell the model to say so when the context lacks the answer. Order matters: models make less use of material in the middle of a long context.</li>
+<li><strong>Citations.</strong> Ask for chunk IDs so the UI can show sources and evaluation can check that each claim is supported.</li>
+</ul>
+<h3 id="strengths-and-limits">Strengths and limits<a class="heading-anchor" href="#strengths-and-limits" aria-label="Link to this section">#</a></h3>
+<p>Classic RAG is strong when the answer sits in <strong>one or a few passages</strong>: documentation search, policy questions, FAQs and knowledge-base lookups. It makes one retrieval and one model call, so cost and latency are low and predictable.</p>
+<p>It is weak on <strong>multi-hop</strong> questions. Take <em>&ldquo;Which projects does the manager of the delayed team also lead?&rdquo;</em> The chunk that names the manager does not look like the question, so top-k similarity misses it. It is also weak on <strong>global</strong> questions such as <em>&ldquo;What are the main themes in 5,000 complaints?&rdquo;</em>, where no five chunks can stand for the whole corpus.</p>
+<h2 id="graphrag">GraphRAG<a class="heading-anchor" href="#graphrag" aria-label="Link to this section">#</a></h2>
+<h3 id="how-it-works-1">How it works<a class="heading-anchor" href="#how-it-works-1" aria-label="Link to this section">#</a></h3>
+<p>GraphRAG adds a second, structured index next to the chunks. An LLM reads every chunk and extracts entities and relationships. Duplicate entities are merged, the graph is clustered into communities, and each community gets an LLM-written summary. For the build steps in detail, see <a href="/enterprise-ai/rag/graphrag/">GraphRAG and knowledge graphs</a>.</p>
+<figure class="diagram" aria-label="GraphRAG: indexing and query"><figcaption class="diagram__title">GraphRAG: indexing and query</figcaption>
+  <pre class="mermaid">flowchart TB
+    subgraph IDX[&#34;Indexing — offline, LLM-heavy&#34;]
+        direction LR
+        D[&#34;Documents&#34;] --&gt; CH[&#34;Chunk&#34;]
+        CH --&gt; EX[&#34;LLM extracts&lt;br/&gt;entities + relations&lt;br/&gt;against a schema&#34;]
+        EX --&gt; ER[&#34;Entity resolution&lt;br/&gt;merge duplicates&#34;]
+        ER --&gt; KG[(&#34;Knowledge graph&#34;)]
+        KG --&gt; CD[&#34;Community detection&lt;br/&gt;Leiden, hierarchical&#34;]
+        CD --&gt; SUM[&#34;LLM summarises&lt;br/&gt;each community&#34;]
+        CH --&gt; VEC[(&#34;Chunk + entity&lt;br/&gt;embeddings&#34;)]
+    end
+    subgraph QRY[&#34;Query — choose a mode&#34;]
+        direction LR
+        Q[&#34;Question&#34;] --&gt; MODE{&#34;Specific entity&lt;br/&gt;or whole corpus?&#34;}
+        MODE --&gt;|&#34;entity&#34;| LS[&#34;Local search&lt;br/&gt;match entities, expand 1–2 hops,&lt;br/&gt;collect chunks + relations&#34;]
+        MODE --&gt;|&#34;corpus&#34;| GS[&#34;Global search&lt;br/&gt;map-reduce over&lt;br/&gt;community summaries&#34;]
+        MODE --&gt;|&#34;both&#34;| DS[&#34;DRIFT search&lt;br/&gt;start from summaries,&lt;br/&gt;drill down locally&#34;]
+        LS --&gt; ANS[&#34;LLM answer&lt;br/&gt;citing chunks and paths&#34;]
+        GS --&gt; ANS
+        DS --&gt; ANS
+    end
+    KG -.-&gt; LS
+    VEC -.-&gt; LS
+    SUM -.-&gt; GS
+    SUM -.-&gt; DS</pre>
+</figure>
+<p>The multi-hop question above becomes a <strong>graph traversal</strong> rather than a similarity guess:</p>
+<figure class="diagram" aria-label="Multi-hop answered by traversal"><figcaption class="diagram__title">Multi-hop answered by traversal</figcaption>
+  <pre class="mermaid">flowchart LR
+    Q[&#34;&#39;Which projects does the manager&lt;br/&gt;of the delayed team also lead?&#39;&#34;] --&gt; T[&#34;Team: Payments Core&lt;br/&gt;status = delayed&#34;]
+    T --&gt;|&#34;MANAGED_BY&#34;| M[&#34;Person: R. Iyer&#34;]
+    M --&gt;|&#34;LEADS&#34;| P1[&#34;Project: Ledger v2&#34;]
+    M --&gt;|&#34;LEADS&#34;| P2[&#34;Project: FX Gateway&#34;]</pre>
+</figure>
+<h3 id="strengths-and-limits-1">Strengths and limits<a class="heading-anchor" href="#strengths-and-limits-1" aria-label="Link to this section">#</a></h3>
+<ul>
+<li><strong>Strong on</strong> relationships, multi-hop chains, aggregation (&ldquo;all owners of systems that process card data&rdquo;) and corpus-wide themes. Answers can cite the <em>path</em> as well as the chunks, which helps explain them.</li>
+<li><strong>Indexing is expensive.</strong> Classic GraphRAG makes LLM calls over every chunk, then more for summaries. Updates are harder, because new documents can change entities, edges and communities.</li>
+<li><strong>Extraction errors spread.</strong> A missing or wrong edge silently breaks every traversal that needs it. A schema, entity resolution and evaluation are required, not optional.</li>
+<li><strong>Cheaper variants exist.</strong> Microsoft reports that <strong>LazyGraphRAG</strong> defers summarisation to query time. In Microsoft&rsquo;s own benchmarks, its indexing cost matches vector RAG, which is about 0.1% of full GraphRAG, and its global-query cost is far below GraphRAG global search. Treat these as vendor figures and test them on your own corpus. <strong>LightRAG</strong> takes a similar low-cost, incremental approach.</li>
+</ul>
+<h2 id="agentic-rag">Agentic RAG<a class="heading-anchor" href="#agentic-rag" aria-label="Link to this section">#</a></h2>
+<h3 id="how-it-works-2">How it works<a class="heading-anchor" href="#how-it-works-2" aria-label="Link to this section">#</a></h3>
+<p>In agentic RAG, retrieval becomes a <strong>tool</strong> that an <a href="/enterprise-ai/agentic-ai/what-is-an-agent/">agent</a> calls in a loop. The agent plans, calls tools, reads the results, and decides whether to search again, switch sources or answer. Retrieval tools can include vector search, a graph query, SQL, an API or the web.</p>
+<figure class="diagram" aria-label="Agentic RAG: the plan–act–observe–check loop"><figcaption class="diagram__title">Agentic RAG: the plan–act–observe–check loop</figcaption>
+  <pre class="mermaid">flowchart TB
+    Q[&#34;Question&#34;] --&gt; PL[&#34;Plan&lt;br/&gt;decompose into sub-questions&#34;]
+    PL --&gt; SEL{&#34;Select tool&#34;}
+    SEL --&gt;|&#34;docs&#34;| T1[&#34;vector_search&#34;]
+    SEL --&gt;|&#34;relations&#34;| T2[&#34;graph_query&#34;]
+    SEL --&gt;|&#34;numbers&#34;| T3[&#34;sql_query&#34;]
+    SEL --&gt;|&#34;live data&#34;| T4[&#34;api_call&#34;]
+    T1 --&gt; OBS[&#34;Observe&lt;br/&gt;grade relevance of results&#34;]
+    T2 --&gt; OBS
+    T3 --&gt; OBS
+    T4 --&gt; OBS
+    OBS --&gt; CHK{&#34;Enough evidence?&lt;br/&gt;within step limit?&#34;}
+    CHK --&gt;|&#34;no: rewrite or switch source&#34;| PL
+    CHK --&gt;|&#34;yes&#34;| GEN[&#34;Generate answer&lt;br/&gt;with citations&#34;]
+    GEN --&gt; VER{&#34;Self-check&lt;br/&gt;claims supported?&#34;}
+    VER --&gt;|&#34;no&#34;| PL
+    VER --&gt;|&#34;yes&#34;| OUT[&#34;Answer&#34;]
+    CHK --&gt;|&#34;limit reached&#34;| FB[&#34;Partial answer&lt;br/&gt;+ what is missing&#34;]</pre>
+</figure>
+<p>The same flow as a sequence, for a question that needs three sources:</p>
+<figure class="diagram" aria-label="One agentic RAG request"><figcaption class="diagram__title">One agentic RAG request</figcaption>
+  <pre class="mermaid">sequenceDiagram
+    autonumber
+    participant U as User
+    participant A as Agent (LLM)
+    participant V as Vector index
+    participant G as Graph index
+    participant S as SQL metrics
+    U-&gt;&gt;A: Did the Q3 outage breach any customer SLA?
+    A-&gt;&gt;V: search postmortems &#34;Q3 outage&#34;
+    V--&gt;&gt;A: incident INC-481, services, duration 3h10m
+    A-&gt;&gt;G: which contracts depend on the affected services?
+    G--&gt;&gt;A: contracts #2231, #2240 (paths)
+    A-&gt;&gt;S: SLA terms and measured uptime for #2231, #2240
+    S--&gt;&gt;A: #2231 needs 4h restore, #2240 needs 2h restore
+    A-&gt;&gt;A: compare evidence, check claims
+    A--&gt;&gt;U: #2240 breached (3h10m over 2h), #2231 did not, sources cited</pre>
+</figure>
+<h3 id="common-agentic-patterns">Common agentic patterns<a class="heading-anchor" href="#common-agentic-patterns" aria-label="Link to this section">#</a></h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Pattern</th>
+      <th>What the agent decides</th>
+      <th>Use it when</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Router</strong></td>
+      <td>Which single source or index to query</td>
+      <td>Several distinct corpora or databases</td>
+    </tr>
+    <tr>
+      <td><strong>Query planning / decomposition</strong></td>
+      <td>How to split a question into sub-questions</td>
+      <td>Comparisons and multi-part questions</td>
+    </tr>
+    <tr>
+      <td><strong>ReAct loop</strong></td>
+      <td>The next tool call, based on the last result</td>
+      <td>Open-ended research over several tools</td>
+    </tr>
+    <tr>
+      <td><strong>Corrective RAG (CRAG)</strong></td>
+      <td>Whether the results are good enough, and if not, which other source to try</td>
+      <td>Noisy or incomplete indexes</td>
+    </tr>
+    <tr>
+      <td><strong>Self-RAG / self-check</strong></td>
+      <td>Whether the draft answer is supported by the evidence</td>
+      <td>Accuracy matters more than latency</td>
+    </tr>
+    <tr>
+      <td><strong>Adaptive RAG</strong></td>
+      <td>How much retrieval a question needs: none, one pass or a loop</td>
+      <td>Mixed traffic of easy and hard questions</td>
+    </tr>
+    <tr>
+      <td><strong>Multi-agent</strong></td>
+      <td>Which specialist agent handles which source</td>
+      <td>Large domains with separate owners</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<h3 id="strengths-and-limits-2">Strengths and limits<a class="heading-anchor" href="#strengths-and-limits-2" aria-label="Link to this section">#</a></h3>
+<ul>
+<li><strong>Strong on</strong> multi-step, comparative and analytical questions that cross several sources and data types.</li>
+<li><strong>Cost and latency vary.</strong> Each loop adds model calls and tool calls, so one question can cost five to twenty times a classic RAG call. Always cap steps, tokens and time.</li>
+<li><strong>Harder to test.</strong> Paths differ between runs. Evaluate the trajectory (tools chosen, steps taken) as well as the final answer. See <a href="/enterprise-ai/agentic-ai/agent-reliability-and-evaluation/">agent reliability and evaluation</a>.</li>
+<li><strong>More security surface.</strong> Every tool needs its own permission check, and retrieved text can carry prompt injection that steers the next tool call.</li>
+</ul>
+<h2 id="side-by-side-comparison">Side-by-side comparison<a class="heading-anchor" href="#side-by-side-comparison" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+  <thead>
+    <tr>
+      <th>Dimension</th>
+      <th>Classic RAG</th>
+      <th>GraphRAG</th>
+      <th>Agentic RAG</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>What changes</td>
+      <td>Baseline</td>
+      <td>The <strong>index</strong></td>
+      <td>The <strong>control flow</strong></td>
+    </tr>
+    <tr>
+      <td>Index</td>
+      <td>Chunk embeddings (+ BM25)</td>
+      <td>Chunks + entity graph + community summaries</td>
+      <td>Any; often several indexes and tools</td>
+    </tr>
+    <tr>
+      <td>Retrieval</td>
+      <td>One pass, top-k</td>
+      <td>One pass: traversal or map-reduce</td>
+      <td>Loop chosen by the model</td>
+    </tr>
+    <tr>
+      <td>Indexing cost</td>
+      <td>Low (embeddings only)</td>
+      <td>High (LLM per chunk + summaries); lower with LazyGraphRAG</td>
+      <td>Same as the indexes it uses</td>
+    </tr>
+    <tr>
+      <td>Update cost</td>
+      <td>Easy, incremental</td>
+      <td>Hard: re-extract, re-cluster</td>
+      <td>Same as the indexes it uses</td>
+    </tr>
+    <tr>
+      <td>Query latency</td>
+      <td>Lowest, about 1–3 s</td>
+      <td>Local: low. Global: higher</td>
+      <td>Highest, variable (often 5–30 s or more)</td>
+    </tr>
+    <tr>
+      <td>Query cost</td>
+      <td>1 LLM call</td>
+      <td>1 call (local) to many calls (global map-reduce)</td>
+      <td>3–20+ LLM calls plus tool calls</td>
+    </tr>
+    <tr>
+      <td>Best questions</td>
+      <td>Single fact, single passage</td>
+      <td>Relationships, multi-hop, themes across the corpus</td>
+      <td>Multi-step, multi-source, needs checking</td>
+    </tr>
+    <tr>
+      <td>Explainability</td>
+      <td>Cites chunks</td>
+      <td>Cites chunks <strong>and</strong> graph paths</td>
+      <td>Cites chunks plus the tool trace</td>
+    </tr>
+    <tr>
+      <td>Typical failure</td>
+      <td>Misses the connecting chunk</td>
+      <td>Wrong or missing edges from extraction</td>
+      <td>Loops, drift, wrong tool, runaway cost</td>
+    </tr>
+    <tr>
+      <td>Testing</td>
+      <td>Easiest: fixed pipeline</td>
+      <td>Medium: test the graph too</td>
+      <td>Hardest: answers and trajectories</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>The latency and cost ranges are typical orders of magnitude, not benchmarks. Measure them on your own stack.</p>
+<h2 id="reference-architecture-one-platform-three-paths">Reference architecture: one platform, three paths<a class="heading-anchor" href="#reference-architecture-one-platform-three-paths" aria-label="Link to this section">#</a></h2>
+<p>In production you rarely pick only one. A common design puts a <strong>query router</strong> in front. Most traffic takes the cheap classic path. Relationship questions go to the graph. Only questions that need several steps reach the agent. All three paths share the same security, reranking, generation and observability layers.</p>
+<figure class="diagram" aria-label="Enterprise RAG platform with routed retrieval paths"><figcaption class="diagram__title">Enterprise RAG platform with routed retrieval paths</figcaption>
+  <pre class="mermaid">flowchart TB
+    U[&#34;User / app&#34;] --&gt; GW[&#34;API gateway + input guardrails&lt;br/&gt;authN, rate limit, PII and injection checks&#34;]
+    GW --&gt; RO{&#34;Query router&lt;br/&gt;classifier or small LLM&#34;}
+
+    RO --&gt;|&#34;single fact&#34;| P1[&#34;Path 1 — Classic RAG&lt;br/&gt;hybrid search, vector + BM25&lt;br/&gt;most traffic&#34;]
+    RO --&gt;|&#34;relationship / themes&#34;| P2[&#34;Path 2 — GraphRAG&lt;br/&gt;local, global or DRIFT search&#34;]
+    RO --&gt;|&#34;multi-step&#34;| P3[&#34;Path 3 — Agentic RAG&lt;br/&gt;agent loop over tools&lt;br/&gt;step / token / time budget&#34;]
+
+    subgraph SHARED[&#34;Shared answer pipeline&#34;]
+        direction LR
+        SEC[&#34;ACL &amp; tenant filter&#34;] --&gt; RR[&#34;Reranker&#34;] --&gt; GEN[&#34;LLM generation&lt;br/&gt;grounded, cited&#34;] --&gt; OG[&#34;Output guardrails&lt;br/&gt;faithfulness check&#34;]
+    end
+    P1 --&gt; SEC
+    P2 --&gt; SEC
+    P3 --&gt; SEC
+    OG --&gt; ANS[&#34;Answer + citations&#34;]
+
+    subgraph DATA[&#34;Shared knowledge layer&#34;]
+        direction LR
+        VDB[(&#34;Vector + BM25 index&#34;)]
+        KG[(&#34;Knowledge graph&lt;br/&gt;+ community summaries&#34;)]
+        SQL[(&#34;Operational DBs / APIs&#34;)]
+    end
+    P1 -.-&gt; VDB
+    P2 -.-&gt; KG
+    P3 -.-&gt;|&#34;tools&#34;| DATA</pre>
+</figure>
+<p>Design notes:</p>
+<ul>
+<li><strong>Route cheaply.</strong> A small classifier or rules can route most traffic. If the router sends everything to the agent, you pay agent cost for FAQ questions.</li>
+<li><strong>Enforce permissions in one place.</strong> Every path, including every agent tool call, passes through the same ACL filter before text reaches a model.</li>
+<li><strong>Build the graph only where it pays.</strong> Extract entities only for corpora with clear entity types and relationship-heavy questions, such as contracts, suppliers and system dependencies. Keep the rest chunk-only.</li>
+<li><strong>Feed one ingestion pipeline.</strong> Parse and chunk once, then embed every chunk and extract entities only for the graph corpora (see the classic and GraphRAG flows above).</li>
+<li><strong>Trace every path.</strong> Log route, tool calls, cost, latency and faithfulness per request so you can see which path earns its cost.</li>
+<li><strong>Fall back down, not up.</strong> If the agent hits its budget, return the best partial answer and say what is missing. Do not retry without limits.</li>
+</ul>
+<h2 id="choosing-a-decision-guide">Choosing: a decision guide<a class="heading-anchor" href="#choosing-a-decision-guide" aria-label="Link to this section">#</a></h2>
+<figure class="diagram" aria-label="Which RAG design does this question need?"><figcaption class="diagram__title">Which RAG design does this question need?</figcaption>
+  <pre class="mermaid">flowchart TD
+    S[&#34;Look at real user questions&lt;br/&gt;and failed answers&#34;] --&gt; R{&#34;Is classic RAG retrieving&lt;br/&gt;the right chunks? (measure recall)&#34;}
+    R --&gt;|&#34;no&#34;| FIX[&#34;Fix the basics first:&lt;br/&gt;parsing, chunking, hybrid search,&lt;br/&gt;reranking, filters&#34;]
+    FIX --&gt; R
+    R --&gt;|&#34;yes, answers good&#34;| C[&#34;Stay with classic RAG&#34;]
+    R --&gt;|&#34;yes, but some question types fail&#34;| T{&#34;Why do they fail?&#34;}
+    T --&gt;|&#34;answer needs links between&lt;br/&gt;entities across documents&#34;| G[&#34;Index problem:&lt;br/&gt;add GraphRAG for that corpus&#34;]
+    T --&gt;|&#34;answer needs a summary&lt;br/&gt;of the whole corpus&#34;| GG[&#34;Index problem:&lt;br/&gt;GraphRAG global search&lt;br/&gt;or LazyGraphRAG&#34;]
+    T --&gt;|&#34;answer needs several lookups,&lt;br/&gt;sources, or a check&#34;| A[&#34;Control-flow problem:&lt;br/&gt;add an agent loop with limits&#34;]
+    T --&gt;|&#34;both&#34;| B[&#34;Agentic GraphRAG:&lt;br/&gt;agent with a graph tool&#34;]
+    G --&gt; E[&#34;Evaluate against classic RAG&lt;br/&gt;on the same question set&#34;]
+    GG --&gt; E
+    A --&gt; E
+    B --&gt; E</pre>
+</figure>
+<p>Rules of thumb:</p>
+<ol>
+<li><strong>Start classic, and measure.</strong> Most enterprise questions are single-passage lookups. A well-tuned classic pipeline with hybrid search, reranking and good chunking is the right default.</li>
+<li><strong>Diagnose before you upgrade.</strong> Sort the failures. Missing relationships point to the index. Missing steps point to control flow. Bad chunks point to neither.</li>
+<li><strong>Add GraphRAG per corpus, not globally.</strong> It pays off where entities and relationships are well defined.</li>
+<li><strong>Add an agent per question type.</strong> Route to it only the questions that need it, and give it step, token and time budgets.</li>
+<li><strong>Evaluate every change</strong> against the same question set with <a href="/enterprise-ai/rag/rag-evaluation/">RAG evaluation</a> metrics, including cost and latency.</li>
+</ol>
+<aside class="callout callout--tradeoff" role="note">
+  <p class="callout__title"><span class="callout__label">Trade-off</span><span class="callout__heading">Accuracy vs predictability</span></p>
+  <div class="callout__body"><p>Each step from classic to graph to agent can answer harder questions. Each also adds cost, latency, new failure modes and testing effort. Choose the simplest design that answers the questions your users really ask.</p></div>
+</aside><h2 id="common-mistakes">Common mistakes<a class="heading-anchor" href="#common-mistakes" aria-label="Link to this section">#</a></h2>
+<aside class="callout callout--mistake" role="note">
+  <p class="callout__title"><span class="callout__label">Common mistake</span><span class="callout__heading">Adding an agent to fix poor retrieval</span></p>
+  <div class="callout__body"><p>If the right chunk is never retrieved, an agent searches the same index several times and still misses it. Fix chunking, hybrid search and reranking first.</p></div>
+</aside><aside class="callout callout--mistake" role="note">
+  <p class="callout__title"><span class="callout__label">Common mistake</span><span class="callout__heading">Building a graph of the whole corpus by default</span></p>
+  <div class="callout__body"><p>Full GraphRAG indexing is costly and hard to keep current. Build it only for corpora whose questions need relationships, and try a lazy or lightweight variant first.</p></div>
+</aside><aside class="callout callout--mistake" role="note">
+  <p class="callout__title"><span class="callout__label">Common mistake</span><span class="callout__heading">Agents without budgets</span></p>
+  <div class="callout__body"><p>An agent loop without step, token and time limits can loop, drift and run up cost. Set limits, log every step, and return partial answers.</p></div>
+</aside><aside class="callout callout--mistake" role="note">
+  <p class="callout__title"><span class="callout__label">Common mistake</span><span class="callout__heading">Checking permissions only on the first retrieval</span></p>
+  <div class="callout__body"><p>In agentic RAG every tool call is a retrieval. Each must apply the same user&rsquo;s permissions, or the agent can reach data the user cannot see.</p></div>
+</aside><h2 id="review-questions">Review questions<a class="heading-anchor" href="#review-questions" aria-label="Link to this section">#</a></h2>
+<p><strong>What is the difference between classic RAG, GraphRAG and agentic RAG?</strong>
+They differ on two axes. Classic RAG retrieves chunks once. GraphRAG changes the index by adding entities, relationships and community summaries, so it can answer relationship and corpus-wide questions. Agentic RAG changes the control flow: a model decides what to retrieve, from where and how often, so it can answer multi-step, multi-source questions.</p>
+<p><strong>A user asks &ldquo;Which customers are affected if supplier X fails?&rdquo; Which design fits?</strong>
+The answer is a chain of relationships (supplier → component → product → contract → customer) that no single chunk holds. That is an index problem, so GraphRAG local search, or text-to-Cypher over a curated graph, fits better than a bigger top-k or an agent.</p>
+<p><strong>Why can adding an agent make a RAG system worse?</strong>
+If retrieval cannot find the right content, the agent repeats searches over the same weak index. It returns the same wrong answer at higher latency and cost, and is harder to debug. Agents fix missing steps, not missing recall.</p>
+<p><strong>How would you combine the three in one platform?</strong>
+Put a query router in front. It sends simple lookups to classic hybrid RAG, relationship and theme questions to GraphRAG, and multi-step questions to an agent whose tools include vector search, graph queries and SQL. All paths share ACL filtering, reranking, guardrails and observability.</p>
+<p><strong>What are the main cost drivers of each?</strong>
+Classic: embeddings and one LLM call per query. GraphRAG: LLM extraction and summarisation over the whole corpus at indexing time, plus map-reduce calls for global search. Agentic: many LLM and tool calls per query, which vary by question.</p>
+<h2 id="summary">Summary<a class="heading-anchor" href="#summary" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Classic RAG is the baseline: a chunk index and one retrieval pass. It is cheap, fast and predictable, but weak on multi-hop and corpus-wide questions.</li>
+<li>GraphRAG changes the <strong>index</strong> to entities, relationships and community summaries. It is strong on relationships and themes but expensive to build and maintain.</li>
+<li>Agentic RAG changes the <strong>control flow</strong> to a plan–act–observe–check loop over many tools. It is strong on multi-step questions but costly, variable and harder to test.</li>
+<li>The axes combine. A routed platform sends each question to the cheapest path that can answer it.</li>
+<li>Diagnose failures before upgrading: relationship gaps are index problems, missing steps are control-flow problems.</li>
+</ul>
+<h2 id="references">References<a class="heading-anchor" href="#references" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Arslan Ahmad, <a href="https://designgurus.substack.com/p/classic-rag-vs-graphrag-vs-agentic" rel="noopener">Classic RAG vs GraphRAG vs Agentic RAG: A Complete Guide for Backend Engineers</a>, Design Gurus, 2026. Source of the two-axis framing (index vs control flow).</li>
+<li>Edge et al., <a href="https://arxiv.org/abs/2404.16130" rel="noopener">From Local to Global: A Graph RAG Approach to Query-Focused Summarization</a>, 2024.</li>
+<li>Microsoft Research, <a href="https://www.microsoft.com/en-us/research/blog/lazygraphrag/" rel="noopener">LazyGraphRAG: Setting a new standard for quality and cost</a>, 2024.</li>
+<li>Microsoft Research, <a href="https://www.microsoft.com/en-us/research/blog/introducing-drift-search-combining-global-and-local-search-methods-to-improve-quality-and-efficiency/" rel="noopener">Introducing DRIFT Search</a>, 2024.</li>
+<li>Singh et al., <a href="https://arxiv.org/abs/2501.09136" rel="noopener">Agentic Retrieval-Augmented Generation: A Survey on Agentic RAG</a>, 2025, revised 2026.</li>
+<li>Yan et al., <a href="https://arxiv.org/abs/2401.15884" rel="noopener">Corrective Retrieval Augmented Generation</a>, 2024.</li>
+<li>Asai et al., <a href="https://arxiv.org/abs/2310.11511" rel="noopener">Self-RAG</a>, 2023.</li>
+<li>Jeong et al., <a href="https://arxiv.org/abs/2403.14403" rel="noopener">Adaptive-RAG</a>, 2024.</li>
+<li>Neo4j, <a href="https://neo4j.com/blog/genai/what-is-agentic-rag/" rel="noopener">Agentic RAG: what it is, how it works, and when to use it</a>.</li>
+</ul>
+
+    </div>
+<section class="related" aria-labelledby="related-heading">
+  <h2 id="related-heading">Related articles</h2>
+  <ul class="card-list card-list--compact">
+    <li class="card">
+      <a class="card__link" href="/enterprise-ai/rag/rag-evaluation/">
+        <span class="card__eyebrow">2 · RAG &amp; GraphRAG</span>
+        <span class="card__title">RAG evaluation</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/enterprise-ai/rag/case-study-knowledge-assistant/">
+        <span class="card__eyebrow">2 · RAG &amp; GraphRAG</span>
+        <span class="card__title">Case study: knowledge assistant</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/enterprise-ai/agentic-ai/what-is-an-agent/">
+        <span class="card__eyebrow">3 · Agentic AI &amp; MCP</span>
+        <span class="card__title">What is an agent?</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/enterprise-ai/agentic-ai/agentic-workflow-patterns/">
+        <span class="card__eyebrow">3 · Agentic AI &amp; MCP</span>
+        <span class="card__title">Workflow &amp; agent patterns</span>
+      </a>
+    </li>
+    <li class="card">
+      <a class="card__link" href="/enterprise-ai/rag/graphrag/">
+        <span class="card__eyebrow">2 · RAG &amp; GraphRAG</span>
+        <span class="card__title">GraphRAG</span>
+      </a>
+    </li>
+  </ul>
+</section>
+
+
+<nav class="prev-next" aria-label="Previous and next articles">
+  <a class="prev-next__link prev-next__link--prev" href="/enterprise-ai/rag/graphrag/" rel="prev">
+    <span class="prev-next__label">← Previous</span>
+    <span class="prev-next__title">GraphRAG</span>
+  </a>
+  <a class="prev-next__link prev-next__link--next" href="/enterprise-ai/rag/rag-evaluation/" rel="next">
+    <span class="prev-next__label">Next →</span>
+    <span class="prev-next__title">RAG evaluation</span>
+  </a>
+</nav>
+
+  </article>
+  <aside class="toc toc--side" aria-label="On this page">
+    <p class="toc__title">On this page</p>
+    <nav id="TableOfContents">
+  <ul>
+    <li><a href="#simple-definition">Simple definition</a></li>
+    <li><a href="#the-two-axis-model">The two-axis model</a></li>
+    <li><a href="#classic-rag">Classic RAG</a>
+      <ul>
+        <li><a href="#how-it-works">How it works</a></li>
+        <li><a href="#strengths-and-limits">Strengths and limits</a></li>
+      </ul>
+    </li>
+    <li><a href="#graphrag">GraphRAG</a>
+      <ul>
+        <li><a href="#how-it-works-1">How it works</a></li>
+        <li><a href="#strengths-and-limits-1">Strengths and limits</a></li>
+      </ul>
+    </li>
+    <li><a href="#agentic-rag">Agentic RAG</a>
+      <ul>
+        <li><a href="#how-it-works-2">How it works</a></li>
+        <li><a href="#common-agentic-patterns">Common agentic patterns</a></li>
+        <li><a href="#strengths-and-limits-2">Strengths and limits</a></li>
+      </ul>
+    </li>
+    <li><a href="#side-by-side-comparison">Side-by-side comparison</a></li>
+    <li><a href="#reference-architecture-one-platform-three-paths">Reference architecture: one platform, three paths</a></li>
+    <li><a href="#choosing-a-decision-guide">Choosing: a decision guide</a></li>
+    <li><a href="#common-mistakes">Common mistakes</a></li>
+    <li><a href="#review-questions">Review questions</a></li>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+  </aside>
+</div>
+
+    </main>
+  </div><footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__about">
+      <p class="site-footer__title">Enterprise AI &amp; Agentic AI Knowledge Hub</p>
+      <p>Understand the concepts. Draw the architecture. Review with confidence.</p>
+    </div>
+    <ul class="site-footer__links"><li><a href="/enterprise-ai/about/">About &amp; conventions</a></li><li><a href="/enterprise-ai/tags/">All tags</a></li>
+      <li><a href="/">samirsahoo.github.io</a></li>
+      <li><a href="/enterprise-ai/index.xml">RSS feed</a></li>
+      <li><a href="/enterprise-ai/sitemap.xml">Sitemap</a></li>
+    </ul>
+    <p class="site-footer__license">&copy; 2026 <a href="https://github.com/samirsahoo" rel="author noopener">Samir Kumar Sahoo</a>. All rights reserved. All content on this site, including text, code examples, images, diagrams and interactive Archify diagrams, may not be copied, reproduced or redistributed without written permission. Spring AI examples target Spring AI 2.0 on Java 21.</p>
+  </div>
+</footer>
+
+<script src="/enterprise-ai/js/main.min.7df302013800cdf0ad85b3a99cc18168c11c0c335fe58af84892ff9d9a263710.js" defer></script>
+<script src="/enterprise-ai/js/vendor/mermaid.min.js" defer></script>
+<script src="/enterprise-ai/js/diagrams.min.058bf5a74dceabd9f2f0ed8d8c4f3689cc36c8ef0836a10f8b50315f12b23be2.js" defer></script>
+
+  <script src="/assets/engage.js" defer></script>
+  <script src="/assets/protect.js" defer></script>
+</body>
+</html>
